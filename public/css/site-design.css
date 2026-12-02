@@ -106,7 +106,7 @@ border-radius: 0px !important;
 border-radius: 0px !important;
 }
 footer.border-top.mt-5.pt-5.bg-light a {
-    font-size: 15px;
+    font-size: 13px;
     letter-spacing: 1px;
     font-weight: 500 !important;
     text-transform: uppercase;
@@ -132,3 +132,7 @@ color: #fff !important;
     border-color: #e89145 !important;
 }
 
+a.btn.btn-outline-dark.btn-sm.mx-1:hover {
+    border-color: #e89145;
+    background-color: #e89145;
+ }
