@@ -15,6 +15,7 @@ class FrontendController extends Controller
 
         // Latest featured articles
         $latestArticles = Article::where('status','published')
+            ->where('is_latest_magazine_feature', true)
             ->where('title', 'not like', '[TEST] %')
             ->when($articleSearch !== '', function ($query) use ($articleSearch) {
                 $query->where(function ($query) use ($articleSearch) {

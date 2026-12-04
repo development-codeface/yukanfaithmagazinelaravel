@@ -138,6 +138,7 @@ Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
     Route::get('/trial/success', [\App\Http\Controllers\TrialBillingController::class, 'confirm'])->name('trial.success');
     Route::post('/trial/cancel', [\App\Http\Controllers\TrialBillingController::class, 'cancel'])->name('trial.cancel');
     Route::get('/payment-history', [\App\Http\Controllers\PaymentHistoryController::class, 'index'])->name('payment-history');
+    Route::get('/payment-history/{type}/{id}/receipt', [\App\Http\Controllers\PaymentHistoryController::class, 'receipt'])->whereNumber('id')->name('payment-history.receipt');
     Route::get('/dashboard', [UserDashboardController::class, 'index'])->name('dashboard');
     Route::post('/subscribe/{plan}', [UserDashboardController::class, 'subscribe'])->name('subscribe');
     Route::get('/subscribe/stripe/success', [UserDashboardController::class, 'stripeSuccess'])->name('subscribe.success');

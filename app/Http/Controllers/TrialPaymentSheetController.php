@@ -34,6 +34,8 @@ class TrialPaymentSheetController extends Controller
         $enrollment = DB::transaction(function () use ($user, $trial, $annual) {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
 
+            abort_if($user->hasPaidSubscription(), 422, 'The free trial is unavailable after a paid subscription.');
+
             abort_if(
                 $user->subscriptions()->whereHas('plan', fn ($q) => $q->where('is_trial', true))->exists(),
                 422,

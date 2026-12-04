@@ -16,6 +16,39 @@ class PaymentHistoryController extends Controller
         ]);
         $userId = $request->user()->id;
         abort_if(isset($input['user_id']) && (int) $input['user_id'] !== (int) $userId, 403, 'You can only view your own payment history.');
+        $payments = $this->paymentsQuery($userId)
+            ->orderByDesc('recorded_at')->orderBy('type')->orderByDesc('source_id')
+            ->paginate($input['per_page'] ?? 15)->withQueryString();
+        $payments->through(function ($payment) {
+            $payment->source_id = (int) $payment->source_id;
+            $payment->amount = number_format((float) $payment->amount, 2, '.', '');
+            $payment->support_amount = number_format((float) $payment->support_amount, 2, '.', '');
+            $payment->package_amount = $payment->type === 'subscription' ? number_format((float) $payment->amount - (float) $payment->support_amount, 2, '.', '') : null;
+            $payment->currency = strtoupper($payment->currency);
+            $payment->status = 'paid';
+            return $payment;
+        });
+
+        return $request->is('api/*')
+            ? response()->json($payments)
+            : view('user.payment-history', compact('payments'));
+    }
+
+    public function receipt(Request $request, string $type, int $id)
+    {
+        abort_unless(in_array($type, ['subscription', 'magazine', 'article', 'apparel', 'subscription_upgrade'], true), 404);
+        $payment = $this->paymentsQuery($request->user()->id)->where('type', $type)->where('source_id', $id)->first();
+        abort_unless($payment, 404);
+        $html = view('user.payment-receipt', ['payment' => $payment, 'user' => $request->user()])->render();
+        return response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="payment-receipt-'.$type.'-'.$id.'.html"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    private function paymentsQuery(int $userId)
+    {
         // Older subscription and magazine records do not store currency.
         $currency = strtoupper(config('services.stripe.currency', 'usd'));
 
@@ -38,21 +71,6 @@ class PaymentHistoryController extends Controller
             ->where('u.user_id', $userId)->where('u.status', 'paid')
             ->selectRaw("u.id as source_id, 'subscription_upgrade' as type, COALESCE(p.name, 'Package upgrade') as description, u.amount_minor / 100.0 as amount, u.currency, u.payment_intent_id as transaction_id, u.paid_at as recorded_at, 0 as support_amount");
 
-        $payments = DB::query()->fromSub($subscriptions->unionAll($magazines)->unionAll($articles)->unionAll($apparel)->unionAll($upgrades), 'payments')
-            ->orderByDesc('recorded_at')->orderBy('type')->orderByDesc('source_id')
-            ->paginate($input['per_page'] ?? 15)->withQueryString();
-        $payments->through(function ($payment) {
-            $payment->source_id = (int) $payment->source_id;
-            $payment->amount = number_format((float) $payment->amount, 2, '.', '');
-            $payment->support_amount = number_format((float) $payment->support_amount, 2, '.', '');
-            $payment->package_amount = $payment->type === 'subscription' ? number_format((float) $payment->amount - (float) $payment->support_amount, 2, '.', '') : null;
-            $payment->currency = strtoupper($payment->currency);
-            $payment->status = 'paid';
-            return $payment;
-        });
-
-        return $request->is('api/*')
-            ? response()->json($payments)
-            : view('user.payment-history', compact('payments'));
+        return DB::query()->fromSub($subscriptions->unionAll($magazines)->unionAll($articles)->unionAll($apparel)->unionAll($upgrades), 'payments');
     }
 }

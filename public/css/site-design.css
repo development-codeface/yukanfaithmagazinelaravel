@@ -116,7 +116,7 @@ footer.border-top.mt-5.pt-5.bg-light a {
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 14px 0px;
+    gap: 10px 24px !important;
 }
 
 a.btn.px-5.py-3.fw-bold {
@@ -132,7 +132,3 @@ color: #fff !important;
     border-color: #e89145 !important;
 }
 
-a.btn.btn-outline-dark.btn-sm.mx-1:hover {
-    border-color: #e89145;
-    background-color: #e89145;
- }

@@ -187,12 +187,13 @@ text-transform: uppercase;
                                     <th scope="col">Total paid</th>
                                     <th scope="col">Status</th>
                                     <th scope="col">Transaction</th>
+                                    <th scope="col">Receipt</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach ($payments as $payment)
                                     <tr>
-                                        <td class="text-nowrap">{{ $payment->recorded_at }}</td>
+                                        <td class="text-nowrap">{{ $payment->recorded_at ? \Carbon\Carbon::parse($payment->recorded_at)->format('d M Y') : 'Not available' }}</td>
                                         <td><span
                                                 class="history-type">{{ ucwords(str_replace('_', ' ', $payment->type)) }}</span>
                                         </td>
@@ -204,6 +205,7 @@ text-transform: uppercase;
                                         <td><span class="history-status">Paid</span></td>
                                         <td class="history-transaction">{{ $payment->transaction_id ?: 'Not available' }}
                                         </td>
+                                        <td><a href="{{ route('user.payment-history.receipt', [$payment->type, $payment->source_id]) }}">Download receipt</a></td>
                                     </tr>
                                 @endforeach
                             </tbody>

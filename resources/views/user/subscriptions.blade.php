@@ -36,12 +36,12 @@
                             <p>Available with an eligible digital package.</p>
                             <a href="#memberships" class="btn btn-outline-dark">Subscribe</a>
                         @endif
-                        @if ($selectedMagazine->prices() && auth()->check())
+                        @if ($selectedMagazine->prices() && auth()->check() && !auth()->user()->hasActiveSubscription())
                             @include('partials.magazine-payment', [
                                 'magazineIssue' => $selectedMagazine,
                                 'showSubscribe' => true,
                             ])
-                        @elseif($selectedMagazine->prices())
+                        @elseif($selectedMagazine->prices() && auth()->guest())
                             <a class="btn btn-dark" href="{{ route('user.magazine.buy', $selectedMagazine) }}">Sign in to
                                 buy this magazine</a>
                         @endif
@@ -64,9 +64,9 @@
                 </div>
                 <div class="package-grid">
                     @forelse ($plans->filter(fn ($plan) => count($plan->prices())) as $plan)
-                        @if ($plan->isTrial())
+                        @if ($plan->isTrial() && (!auth()->check() || !auth()->user()->hasPaidSubscription()))
                             @include('user.trial-card')
-                        @else
+                        @elseif (!$plan->isTrial())
                             @include('user.package-card')
                         @endif
                     @empty

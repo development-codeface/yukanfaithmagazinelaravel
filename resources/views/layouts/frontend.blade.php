@@ -312,7 +312,7 @@ button.btn.btn-dark.px-4.py-2{
     border-color: #213f61;
     background-color: #213f61;
 }
-h1 strong {
+h1:not(.article-editor-content h1):not(.reader-block h1) strong {
     line-height: .2;
     font-size: 24px !important;
     font-weight: 600;

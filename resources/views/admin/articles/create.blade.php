@@ -21,13 +21,14 @@
 
 
             {{-- Summary --}}
-            <div class="form-group">
+            <!-- <div class="form-group">
                 <label>Post Description</label>
                 <textarea name="summary" class="form-control" rows="3">{{ old('summary') }}</textarea>
-            </div>
+            </div> -->
 
             {{-- Category --}}
-            <div class="form-group">
+            <div class="row">
+            <div class="form-group col-md-6">
                 <label class="required">Category</label>
                <select name="categories[]" id="article-categories" multiple class="form-control select2 article-multi-select" required>
                     @foreach($categories as $id => $name)
@@ -36,6 +37,8 @@
                         </option>
                     @endforeach
                 </select>
+            </div>
+            <div class="col-md-6">@include('admin.articles.magazine-field')</div>
             </div>
 
             {{-- Access Type --}}
@@ -58,41 +61,27 @@
                        placeholder="Optional price for buying only this article">
             </div> -->
 
-            {{-- Author --}}
-            <div class="form-group">
-                <label class="required">Author</label>
-                <input type="text" name="author_name" class="form-control" maxlength="255" value="{{ old('author_name') }}" required>
-            </div>
-
-            <div class="form-group">
+            <div class="row">
+            <div class="form-group col-md-6">
                 <label>Left Side Fixed Image</label>
                 <input type="file" name="left_side_fixed_image" class="form-control">
             </div>
-
-            <div class="form-group">
+            <div class="form-group col-md-6">
+                <label>Left Image Title</label>
+                <input type="text" name="left_image_title" class="form-control" value="{{ old('left_image_title') }}">
+            </div>
+            </div>
+            <div class="row align-items-center">
+            <div class="form-group col-md-6">
                 <label>Featured Image</label>
                 <input type="file" name="article_featured_image" class="form-control">
             </div>
-
-
-            <div class="form-group">
-                <label>Left Image Title</label>
-                <input type="text" name="left_image_title"
-                    class="form-control"
-                    value="{{ old('left_image_title') }}">
+            <div class="form-group col-md-6">
+                <div class="form-check"><input type="hidden" name="is_featured" value="0"><input type="checkbox" class="form-check-input" id="is_featured" name="is_featured" value="1" @checked(old('is_featured', false))> <label class="form-check-label" for="is_featured">Featured article</label></div>
+            </div>
             </div>
 
-
-
-            <div class="form-group">
-                <label>Buy Button Link</label>
-                <input type="text" name="buy_button_link"
-                    class="form-control"
-                    value="{{ old('buy_button_link') }}">
-            </div>
-
-             @include('admin.articles.magazine-field')
-
+            <div class="form-group mt-3"><div class="form-check"><input type="hidden" name="is_latest_magazine_feature" value="0"><input type="checkbox" class="form-check-input" id="is_latest_magazine_feature" name="is_latest_magazine_feature" value="1" @checked(old('is_latest_magazine_feature', false))> <label class="form-check-label" for="is_latest_magazine_feature">Latest magazine feature</label></div></div>
             <div hidden>
             <hr>
                 <h5>Gallery Images</h5>
@@ -121,17 +110,14 @@
             </button>
 
             {{-- Status --}}
-            <div class="form-group form-check">
-                <input type="hidden" name="is_featured" value="0">
-                <input type="checkbox" class="form-check-input" id="is_featured" name="is_featured" value="1" {{ old('is_featured', false) ? 'checked' : '' }}>
-                <label class="form-check-label" for="is_featured">Featured article</label>
-            </div>
-            <div class="form-group mt-4">
+            <div class="row align-items-center mt-4">
+            <div class="form-group col-md-6">
                 <label>Status</label>
                 <select name="status" class="form-control">
-                    <option value="draft">Draft</option>
-                    <option value="published">Published</option>
+                    <option value="draft" @selected(old('status', 'draft') === 'draft')>Draft</option>
+                    <option value="published" @selected(old('status') === 'published')>Published</option>
                 </select>
+            </div>
             </div>
 
             <button class="btn btn-success mt-3">Save Article</button>

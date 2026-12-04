@@ -41,7 +41,7 @@
         padding-bottom: 40px;
     }
 
-    .reader-content h1 {
+    .reader-content > h1 {
         color: #201918;
         font-size: 39px;
         line-height: 1.04;
@@ -138,7 +138,7 @@
                 @if($article->issue && auth()->user()->canReadMagazine($article->issue))
                     <a href="{{ route('user.magazine.reader', $article->issue) }}" target="_blank" rel="noopener noreferrer" class="btn btn-dark mt-4">Read Magazine</a>
                 @endif
-                @if($article->issue && $article->issue->prices())
+                @if($article->issue && $article->issue->prices() && !auth()->user()->hasActiveSubscription())
                     <button type="button" class="btn btn-outline-dark mt-4" aria-haspopup="dialog" onclick="document.getElementById('print-purchase-dialog').showModal()">Buy Print Magazine</button>
                     <dialog id="print-purchase-dialog" aria-labelledby="print-purchase-title">
                         <div class="print-purchase-heading">

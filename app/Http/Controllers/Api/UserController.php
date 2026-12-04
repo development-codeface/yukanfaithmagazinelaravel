@@ -151,6 +151,7 @@ class UserController extends Controller
 
     public function createMagazinePaymentIntent(Request $request, MagazineIssue $magazineIssue)
     {
+        abort_if($request->user()->hasActiveSubscription(), 422, 'Single magazine purchases are available to users without an active subscription.');
         $request->validate(['delivery_type' => 'nullable|in:print']);
         $prices = $magazineIssue->prices();
         $type = $request->input('delivery_type', 'print') ?: 'print';

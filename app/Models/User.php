@@ -124,6 +124,11 @@ class User extends Authenticatable
         return $this->activeSubscription()->exists();
     }
 
+    public function hasPaidSubscription(): bool
+    {
+        return $this->subscriptions()->nonTrial()->where('payment_status', 1)->where('amount_paid', '>', 0)->exists();
+    }
+
     public function hasCurrentPackage(int $planId, string $type): bool
     {
         return $this->subscriptions()->where('plan_id', $planId)

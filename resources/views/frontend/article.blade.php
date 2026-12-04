@@ -29,7 +29,7 @@
 
 {{-- RIGHT CONTENT COLUMN --}}
         <div class="col-lg-7">
-            @php
+            <!-- @php
                 $displayHeading = trim($article->summary ?: $article->title);
                 $duplicateHeadings = array_filter([
                     trim($article->title),
@@ -41,7 +41,7 @@
                 <h1 class="fw-bold mb-4">
                     {{ $displayHeading }}
                 </h1>
-            @endif
+            @endif -->
 
 
             {{-- ARTICLE BLOCKS --}}
@@ -74,7 +74,7 @@
                 @endphp
 
                  @if(!empty(trim(strip_tags($content))))
-                    <div class="mb-4" style="line-height: 1.8;">
+                    <div class="mb-4 article-editor-content" style="line-height: 1.8;">
                         {!! $content !!}
                     </div>
                 @endif
@@ -94,16 +94,23 @@
             @endif
             @else
                 @php
-                    $articleText = $article->blocks->pluck('block_data')->map(fn ($data) => strip_tags(($data['content'] ?? '').' '))->filter()->implode(' ');
-                    $articleText = trim(html_entity_decode($articleText ?: strip_tags($article->content ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                    $previewText = mb_substr($articleText, 0, 1200);
-                    $remainingText = mb_substr($articleText, 1200);
+                    $articleHtml = $article->blocks->pluck('block_data')->map(function ($data) {
+                        $html = $data['content'] ?? '';
+                        if (!empty($data['image'])) {
+                            $caption = $data['caption'] ?? '';
+                            $html .= '<figure class="article-block-image"><img src="'.e(asset($data['image'])).'" alt="'.e($caption).'">';
+                            if ($caption !== '') $html .= '<figcaption>'.e($caption).'</figcaption>';
+                            $html .= '</figure>';
+                        }
+                        return $html;
+                    })->filter()->implode(' ');
+                    [$previewHtml, $remainingHtml] = \App\Support\ArticlePreview::split($articleHtml ?: ($article->content ?? ''));
                 @endphp
-                @if($previewText)
-                    <p style="line-height: 1.8; white-space: pre-line">{{ $previewText }}</p>
+                @if($previewHtml)
+                    <div class="article-editor-content" style="line-height: 1.8">{!! $previewHtml !!}</div>
                 @endif
                 <div class="article-paywall" id="article-paywall" role="region" aria-label="Subscription required">
-                    <div class="article-paywall-blur" aria-hidden="true">{{ $remainingText ?: $previewText }}</div>
+                    <div class="article-paywall-blur article-editor-content" aria-hidden="true">{!! $remainingHtml ?: $previewHtml !!}</div>
                 </div>
                 <dialog id="subscription-popup" class="subscription-popup" aria-labelledby="subscription-popup-title" aria-describedby="subscription-popup-description">
                     <button type="button" class="subscription-popup-close" aria-label="Close" id="close-subscription-popup">&times;</button>
@@ -115,6 +122,9 @@
                 <style>
                     .article-paywall { position: relative; overflow: hidden; min-height: 240px; }
                     .article-paywall-blur { filter: blur(6px); opacity: .5; line-height: 1.8; white-space: pre-line; user-select: none; pointer-events: none; }
+                    .article-block-image { margin: 1.5rem 0; }
+                    .article-block-image img { display: block; max-width: 100%; height: auto; }
+                    .article-block-image figcaption { color: #6e625d; font-size: .875rem; margin-top: .5rem; }
                     .subscription-popup { border: 0; border-radius: 12px; padding: 36px; max-width: min(440px, 90vw); text-align: center; box-shadow: 0 12px 50px rgba(0,0,0,.25); }
                     .subscription-popup::backdrop { background: rgba(0,0,0,.55); }
                     .subscription-popup-close { position: absolute; top: 8px; right: 14px; border: 0; background: none; font-size: 28px; line-height: 1; }
@@ -142,9 +152,11 @@
                     @if(auth()->check() && auth()->user()->canReadMagazine($article->issue))
                         <a href="{{ route('user.subscriptions') }}" class="btn btn-outline-dark mb-3">Read from My Dashboard</a>
                     @endif
+                    @if(auth()->guest() || !auth()->user()->hasActiveSubscription())
                     <a href="{{ route('user.article.magazine.buy', $article) }}" class="btn btn-dark px-4 py-3">
                         Buy this Magazine
                     </a>
+                    @endif
                 </div>
             @else
                 <div class="mt-5">

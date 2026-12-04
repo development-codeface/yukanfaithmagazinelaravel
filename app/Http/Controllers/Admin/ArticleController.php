@@ -69,12 +69,13 @@ public function store(Request $request)
         'title'        => 'required|string|max:255',
         'issue_id'     => 'nullable|integer|exists:magazine_issues,id',
        // 'category_id'  => 'required|integer',
-        'author_name'  => 'required|string|max:255',
+        'author_name'  => 'nullable|string|max:255',
         'summary'      => 'nullable|string',
        // 'access_type'  => 'required|in:free,paid',
         'single_article_price' => 'nullable|numeric|min:0',
         'status'       => 'required|in:draft,published',
         'is_featured' => 'nullable|boolean',
+        'is_latest_magazine_feature' => 'nullable|boolean',
         'left_side_fixed_image' => 'nullable|image',
         'article_featured_image' => 'nullable|image',
         'buy_button_link'=>'nullable|string',
@@ -84,6 +85,7 @@ public function store(Request $request)
     ]);
 
     $data['is_featured'] = $request->boolean('is_featured');
+    $data['is_latest_magazine_feature'] = $request->boolean('is_latest_magazine_feature');
     $data['author_id'] = null;
     $data['category_id'] = $request->categories[0];
     $data['content'] = $request->input('content', '');
@@ -181,12 +183,13 @@ public function store(Request $request)
         'title'        => 'required|string|max:255',
         'issue_id'     => 'nullable|integer|exists:magazine_issues,id',
        // 'category_id'  => 'required|integer',
-        'author_name'  => 'required|string|max:255',
+        'author_name'  => 'nullable|string|max:255',
         'summary'      => 'nullable|string',
        // 'access_type'  => 'required|in:free,paid',
         'single_article_price' => 'nullable|numeric|min:0',
         'status'       => 'required|in:draft,published',
         'is_featured' => 'nullable|boolean',
+        'is_latest_magazine_feature' => 'nullable|boolean',
         'left_side_fixed_image' => 'nullable|image',
         'article_featured_image' => 'nullable|image',
          'buy_button_link'=>'nullable|string',
@@ -196,7 +199,7 @@ public function store(Request $request)
     ]);
 
     $data['is_featured'] = $request->boolean('is_featured');
-    $data['author_id'] = null;
+    $data['is_latest_magazine_feature'] = $request->boolean('is_latest_magazine_feature');
     $data['category_id'] = $request->categories[0];
 
     if ($request->boolean('remove_left_side_fixed_image')) {

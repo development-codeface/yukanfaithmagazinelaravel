@@ -50,6 +50,7 @@ class TrialBillingService
 
         $enrollment = DB::transaction(function () use ($user, $trial, $annual) {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            abort_if($user->hasPaidSubscription(), 422, 'The free trial is unavailable after a paid subscription.');
             abort_if($user->subscriptions()->whereHas('plan', fn ($q) => $q->where('is_trial', true))->exists(), 422, 'You have already used your free trial.');
             $enrollment = TrialEnrollment::firstOrCreate(['user_id' => $user->id], [
                 'status' => 'pending', 'checkout_attempt' => 1,

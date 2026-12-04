@@ -15,7 +15,7 @@
     @else
         <a class="btn btn-outline-dark mt-3" href="{{ route('user.subscriptions') }}">Choose a subscription package</a>
     @endif
-    @if(auth()->check() && $magazineIssue->prices())
+    @if(auth()->check() && !auth()->user()->hasActiveSubscription() && $magazineIssue->prices())
         <div class="mt-4">@include('partials.magazine-payment')</div>
     @endif
     <h2 class="mt-5">In this issue</h2>

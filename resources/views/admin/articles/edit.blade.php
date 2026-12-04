@@ -30,16 +30,17 @@
             </div>
 
             {{-- SUMMARY --}}
-            <div class="form-group">
+            <!-- <div class="form-group">
                 <label>Post Description</label>
 
                 <textarea name="summary"
                           class="form-control"
                           rows="3">{{ old('summary', $article->summary) }}</textarea>
-            </div>
+            </div> -->
 
             {{-- CATEGORY --}}
-            <div class="form-group">
+            <div class="row">
+            <div class="form-group col-md-6">
 
                 <label class="required">Category</label>
 
@@ -62,6 +63,8 @@
 
                 </select>
 
+            </div>
+            <div class="col-md-6">@include('admin.articles.magazine-field')</div>
             </div>
 
             <!-- {{-- ARTICLE TYPE --}}
@@ -105,17 +108,9 @@
 
             </div> -->
 
-            {{-- AUTHOR --}}
-            <div class="form-group">
-
-                <label class="required">Author</label>
-
-                <input type="text" name="author_name" class="form-control" maxlength="255" value="{{ old('author_name', $article->author_name) }}" required>
-
-            </div>
-
+            <div class="row">
             {{-- LEFT SIDE FIXED IMAGE --}}
-            <div class="form-group">
+            <div class="form-group col-md-6">
 
                 <label>Left Side Fixed Image</label>
 
@@ -143,8 +138,14 @@
 
             </div>
 
+            <div class="form-group col-md-6">
+                <label>Left Image Title</label>
+                <input type="text" name="left_image_title" class="form-control" value="{{ old('left_image_title', $article->left_image_title) }}">
+            </div>
+            </div>
+            <div class="row align-items-center">
             {{-- FEATURE IMAGE --}}
-            <div class="form-group">
+            <div class="form-group col-md-6">
 
                 <label>Featured Image</label>
 
@@ -172,31 +173,10 @@
 
             </div>
 
-            {{-- LEFT IMAGE TITLE --}}
-            <div class="form-group">
-
-                <label>Left Image Title</label>
-
-                <input type="text"
-                       name="left_image_title"
-                       class="form-control"
-                       value="{{ old('left_image_title', $article->left_image_title) }}">
-
+            <div class="form-group col-md-6">
+                <div class="form-check"><input type="hidden" name="is_featured" value="0"><input type="checkbox" class="form-check-input" id="is_featured" name="is_featured" value="1" @checked(old('is_featured', $article->is_featured))> <label class="form-check-label" for="is_featured">Featured article</label></div>
             </div>
-
-            {{-- BUY BUTTON LINK --}}
-            <div class="form-group">
-
-                <label>Buy Button Link</label>
-
-                <input type="text"
-                       name="buy_button_link"
-                       class="form-control"
-                       value="{{ old('buy_button_link', $article->buy_button_link) }}">
-
             </div>
-
-              @include('admin.articles.magazine-field')
 
             <hr>
 
@@ -238,6 +218,7 @@
 
             <hr>
 
+            <div class="form-group mt-3"><div class="form-check"><input type="hidden" name="is_latest_magazine_feature" value="0"><input type="checkbox" class="form-check-input" id="is_latest_magazine_feature" name="is_latest_magazine_feature" value="1" @checked(old('is_latest_magazine_feature', $article->is_latest_magazine_feature))> <label class="form-check-label" for="is_latest_magazine_feature">Latest magazine feature</label></div></div>
             {{-- CONTENT BLOCKS --}}
             <h5>Article Content</h5>
 
@@ -349,12 +330,8 @@
             </button>
 
             {{-- STATUS --}}
-            <div class="form-group form-check">
-                <input type="hidden" name="is_featured" value="0">
-                <input type="checkbox" class="form-check-input" id="is_featured" name="is_featured" value="1" {{ old('is_featured', $article->is_featured) ? 'checked' : '' }}>
-                <label class="form-check-label" for="is_featured">Featured article</label>
-            </div>
-            <div class="form-group mt-4">
+            <div class="row align-items-center mt-4">
+            <div class="form-group col-md-6">
 
                 <label>Status</label>
 
@@ -362,14 +339,14 @@
                         class="form-control">
 
                     <option value="draft"
-                        {{ $article->status == 'draft' ? 'selected' : '' }}>
+                        {{ old('status', $article->status) == 'draft' ? 'selected' : '' }}>
 
                         Draft
 
                     </option>
 
                     <option value="published"
-                        {{ $article->status == 'published' ? 'selected' : '' }}>
+                        {{ old('status', $article->status) == 'published' ? 'selected' : '' }}>
 
                         Published
 
@@ -377,6 +354,7 @@
 
                 </select>
 
+            </div>
             </div>
 
             <button class="btn btn-success mt-3">
