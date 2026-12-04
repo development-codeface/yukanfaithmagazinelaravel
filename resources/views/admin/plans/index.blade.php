@@ -42,7 +42,6 @@
                         <th>ID</th>
                         <th>Name</th>
                         <th>Digital price</th>
-                        <th>Print price</th>
                         <th>Digital + Print price</th>
                         <th>Duration</th>
                         <th>Status</th>
@@ -55,7 +54,7 @@
                         <tr>
                             <td>{{ $plan->id }}</td>
                             <td>{{ $plan->name }}</td>
-                            @foreach(['digital', 'print', 'both'] as $type)
+                            @foreach(['digital', 'both'] as $type)
                                 <td>{{ isset($plan->prices()[$type]) ? 'USD '.number_format((float) $plan->prices()[$type], 2) : 'Not offered' }}</td>
                             @endforeach
                             <td>

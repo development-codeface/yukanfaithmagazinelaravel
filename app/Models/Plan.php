@@ -75,7 +75,7 @@ class Plan extends Model
     public function prices(): array
     {
         $prices = [];
-        foreach (['digital', 'print', 'both'] as $type) {
+        foreach (['digital', 'both'] as $type) {
             if ($this->getAttribute($type.'_price') !== null) {
                 $prices[$type] = $this->getAttribute($type.'_price');
             }

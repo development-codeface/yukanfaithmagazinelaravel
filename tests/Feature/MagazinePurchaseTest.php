@@ -73,6 +73,7 @@ class MagazinePurchaseTest extends TestCase
         (require database_path('migrations/2026_10_27_000001_add_print_delivery_to_plans_and_subscriptions.php'))->up();
         (require database_path('migrations/2026_10_28_000001_add_package_formats_and_seven_day_trial.php'))->up();
         (require database_path('migrations/2026_10_28_000002_add_magazine_format_prices.php'))->up();
+        (require database_path('migrations/2026_12_03_000001_create_reading_histories_table.php'))->up();
         config(['services.stripe.secret' => 'sk_test_example', 'services.stripe.magazine_webhook_secret' => 'whsec_example']);
     }
 
@@ -264,7 +265,7 @@ class MagazinePurchaseTest extends TestCase
         Http::fake(['api.stripe.com/*' => Http::response(['id' => 'cs_embedded', 'client_secret' => 'secret_test'])]);
         $this->actingAs($user)->postJson(route('user.magazine.checkout', $issue), ['embedded' => true, 'price' => 1])
             ->assertOk()->assertJsonPath('client_secret', 'secret_test');
-        Http::assertSent(fn ($request) => $request['ui_mode'] === 'embedded_page'
+        Http::assertSent(fn ($request) => $request['ui_mode'] === 'embedded'
             && $request['line_items'][0]['price_data']['unit_amount'] === 2000
             && isset($request['return_url']) && !isset($request['success_url']));
     }

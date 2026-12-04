@@ -65,6 +65,10 @@ class RegisterController extends Controller
      */
     protected function registered($request, $user)
     {
+        if ($consent = $request->session()->pull('trial_billing_consent')) {
+            $user->trial_billing_consent = $consent;
+            $user->save();
+        }
         return redirect()->intended($this->redirectPath());
     }
 

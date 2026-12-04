@@ -7,7 +7,7 @@
     @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
     @if(auth()->check() && auth()->user()->canReadMagazine($magazineIssue))
-        <a class="btn btn-dark" href="{{ route('user.magazine.reader', $magazineIssue) }}">Read More</a>
+        <a class="btn btn-dark" href="{{ route('user.magazine.reader', $magazineIssue) }}" target="_blank" rel="noopener noreferrer">Read More</a>
         <p class="mt-2">This magazine is included in your access.</p>
     @elseif(auth()->guest())
         <a class="btn btn-dark" href="{{ route('user.magazine.buy', $magazineIssue) }}">Buy Now</a>

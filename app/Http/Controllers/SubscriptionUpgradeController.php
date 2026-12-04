@@ -24,7 +24,7 @@ class SubscriptionUpgradeController extends Controller
             // A package already owned in both formats does not need another upgrade.
             if ($packageSubscriptions->contains('delivery_type', 'both')) continue;
             $subscription = $packageSubscriptions->first();
-            foreach ($subscription->delivery_type === 'digital' ? ['both', 'print'] : ['both'] as $target) try {
+            foreach (['both'] as $target) try {
                 $quote = $service->quote($subscription, $target);
                 $quote['upgrade_url'] = route('user.upgrades.show', [$subscription, 'target' => $target]);
                 $quote['quote_endpoint'] = url('/api/user/subscriptions/'.$subscription->id.'/upgrade').'?target='.$target;

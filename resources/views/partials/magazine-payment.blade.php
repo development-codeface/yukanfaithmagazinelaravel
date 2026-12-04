@@ -3,10 +3,10 @@
     <label for="magazine-format" class="d-block mb-2">Magazine format</label>
     <select id="magazine-format" name="delivery_type" class="form-select mb-3">
         @foreach($magazineIssue->prices() as $type => $price)
-            <option value="{{ $type }}" @selected(old('delivery_type', $selectedType ?? request('type', 'digital')) === $type)>{{ ['digital' => 'Digital', 'print' => 'Print', 'both' => 'Digital + Print'][$type] }} — USD {{ number_format((float) $price, 2) }}</option>
+            <option value="{{ $type }}" @selected(old('delivery_type', $selectedType ?? request('type', 'print')) === $type)>Print — USD {{ number_format((float) $price, 2) }}</option>
         @endforeach
     </select>
-    <p class="small text-muted">Print and Digital + Print include delivery. Digital and Digital + Print include online reading.</p>
+    <p class="small text-muted">Single magazine purchases are print only and include delivery.</p>
     <div class="d-flex flex-wrap gap-2 align-items-center">
     <button class="btn btn-dark" type="submit">{{ ($showSubscribe ?? false) ? 'Buy Now' : 'Buy magazine' }}</button>
     @if($showSubscribe ?? false)
@@ -63,17 +63,18 @@ body:has(#magazine-payment-dialog[open]),body:has(#magazine-address-dialog[open]
     const retry = document.getElementById('payment-retry');
     let checkout = null, pending = false, address = null;
     form.querySelector('[type="submit"]').setAttribute('aria-haspopup', 'dialog');
-    editAddress.hidden = format.value === 'digital';
+    editAddress.hidden = true;
     editAddress.addEventListener('click', () => addressDialog.showModal());
     retry.addEventListener('click', () => form.requestSubmit());
     format.addEventListener('change', () => {
         if (checkout) checkout.destroy();
         checkout = null;
-        editAddress.hidden = format.value === 'digital';
+        editAddress.hidden = !address || format.value === 'digital';
     });
     addressForm.addEventListener('submit', event => {
         event.preventDefault();
         address = Object.fromEntries(new FormData(addressForm));
+        editAddress.hidden = false;
         if (checkout) checkout.destroy();
         checkout = null;
         addressDialog.close();
@@ -99,7 +100,7 @@ body:has(#magazine-payment-dialog[open]),body:has(#magazine-address-dialog[open]
             if (!response.ok) throw new Error(data.errors ? Object.values(data.errors).flat().join(' ') : (data.message || 'Unable to start payment.'));
             if (data.already_purchased || (data.can_read && !data.requires_purchase)) { window.location.href = @json(route('user.subscriptions')); return; }
             const stripe = Stripe(@json(config('services.stripe.key')));
-            const instance = await stripe.createEmbeddedCheckoutPage({fetchClientSecret:async () => data.client_secret});
+            const instance = await stripe.initEmbeddedCheckout({fetchClientSecret:async () => data.client_secret});
             try { instance.mount('#magazine-checkout'); checkout = instance; }
             catch (error) { instance.destroy(); throw error; }
         } catch (error) {

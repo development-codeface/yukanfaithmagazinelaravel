@@ -74,6 +74,7 @@ public function store(Request $request)
        // 'access_type'  => 'required|in:free,paid',
         'single_article_price' => 'nullable|numeric|min:0',
         'status'       => 'required|in:draft,published',
+        'is_featured' => 'nullable|boolean',
         'left_side_fixed_image' => 'nullable|image',
         'article_featured_image' => 'nullable|image',
         'buy_button_link'=>'nullable|string',
@@ -82,6 +83,7 @@ public function store(Request $request)
         'categories.*' => 'integer|exists:categories,id',
     ]);
 
+    $data['is_featured'] = $request->boolean('is_featured');
     $data['author_id'] = null;
     $data['category_id'] = $request->categories[0];
     $data['content'] = $request->input('content', '');
@@ -184,6 +186,7 @@ public function store(Request $request)
        // 'access_type'  => 'required|in:free,paid',
         'single_article_price' => 'nullable|numeric|min:0',
         'status'       => 'required|in:draft,published',
+        'is_featured' => 'nullable|boolean',
         'left_side_fixed_image' => 'nullable|image',
         'article_featured_image' => 'nullable|image',
          'buy_button_link'=>'nullable|string',
@@ -192,6 +195,7 @@ public function store(Request $request)
         'categories.*' => 'integer|exists:categories,id',
     ]);
 
+    $data['is_featured'] = $request->boolean('is_featured');
     $data['author_id'] = null;
     $data['category_id'] = $request->categories[0];
 

@@ -33,6 +33,7 @@ Route::middleware('api')->group(function () {
        
 
     Route::middleware('api.token')->prefix('user')->group(function () {
+        Route::get('/library', [\App\Http\Controllers\ReadingHistoryController::class, 'index'])->name('api.user.library');
         Route::get('/subscription/upgrades', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'options']);
         Route::get('/subscriptions/{subscription}/upgrade', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'show']);
         Route::post('/subscriptions/{subscription}/upgrade/payment-intent', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'start']);

@@ -24,6 +24,7 @@ class UserDashboardController extends Controller
 
     public function subscriptions(Request $request)
     {
+        $readingHistory = $request->user() ? app(\App\Services\ReadingHistoryService::class)->forUser($request->user()) : null;
         $purchasedMagazines = $request->user()
             ? MagazineIssue::whereHas('purchases', fn ($query) => $query->where('user_id', $request->user()->id))
                 ->with(['purchases' => fn ($query) => $query->where('user_id', $request->user()->id)])
@@ -39,7 +40,7 @@ class UserDashboardController extends Controller
         $request->validate(['magazine' => 'nullable|integer|exists:magazine_issues,id', 'type' => 'nullable|in:digital,print,both', 'view' => 'nullable|in:packages,magazines']);
         $request->session()->forget(['selected_magazine_id', 'selected_magazine_type']);
         $selectedMagazine = $request->filled('magazine') ? MagazineIssue::find($request->query('magazine')) : null;
-        $magazines = MagazineIssue::where(fn ($q) => $q->where('digital_price', '>', 0)->orWhere('print_price', '>', 0)->orWhere('both_price', '>', 0)->orWhere('price', '>', 0))->latest('issue_date')->paginate(9);
+        $magazines = MagazineIssue::where('print_price', '>', 0)->latest('issue_date')->paginate(9);
         $selectedType = $request->query('type', 'digital');
         $purchaseView = $request->query('view') ?: ($selectedMagazine ? 'magazines' : 'packages');
         $packageStartsByType = [];
@@ -50,7 +51,7 @@ class UserDashboardController extends Controller
         }
         $selectedMagazineCanRead = $selectedMagazine && $request->user()?->canReadMagazine($selectedMagazine);
 
-        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines'));
+        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory'));
     }
 
     public function subscribe(Request $request, Plan $plan)
@@ -162,12 +163,12 @@ class UserDashboardController extends Controller
     {
         abort_unless($article->status === 'published', 404);
 
-        if (($article->access_type ?? 'free') === 'paid' && !$request->user()->canReadArticle($article)) {
-            return redirect()->route('user.dashboard')
-                ->with('error', 'Please subscribe or buy this article to read it.');
+        if (!$request->user()->canReadArticle($article)) {
+            return redirect()->route('frontend.article', $article);
         }
 
         $article->load('blocks', 'galleryImages');
+        app(\App\Services\ReadingHistoryService::class)->record($request->user(), $article);
 
         return view('user.article-reader', compact('article'));
     }
@@ -178,6 +179,7 @@ class UserDashboardController extends Controller
             return redirect()->route('user.magazine.buy', $magazineIssue);
         }
         if ($magazineIssue->pdf_url && in_array(strtolower(parse_url($magazineIssue->pdf_url, PHP_URL_SCHEME) ?? ''), ['http', 'https'])) {
+            app(\App\Services\ReadingHistoryService::class)->record($request->user(), $magazineIssue);
             return view('user.magazine-embed', compact('magazineIssue'));
         }
         return redirect()->route('user.dashboard')->with('error', 'The magazine reader link is not available yet.');

@@ -25,7 +25,10 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'trial_billing_consent',
     ];
+
+    protected $casts = ['trial_billing_consent' => 'array'];
 
     protected $dates = [
         'updated_at',
@@ -44,6 +47,7 @@ class User extends Authenticatable
         'updated_at',
         'deleted_at',
         'remember_token',
+        'trial_billing_consent',
         'email_verified_at',
     ];
 
@@ -154,10 +158,6 @@ class User extends Authenticatable
 
     public function canReadArticle(Article $article): bool
     {
-        if (($article->access_type ?? 'free') === 'free') {
-            return true;
-        }
-
         return $this->hasPurchasedArticle($article) || ($article->issue_id ? ($article->issue && $this->canReadMagazine($article->issue)) : $this->hasActiveDigitalSubscription());
     }
 

@@ -107,6 +107,26 @@
 <!-- ================= PAST MAGAZINE ARTICLE PREVIEWS ================= -->
 
 
+@if($featuredArticles->isNotEmpty())
+<section class="past-magazines-section">
+    <div class="container">
+        <div class="past-magazines-heading text-center"><h3>FEATURED ARTICLES</h3></div>
+        <div class="row g-4 mt-2">
+            @foreach($featuredArticles as $article)
+                <div class="col-md-6 col-lg-4">
+                    <article class="past-magazine-card h-100">
+                        <img src="{{ asset($article->article_featured_image_url ?: $article->featured_image_url ?: 'images/mag.jpg') }}" alt="{{ $article->title }}">
+                        <div class="past-magazine-card-body">
+                            <h5>{{ $article->title }}</h5>
+                            @include('partials.home-magazine-actions', ['article' => $article])
+                        </div>
+                    </article>
+                </div>
+            @endforeach
+        </div>
+    </div>
+</section>
+@endif
 <section class="past-magazines-section">
 <div class="container">
 

@@ -151,17 +151,13 @@ class UserController extends Controller
 
     public function createMagazinePaymentIntent(Request $request, MagazineIssue $magazineIssue)
     {
-        $request->validate(['delivery_type' => 'nullable|in:digital,print,both']);
+        $request->validate(['delivery_type' => 'nullable|in:print']);
         $prices = $magazineIssue->prices();
-        $type = $request->input('delivery_type') ?: (isset($prices['digital']) ? 'digital' : (count($prices) === 1 ? array_key_first($prices) : null));
+        $type = $request->input('delivery_type', 'print') ?: 'print';
         if (!$type || !array_key_exists($type, $prices)) {
             throw \Illuminate\Validation\ValidationException::withMessages(['delivery_type' => 'Choose an available magazine format.']);
         }
-        if ($type === 'digital' && $request->user()->canReadMagazine($magazineIssue)) {
-            return response()->json(['requires_payment' => false, 'requires_purchase' => false, 'can_read' => true, 'magazine_id' => $magazineIssue->id, 'delivery_type' => $type]);
-        }
-        abort_unless($type === 'print' || $magazineIssue->pdf_url, 422, 'The digital reader is not available.');
-        $address = $type === 'digital' ? [] : PrintDelivery::address($request->input('delivery_address'));
+        $address = PrintDelivery::address($request->input('delivery_address'));
         $existing = \App\Models\MagazinePurchase::where('user_id', $request->user()->id)->where('magazine_issue_id', $magazineIssue->id)
             ->whereIn('delivery_type', $type === 'both' ? ['both'] : [$type, 'both'])->first();
         if ($existing) {
@@ -175,7 +171,7 @@ class UserController extends Controller
         $stripeSecret = config('services.stripe.secret');
         if (!$stripeSecret) return response()->json(['message' => 'Stripe is not configured.'], 500);
         $metadata = ['purchase_type' => 'magazine', 'user_id' => (string) $request->user()->id,
-            'magazine_issue_id' => (string) $magazineIssue->id, 'delivery_type' => $type, 'print_enabled' => $type === 'digital' ? '0' : '1'];
+            'magazine_issue_id' => (string) $magazineIssue->id, 'delivery_type' => $type, 'print_enabled' => '1'];
         foreach ($address as $field => $value) $metadata['delivery_'.$field] = $value ?? '';
         try {
             $customerId = $this->getOrCreateStripeCustomerId($request, $stripeSecret);
@@ -221,8 +217,8 @@ class UserController extends Controller
         }
         $magazine = MagazineIssue::findOrFail($metadata['magazine_issue_id'] ?? null);
         $type = $metadata['delivery_type'] ?? '';
-        abort_unless(in_array($type, ['digital', 'print', 'both'], true), 422);
-        $address = $type === 'digital' ? [] : PrintDelivery::fromMetadata(array_merge($metadata, ['print_enabled' => '1']));
+        abort_unless($type === 'print', 422, 'Single magazines are available in print only.');
+        $address = PrintDelivery::fromMetadata(array_merge($metadata, ['print_enabled' => '1']));
         $purchase = $this->saveMagazinePayment($request->user()->id, $magazine, $type,
             (float) (($intent['amount_received'] ?? $intent['amount']) / 100), $intent['id'], $address);
         return $this->magazinePaymentResponse($request, $magazine, $purchase, $purchase->wasRecentlyCreated);
@@ -423,7 +419,7 @@ class UserController extends Controller
             return response()->json(['message' => 'Article not found.'], 404);
         }
 
-        if (($article->access_type ?? 'free') === 'paid' && !$request->user()->canReadArticle($article)) {
+        if (!$request->user()->canReadArticle($article)) {
             return response()->json([
                 'message' => 'Please subscribe or buy this article to read it.',
                 'single_article_price' => $article->single_article_price,
@@ -432,6 +428,7 @@ class UserController extends Controller
         }
 
         $article->load($this->articleRelations());
+        app(\App\Services\ReadingHistoryService::class)->record($request->user(), $article);
 
         return new ArticleResource($article);
     }
@@ -446,8 +443,10 @@ class UserController extends Controller
 
         $user = $request->user();
         if (!$user->canReadMagazine($magazine_issue)) {
-            return response()->json(['message' => 'A subscription covering this issue or a single magazine purchase is required.'], 403);
+            return response()->json(['message' => 'An active digital subscription is required. Print purchases do not include digital access.'], 403);
         }
+
+        app(\App\Services\ReadingHistoryService::class)->record($user, $magazine_issue);
 
         return response()->json([
             'magazine' => new MagazineIssueResource($magazine_issue),

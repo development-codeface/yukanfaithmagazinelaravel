@@ -4,7 +4,7 @@
     <p class="text-muted">Optional one-time support paid with this package. Set 0 to hide it.</p>
     <h5>Package formats and prices (USD)</h5>
     <p>Enter a price to offer a format. Leave it blank to disable that format. Each price is the full package price, including delivery where applicable.</p>
-    @foreach(['digital' => 'Digital', 'print' => 'Print', 'both' => 'Digital + Print'] as $type => $label)
+    @foreach(['digital' => 'Digital', 'both' => 'Digital + Print'] as $type => $label)
         <label for="{{ $type }}_price">{{ $label }} price</label>
         <input class="form-control mb-2" type="number" step="0.01" min="0" max="99999999.99" id="{{ $type }}_price" name="{{ $type }}_price" value="{{ old($type.'_price', isset($plan) ? ($plan->prices()[$type] ?? '') : '') }}" placeholder="Not offered">
         @error($type.'_price')<p class="text-danger">{{ $message }}</p>@enderror

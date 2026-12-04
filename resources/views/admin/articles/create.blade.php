@@ -121,6 +121,11 @@
             </button>
 
             {{-- Status --}}
+            <div class="form-group form-check">
+                <input type="hidden" name="is_featured" value="0">
+                <input type="checkbox" class="form-check-input" id="is_featured" name="is_featured" value="1" {{ old('is_featured', false) ? 'checked' : '' }}>
+                <label class="form-check-label" for="is_featured">Featured article</label>
+            </div>
             <div class="form-group mt-4">
                 <label>Status</label>
                 <select name="status" class="form-control">

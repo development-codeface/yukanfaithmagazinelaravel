@@ -15,11 +15,12 @@ class ArticleResource extends JsonResource
     public function toArray(Request $request): array
     {
         $accessType = $this->access_type ?? 'free';
-        $canRead = $accessType === 'free' || (bool) $request->user()?->canReadArticle($this->resource);
+        $canRead = (bool) $request->user()?->canReadArticle($this->resource);
 
         return [
             'id' => $this->id,
             'title' => $this->title,
+            'is_featured' => $this->is_featured,
             'summary' => $this->summary,
             'content' => $canRead ? $this->content : null,
             'blocks' => $this->whenLoaded('blocks', function () use ($canRead) {
@@ -66,7 +67,7 @@ class ArticleResource extends JsonResource
             'single_article_price' => $this->single_article_price,
             'can_read' => $canRead,
             'is_locked' => !$canRead,
-            'purchase_required' => $accessType === 'paid' && !$canRead,
+            'purchase_required' => !$canRead,
             'status' => $this->status,
             'published_at' => $this->published_at,
             'category' => [

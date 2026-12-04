@@ -147,6 +147,18 @@ Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
     Route::get('/magazine/{magazineIssue}/reader', [UserDashboardController::class, 'magazineReader'])->name('magazine.reader');
 });
 
+Route::post('/trial/{plan}/register', function (\Illuminate\Http\Request $request, \App\Models\Plan $plan) {
+    $request->validate(['accept_trial_billing' => 'required|accepted']);
+    $annual = \App\Models\Plan::find($plan->trial_conversion_plan_id);
+    abort_unless($plan->isTrial() && $plan->status && $annual && $annual->status && (float) $annual->digital_price > 0, 422);
+    $request->session()->put('trial_billing_consent', [
+        'trial_plan_id' => $plan->id, 'annual_plan_id' => $annual->id,
+        'amount' => (string) $annual->digital_price, 'currency' => strtolower(config('services.stripe.currency', 'usd')),
+        'trial_days' => $plan->trialDays(), 'accepted_at' => now()->toIso8601String(),
+    ]);
+    $request->session()->put('url.intended', route('user.subscriptions').'#package-'.$plan->id);
+    return redirect()->route('register');
+})->middleware('guest')->name('trial.register');
 Route::get('/user/subscriptions', [UserDashboardController::class, 'subscriptions'])->name('user.subscriptions');
 Route::post('/stripe/subscriptions/webhook', [\App\Http\Controllers\TrialBillingController::class, 'webhook'])->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class]);
 

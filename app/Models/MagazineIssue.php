@@ -23,12 +23,7 @@ class MagazineIssue extends Model
 
     public function prices(): array
     {
-        $prices = [];
-        foreach (['digital', 'print', 'both'] as $type) {
-            if ($this->getAttribute($type.'_price') !== null) $prices[$type] = $this->getAttribute($type.'_price');
-        }
-        if (!$prices && $this->price > 0) $prices['digital'] = number_format((float) $this->price, 2, '.', '');
-        return $prices;
+        return $this->print_price !== null ? ['print' => $this->print_price] : [];
     }
 
     public function scopeAccessibleTo($query, User $user)
@@ -37,7 +32,7 @@ class MagazineIssue extends Model
             return $query;
         }
 
-        return $query->whereHas('purchases', fn ($q) => $q->where('user_id', $user->id)->whereIn('delivery_type', ['digital', 'both']));
+        return $query->whereRaw('1 = 0');
     }
     /* ================= Relationships ================= */
 

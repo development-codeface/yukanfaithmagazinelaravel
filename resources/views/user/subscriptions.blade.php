@@ -30,7 +30,7 @@
                     <div class="selected-magazine-action">
                         @if ($selectedMagazineCanRead)
                             <p>Already included in your library</p>
-                            <a class="btn btn-dark" href="{{ route('user.magazine.reader', $selectedMagazine) }}">Read
+                            <a class="btn btn-dark" href="{{ route('user.magazine.reader', $selectedMagazine) }}" target="_blank" rel="noopener noreferrer">Read
                                 Magazine</a>
                         @elseif(!$selectedMagazine->prices())
                             <p>Available with an eligible digital package.</p>
@@ -53,25 +53,7 @@
                 </section>
             @endif
 
-            @if (
-                $trialEnrollment &&
-                    !$trialAnnualPaid &&
-                    $trialEnrollment->stripe_subscription_id &&
-                    (!$trialEnrollment->cancel_requested || $subscription?->plan?->isTrial()))
-                <section class="alert alert-info">
-                    <h2 class="h5">Trial billing</h2>
-                    <p>Trial ends: {{ $trialEnrollment->trial_ends_at?->format('d M Y') }}.</p>
-                    @if ($trialEnrollment->cancel_requested)
-                        <p>Auto-debit canceled.</p>
-                    @elseif(in_array($trialEnrollment->status, ['trialing', 'active', 'past_due']))
-                        <p>Then {{ strtoupper($trialEnrollment->currency) }} {{ $trialEnrollment->annual_amount }} for one
-                            year.</p>
-                        <form method="POST" action="{{ route('user.trial.cancel') }}">@csrf<button
-                                class="btn btn-outline-danger">{{ $trialEnrollment->status === 'trialing' ? 'Cancel trial before billing' : 'Cancel subscription' }}</button>
-                        </form>
-                    @endif
-                </section>
-            @endif
+            @include('user.reading-library')
             <section id="memberships">
                 @if ($trialEnrollment && !$trialEnrollment->cancel_requested && in_array($trialEnrollment->status, ['pending', 'trialing']))
                     <p class="small text-muted">Choosing another package automatically cancels trial auto-debit.</p>

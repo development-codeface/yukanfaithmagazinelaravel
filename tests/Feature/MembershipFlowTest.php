@@ -15,6 +15,64 @@ use Tests\TestCase;
 
 class MembershipFlowTest extends TestCase
 {
+    public function test_my_library_tracks_reads_and_rereads_in_latest_order_for_each_user(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\ApiTokenAuth::class);
+        $user = $this->user();
+        RegistrationTrial::grant($user);
+        $issue = $this->issue();
+        $article = Article::create(['title' => 'Recently read story', 'issue_id' => $issue->id, 'status' => 'published']);
+        $this->actingAs($user)->getJson('/api/user/library')->assertOk()->assertJsonCount(0, 'data');
+        $this->get(route('user.article', $article))->assertOk();
+        $this->travel(1)->minutes();
+        $this->getJson('/api/user/magazines/'.$issue->id.'/reader')->assertOk();
+        $this->getJson('/api/user/library')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.type', 'magazine');
+        $this->travel(1)->minutes();
+        $this->getJson('/api/user/articles/'.$article->id)->assertOk();
+        $this->getJson('/api/user/library')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.type', 'article')
+            ->assertJsonPath('data.0.id', $article->id);
+        $this->get(route('user.subscriptions'))->assertOk()->assertSee('My Library')->assertSee('Recently read story');
+        $this->assertSame(2, \App\Models\ReadingHistory::count());
+        $other = User::create(['name' => 'Other', 'email' => 'private-library@example.com', 'password' => 'Password123!']);
+        $this->actingAs($other)->getJson('/api/user/library')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($user);
+        $this->travel(8)->days();
+        $this->getJson('/api/user/library')->assertOk()->assertJsonPath('data.0.can_read', false);
+        $this->getJson('/api/user/magazines/'.$issue->id.'/reader')->assertForbidden();
+        $this->assertSame(2, \App\Models\ReadingHistory::count());
+        $article->update(['status' => 'draft']);
+        $this->getJson('/api/user/library')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.type', 'magazine');
+    }
+
+    public function test_single_print_purchase_never_grants_reader_access_or_enters_reading_history(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\ApiTokenAuth::class);
+        $user = $this->user();
+        $issue = $this->issue();
+        $issue->update(['print_price' => 30, 'digital_price' => 10, 'both_price' => 40]);
+        $metadata = ['user_id' => $user->id, 'magazine_issue_id' => $issue->id, 'delivery_type' => 'print', 'print_enabled' => '1'];
+        foreach ($this->address() as $key => $value) $metadata['delivery_'.$key] = $value;
+        \Illuminate\Support\Facades\Http::fake(['api.stripe.com/*' => \Illuminate\Support\Facades\Http::response([
+            'id' => 'cs_print_only', 'mode' => 'payment', 'payment_status' => 'paid', 'amount_total' => 3000, 'metadata' => $metadata,
+        ])]);
+        $this->actingAs($user)->getJson('/api/user/magazines/payment/success?session_id=cs_print_only')->assertOk()
+            ->assertJsonPath('can_read', false)->assertJsonPath('reader_url', null);
+        $this->assertSame(['print' => '30.00'], $issue->prices());
+        $this->getJson('/api/user/magazines/'.$issue->id.'/access')->assertOk()
+            ->assertJsonPath('can_read', false)->assertJsonPath('access_source', null);
+        $this->getJson('/api/user/magazines/'.$issue->id.'/reader')->assertForbidden();
+        $this->get(route('user.magazine.reader', $issue))->assertRedirect(route('user.magazine.buy', $issue));
+        $this->postJson('/api/user/magazines/'.$issue->id.'/payment-intent', ['delivery_type' => 'digital'])->assertUnprocessable();
+        $this->getJson('/api/user/library')->assertOk()->assertJsonCount(0, 'data');
+        $this->assertSame(0, \App\Models\ReadingHistory::count());
+        // Old purchase labels also cannot bypass the current print-only access rule.
+        MagazinePurchase::create(['user_id' => $user->id, 'magazine_issue_id' => $issue->id,
+            'delivery_type' => 'digital', 'amount_paid' => 10, 'transaction_id' => 'pi_old_digital', 'purchased_at' => now()]);
+        $this->assertFalse($user->canReadMagazine($issue));
+        RegistrationTrial::grant($user);
+        $this->assertTrue($user->canReadMagazine($issue));
+    }
+
     public function test_category_cards_use_homepage_read_and_subscribe_rules(): void
     {
         $issue = $this->issue();
@@ -231,6 +289,7 @@ class MembershipFlowTest extends TestCase
         (require database_path('migrations/2026_11_02_000001_add_plan_format_content.php'))->up();
         (require database_path('migrations/2026_11_09_000001_add_trial_billing_and_package_support.php'))->up();
         (require database_path('migrations/2026_11_11_000001_add_subscription_upgrades.php'))->up();
+        (require database_path('migrations/2026_12_03_000001_create_reading_histories_table.php'))->up();
         (require database_path('migrations/2026_05_11_000000_create_api_tokens_table.php'))->up();
         config(['services.stripe.secret' => 'sk_test', 'services.stripe.key' => 'pk_test', 'services.stripe.subscription_webhook_secret' => 'whsec_test']);
     }

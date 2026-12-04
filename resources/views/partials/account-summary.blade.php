@@ -8,5 +8,20 @@
     @else
         <p>No active subscription. Choose a package below.</p>
     @endif
-    @if($purchasedMagazines->isNotEmpty())<a href="#magazines" class="text-white">View my purchased magazines &rarr;</a>@endif
+    @if ($trialEnrollment && !$trialAnnualPaid && $trialEnrollment->stripe_subscription_id && (!$trialEnrollment->cancel_requested || $subscription?->plan?->isTrial()))
+        <div class="mt-3">
+            <!-- <p>Trial ends: {{ $trialEnrollment->trial_ends_at?->format('d M Y') }}.</p> -->
+            @if ($trialEnrollment->cancel_requested)
+                <p>Auto-debit canceled.</p>
+            @elseif (in_array($trialEnrollment->status, ['trialing', 'active', 'past_due']))
+                <!-- <p>Then {{ strtoupper($trialEnrollment->currency) }} {{ $trialEnrollment->annual_amount }} for one year.</p> -->
+                <form method="POST" action="{{ route('user.trial.cancel') }}" class="mt-2">
+                    @csrf
+                    <button class="btn btn-outline-light" type="submit">{{ $trialEnrollment->status === 'trialing' ? 'Cancel trial before billing' : 'Cancel subscription' }}</button>
+                </form>
+            @endif
+        </div>
+    @endif
+    <a href="#my-library" class="text-white">My Library &rarr;</a>
+    @if($purchasedMagazines->isNotEmpty())<a href="#magazines" class="text-white ms-3">Print orders &rarr;</a>@endif
 </section>

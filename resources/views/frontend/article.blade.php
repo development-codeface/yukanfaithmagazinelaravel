@@ -93,7 +93,45 @@
                 <div class="mb-4" style="line-height: 1.8;">{!! $article->content !!}</div>
             @endif
             @else
-                <p>{{ $article->issue ? 'This article is part of '.$article->issue->title.'. Buy the magazine or use a subscription covering its issue date to read it.' : 'Sign in with access to read the full article.' }}</p>
+                @php
+                    $articleText = $article->blocks->pluck('block_data')->map(fn ($data) => strip_tags(($data['content'] ?? '').' '))->filter()->implode(' ');
+                    $articleText = trim(html_entity_decode($articleText ?: strip_tags($article->content ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                    $previewText = mb_substr($articleText, 0, 1200);
+                    $remainingText = mb_substr($articleText, 1200);
+                @endphp
+                @if($previewText)
+                    <p style="line-height: 1.8; white-space: pre-line">{{ $previewText }}</p>
+                @endif
+                <div class="article-paywall" id="article-paywall" role="region" aria-label="Subscription required">
+                    <div class="article-paywall-blur" aria-hidden="true">{{ $remainingText ?: $previewText }}</div>
+                </div>
+                <dialog id="subscription-popup" class="subscription-popup" aria-labelledby="subscription-popup-title" aria-describedby="subscription-popup-description">
+                    <button type="button" class="subscription-popup-close" aria-label="Close" id="close-subscription-popup">&times;</button>
+                    <h2 id="subscription-popup-title">Continue reading</h2>
+                    <p id="subscription-popup-description">Subscribe to read the full article{{ $article->issue ? ' and explore the magazine' : '' }}.</p>
+                    <a href="{{ route('user.subscriptions') }}" class="btn btn-dark">View subscriptions</a>
+                    @guest <a href="{{ route('login') }}" class="btn btn-outline-dark">Sign in</a> @endguest
+                </dialog>
+                <style>
+                    .article-paywall { position: relative; overflow: hidden; min-height: 240px; }
+                    .article-paywall-blur { filter: blur(6px); opacity: .5; line-height: 1.8; white-space: pre-line; user-select: none; pointer-events: none; }
+                    .subscription-popup { border: 0; border-radius: 12px; padding: 36px; max-width: min(440px, 90vw); text-align: center; box-shadow: 0 12px 50px rgba(0,0,0,.25); }
+                    .subscription-popup::backdrop { background: rgba(0,0,0,.55); }
+                    .subscription-popup-close { position: absolute; top: 8px; right: 14px; border: 0; background: none; font-size: 28px; line-height: 1; }
+                </style>
+                <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        const popup = document.getElementById('subscription-popup');
+                        const showPopup = () => { if (!popup.open) popup.showModal(); };
+                        document.getElementById('close-subscription-popup').addEventListener('click', () => popup.close());
+                        if ('IntersectionObserver' in window) {
+                            const observer = new IntersectionObserver(entries => {
+                                if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); showPopup(); }
+                            }, { threshold: 0 });
+                            observer.observe(document.getElementById('article-paywall'));
+                        }
+                    });
+                </script>
             @endif
 
 

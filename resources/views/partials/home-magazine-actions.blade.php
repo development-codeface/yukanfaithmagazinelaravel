@@ -9,7 +9,7 @@
         <span>Read Article</span>
     </a>
     @if($hasActivePackage && $issue)
-        <a class="magazine-action magazine-action--read" href="{{ route('user.magazine.reader', $issue) }}">
+        <a class="magazine-action magazine-action--read" href="{{ route('user.magazine.reader', $issue) }}" target="_blank" rel="noopener noreferrer">
             {{-- <i class="fa-solid fa-book-open" aria-hidden="true"></i> --}}
             <span>Read Magazine</span>
         </a>

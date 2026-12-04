@@ -11,10 +11,12 @@ class Article extends Model
 
     protected $casts = [
         'published_at' => 'datetime',
+        'is_featured' => 'boolean',
     ];
 
     protected $fillable = [
         'title',
+        'is_featured',
         'category_id',
         'author_id',
         'author_name',

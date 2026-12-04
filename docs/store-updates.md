@@ -29,7 +29,13 @@ The website filters as the visitor types, with a 300 ms debounce. Search, sortin
 
 New website, API, and apparel-checkout registrations send a welcome email through the configured Laravel mail transport. Login does not resend it. Delivery failures are logged and do not prevent registration.
 
-The user account page is `/user/subscriptions`, which includes the account name/email, payment-history link, and current subscription summary. The old `/user/dashboard` URL redirects there. The magazine library appears on this page only when the account has single-magazine purchases; package access alone does not populate it. Digital purchases offer a reader link, and print purchases show delivery status. Explicit checkout destinations are retained. Admin login keeps its admin destination.
+The user account page is `/user/subscriptions`, which includes the account name/email, payment-history link, current subscription summary, and **My Library**. The old `/user/dashboard` URL redirects there. Single-magazine purchases are print only and appear separately as print orders; they never grant digital reading access. Explicit checkout destinations are retained. Admin login keeps its admin destination.
+
+My Library records authorized article and magazine reader opens, with the most recently read item first. Reopening an item updates the same entry. Only the account's own history is returned. Draft/deleted articles are excluded, and expired digital access shows a subscription link rather than bypassing the reader access checks. Tracking begins after this feature is installed; past reads cannot be reconstructed.
+
+API: authenticated `GET /api/user/library`, paginated with `library_page`. Each `data` entry contains `id`, `type` (`article` or `magazine`), `title`, `last_read_at`, `can_read`, and a website `url`. Existing authenticated article/magazine reader endpoints record reads automatically. Listing purchases or checking access does not count as reading. Apply `2026_12_03_000001_create_reading_histories_table.php` before using the feature.
+
+Single-magazine checkout accepts only `delivery_type=print`, requires a delivery address, and validates print-only payment metadata during confirmation. Digital/both purchase requests are rejected. Legacy magazine purchase records do not grant digital access either; an active digital subscription is required for magazine reading.
 
 Homepage articles show **Read Article + Subscribe** for guests and accounts without active digital package access. With active digital package access, they show **Read Article + Read Magazine**. The reader still enforces digital entitlement. When no issue is tagged to the article, the magazine button is disabled rather than opening an unrelated issue.
 

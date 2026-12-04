@@ -13,7 +13,7 @@ class PackageSelection
         if ($plan->isTrial()) {
             throw ValidationException::withMessages(['plan' => 'Start the trial through trial checkout to set up your payment method.']);
         }
-        $request->validate(['delivery_type' => 'nullable|in:digital,print,both']);
+        $request->validate(['delivery_type' => 'nullable|in:digital,both']);
         $prices = $plan->prices();
         $type = $request->input('delivery_type') ?: (isset($prices['digital']) ? 'digital' : (count($prices) === 1 ? array_key_first($prices) : null));
         if (!$type || !array_key_exists($type, $prices)) {

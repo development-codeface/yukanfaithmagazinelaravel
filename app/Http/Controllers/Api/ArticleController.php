@@ -12,8 +12,8 @@ class ArticleController extends Controller
     public function buyOptions(Request $request, Article $article)
     {
         abort_unless($article->status === 'published' && $article->issue, 404);
-        $request->validate(['delivery_type' => 'nullable|in:digital,print,both']);
-        $deliveryType = $request->input('delivery_type', 'digital');
+        $request->validate(['delivery_type' => 'nullable|in:print']);
+        $deliveryType = $request->input('delivery_type', 'print');
         $magazine = $article->issue;
         $canRead = $request->user()->canReadMagazine($magazine);
         return response()->json([
@@ -110,9 +110,9 @@ class ArticleController extends Controller
     public function featured()
     {
         $articles = Article::where('status', 'published')
+            ->where('is_featured', true)
             ->with($this->articleRelations())
             ->latest('published_at')
-            ->take(6)
             ->get();
 
         return ArticleResource::collection($articles);
@@ -161,11 +161,6 @@ class ArticleController extends Controller
             ], 404);
         }
 
-        if (($article->access_type ?? 'free') === 'paid') {
-            return response()->json([
-                'message' => 'Please login and use /api/user/articles/'.$article->id.' with an active subscription to read this article.',
-            ], 403);
-        }
 
         $article->load($this->articleRelations());
         return new ArticleResource($article);

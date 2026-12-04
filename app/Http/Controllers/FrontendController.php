@@ -33,6 +33,9 @@ class FrontendController extends Controller
             ->take(6)
             ->get();
 
+        $featuredArticles = Article::where('status', 'published')->where('is_featured', true)
+            ->where('title', 'not like', '[TEST] %')->with('issue')->latest('published_at')->get();
+
         $banners = \App\Models\Banner::where('status',1)
             ->latest()
             ->get();
@@ -81,7 +84,7 @@ class FrontendController extends Controller
         $pastIssues->load('issue');
 
         return view('frontend.home',
-            compact('latestArticles','pastIssues','banners','events','articleSearch','adBanners')
+            compact('featuredArticles','latestArticles','pastIssues','banners','events','articleSearch','adBanners')
         );
     }
 
@@ -113,8 +116,8 @@ class FrontendController extends Controller
         abort_if($article->status !== 'published', 404);
 
         $article->load('issue');
-        $canReadArticle = ($article->access_type ?? 'free') === 'free'
-            || (bool) auth()->user()?->canReadArticle($article);
+        $canReadArticle = (bool) auth()->user()?->canReadArticle($article);
+        if ($canReadArticle) app(\App\Services\ReadingHistoryService::class)->record(auth()->user(), $article);
 
         return view('frontend.article', compact('article', 'canReadArticle'));
     }

@@ -12,20 +12,17 @@ class MagazineController extends Controller
     public function buyArticle(Request $request, \App\Models\Article $article)
     {
         abort_unless($article->status === 'published' && $article->issue, 404);
-        $request->validate(['type' => 'nullable|in:digital,print,both']);
+        $request->validate(['type' => 'nullable|in:print']);
         $type = $request->query('type');
         if ($type) {
             abort_unless(array_key_exists($type, $article->issue->prices()), 422);
             $request->session()->put('selected_magazine_type', $type);
         }
         $request->session()->put('selected_magazine_id', $article->issue->id);
-        $request->session()->put('selected_magazine_type', $type ?: 'digital');
+        $request->session()->put('selected_magazine_type', $type ?: 'print');
         if (!$request->user()) {
             $request->session()->put('url.intended', route('user.article.magazine.buy', [$article, 'type' => $type]));
             return redirect()->route('register');
-        }
-        if ((!$type || $type === 'digital') && $request->user()->canReadMagazine($article->issue)) {
-            return redirect()->route('user.dashboard');
         }
 
         return redirect()->route('user.subscriptions', array_filter(['magazine' => $article->issue->id, 'type' => $type]));
@@ -40,29 +37,20 @@ class MagazineController extends Controller
 
     public function buy(Request $request, MagazineIssue $magazineIssue)
     {
-        if ($request->user()->canReadMagazine($magazineIssue)) {
-            return redirect()->route('user.dashboard');
-        }
-
         return redirect()->route('user.subscriptions', ['magazine' => $magazineIssue->id]);
     }
 
     public function checkout(Request $request, MagazineIssue $magazineIssue)
     {
-        $request->validate(['delivery_type' => 'nullable|in:digital,print,both']);
+        $request->validate(['delivery_type' => 'nullable|in:print']);
         $prices = $magazineIssue->prices();
-        $type = $request->input('delivery_type') ?: (isset($prices['digital']) ? 'digital' : (count($prices) === 1 ? array_key_first($prices) : null));
+        $type = $request->input('delivery_type', 'print') ?: 'print';
         if (!$type || !isset($prices[$type])) {
             throw \Illuminate\Validation\ValidationException::withMessages(['delivery_type' => 'Choose an available magazine format.']);
         }
-        if ($type === 'digital' && $request->user()->canReadMagazine($magazineIssue)) {
-            if ($request->expectsJson()) return response()->json(['can_read' => true, 'reader_url' => $magazineIssue->pdf_url]);
-            return redirect()->route('user.magazine.reader', $magazineIssue);
-        }
-        abort_unless($type === 'print' || $magazineIssue->pdf_url, 422, 'The digital reader is not available.');
-        $address = $type === 'digital' ? [] : \App\Support\PrintDelivery::address($request->input('delivery_address'));
+        $address = \App\Support\PrintDelivery::address($request->input('delivery_address'));
         $metadata = ['user_id' => $request->user()->id, 'magazine_issue_id' => $magazineIssue->id,
-            'delivery_type' => $type, 'print_enabled' => $type === 'digital' ? '0' : '1'];
+            'delivery_type' => $type, 'print_enabled' => '1'];
         foreach ($address as $field => $value) $metadata['delivery_'.$field] = $value ?? '';
         if (! config('services.stripe.secret')) {
             if ($request->expectsJson()) return response()->json(['message' => 'Payment is currently unavailable.'], 503);
@@ -82,7 +70,7 @@ class MagazineController extends Controller
                 'mode' => 'payment',
                 'payment_method_types' => ['card'],
                 ...($embedded ? [
-                    'ui_mode' => 'embedded_page',
+                    'ui_mode' => 'embedded',
                     'return_url' => route('user.magazine.success').'?session_id={CHECKOUT_SESSION_ID}',
                 ] : [
                     'success_url' => route('user.magazine.success').'?session_id={CHECKOUT_SESSION_ID}',
@@ -151,7 +139,7 @@ class MagazineController extends Controller
     {
         $user = $request->user();
         $purchasedTypes = $magazineIssue->purchases()->where('user_id', $user->id)->pluck('delivery_type');
-        $purchased = $purchasedTypes->intersect(['digital', 'both'])->isNotEmpty();
+        $purchased = $purchasedTypes->isNotEmpty();
         $canRead = $user->canReadMagazine($magazineIssue);
         $issueDate = $magazineIssue->issue_date ?? $magazineIssue->published_at;
         $subscriptions = $user->subscriptions()->with('plan')->latest('id')->get()->map(function ($subscription) use ($issueDate) {
@@ -187,7 +175,7 @@ class MagazineController extends Controller
             'purchased_types' => $purchasedTypes,
             'prices' => $magazineIssue->prices(),
             'available_types' => array_keys($magazineIssue->prices()),
-            'access_source' => $purchased ? 'single_purchase' : ($canRead ? 'subscription' : null),
+            'access_source' => $canRead ? 'subscription' : null,
             'has_active_subscription' => $subscriptions->contains('is_active', true),
             'subscription' => $subscription,
             'subscription_checks' => $subscriptions->values(),
@@ -225,9 +213,9 @@ class MagazineController extends Controller
     private function fulfill(array $session): MagazinePurchase
     {
         $issue = MagazineIssue::findOrFail($session['metadata']['magazine_issue_id'] ?? null);
-        $type = $session['metadata']['delivery_type'] ?? 'digital';
-        abort_unless(in_array($type, ['digital', 'print', 'both'], true), 422);
-        $address = $type === 'digital' ? null : \App\Support\PrintDelivery::fromMetadata(array_merge($session['metadata'], ['print_enabled' => '1']));
+        $type = $session['metadata']['delivery_type'] ?? '';
+        abort_unless($type === 'print', 422, 'Single magazines are available in print only.');
+        $address = \App\Support\PrintDelivery::fromMetadata(array_merge($session['metadata'], ['print_enabled' => '1']));
         return MagazinePurchase::firstOrCreate(['user_id' => (int) $session['metadata']['user_id'], 'magazine_issue_id' => $issue->id, 'delivery_type' => $type], [
             'delivery_address' => $address,
             'amount_paid' => $session['amount_total'] / 100,
@@ -374,12 +362,10 @@ class MagazineController extends Controller
             ->unique()
             ->values();
 
-        $purchased = $purchasedTypes
-            ->intersect(['digital', 'both'])
-            ->isNotEmpty();
+        $purchased = $purchasedTypes->isNotEmpty();
 
         // 7. Calculate reading access.
-        $canRead = $hasActiveDigitalSubscription || $purchased;
+        $canRead = $hasActiveDigitalSubscription;
 
         $issueDate = $issue->issue_date ?? $issue->published_at;
 
@@ -467,9 +453,7 @@ class MagazineController extends Controller
             'prices' => $issue->prices(),
             'available_types' => array_keys($issue->prices()),
 
-            'access_source' => $purchased
-                ? 'single_purchase'
-                : ($canRead ? 'subscription' : null),
+            'access_source' => $canRead ? 'subscription' : null,
 
             'has_active_subscription' => (bool) $subscriptionChecks
                 ->contains('is_active', true),
@@ -603,12 +587,10 @@ class MagazineController extends Controller
         $purchasedTypes = $issue->purchases
             ->pluck('delivery_type');
 
-        $purchased = $purchasedTypes
-            ->intersect(['digital', 'both'])
-            ->isNotEmpty();
+        $purchased = $purchasedTypes->isNotEmpty();
 
         // Preserve MagazineIssue::accessibleTo() access rules.
-        $canRead = $hasActiveDigitalSubscription || $purchased;
+        $canRead = $hasActiveDigitalSubscription;
 
         $issueDate = $issue->issue_date ?? $issue->published_at;
 
@@ -691,9 +673,7 @@ class MagazineController extends Controller
                 'prices' => $issue->prices(),
                 'available_types' => array_keys($issue->prices()),
 
-                'access_source' => $purchased
-                    ? 'single_purchase'
-                    : ($canRead ? 'subscription' : null),
+                'access_source' => $canRead ? 'subscription' : null,
 
                 'has_active_subscription' => $subscriptionChecks
                     ->contains('is_active', true),

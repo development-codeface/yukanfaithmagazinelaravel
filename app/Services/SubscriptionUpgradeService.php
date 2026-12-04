@@ -17,7 +17,7 @@ class SubscriptionUpgradeService
             && $subscription->start_date && $subscription->start_date->lte(now())
             && $subscription->end_date && $subscription->end_date->gt(now()), 422, 'Only a currently active subscription can be upgraded.');
         abort_unless(in_array($subscription->delivery_type, ['digital', 'print'], true), 422, 'This package already includes Digital + Print.');
-        abort_unless($targetType === 'both' || ($targetType === 'print' && $subscription->delivery_type === 'digital'), 422, 'This format change is not available.');
+        abort_unless($targetType === 'both', 422, 'This format change is not available.');
         abort_unless((float) $subscription->amount_paid - (float) $subscription->support_amount > 0, 422, 'A paid package is required.');
         $prices = $subscription->format_prices;
         abort_unless(is_array($prices) && isset($prices[$subscription->delivery_type], $prices[$targetType])
