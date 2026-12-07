@@ -10,7 +10,7 @@
         <a class="btn btn-dark" href="{{ route('user.magazine.reader', $magazineIssue) }}" target="_blank" rel="noopener noreferrer">Read More</a>
         <p class="mt-2">This magazine is included in your access.</p>
     @elseif(auth()->guest())
-        <a class="btn btn-dark" href="{{ route('user.magazine.buy', $magazineIssue) }}">Buy Now</a>
+        <a class="btn btn-dark" href="{{ route('login') }}">Sign in</a>
         <p class="mt-2">Sign in or register to check your subscription and purchase options.</p>
     @else
         <a class="btn btn-outline-dark mt-3" href="{{ route('user.subscriptions') }}">Choose a subscription package</a>

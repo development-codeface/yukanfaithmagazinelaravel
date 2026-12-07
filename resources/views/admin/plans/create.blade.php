@@ -10,7 +10,6 @@
            <form method="POST" action="{{ route('admin.plans.store') }}" enctype="multipart/form-data">
 
                 @csrf
-                @include('admin.plans.format-prices')
                 <div class="form-group">
                     <label class="required" for="name">Name</label>
                     <input class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}" type="text" name="name" placeholder="Enter plan name"
@@ -33,9 +32,9 @@
 
                         <select class="form-control {{ $errors->has('duration_type') ? 'is-invalid' : '' }}"
                             name="duration_type" required>
-                            <option value="days">Days</option>
-                            <option value="months">Months</option>
-                            <option value="years">Years</option>
+                            <option value="days" @selected(old('duration_type', 'days') === 'days')>Days</option>
+                            <option value="months" @selected(old('duration_type') === 'months')>Months</option>
+                            <option value="years" @selected(old('duration_type') === 'years')>Years</option>
                         </select>
                     </div>
 
@@ -46,7 +45,8 @@
                     @endif
                     <span class="help-block">Example: 30 Days, 6 Months, 1 Year</span>
                 </div>
-                <div class="form-group">
+                @include('admin.plans.format-prices')
+                <div class="form-group" hidden>
                     <label for="description">
                        Description
                     </label>
@@ -61,7 +61,7 @@
                     @endif
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" hidden>
                     <label for="features">Features</label>
                     <textarea class="form-control {{ $errors->has('features') ? 'is-invalid' : '' }}"
                         name="features"
@@ -74,7 +74,6 @@
                             {{ $errors->first('features') }}
                         </div>
                     @endif
-                    <span class="help-block">Example: Unlimited paid articles, Magazine reader access, Premium archive</span>
                 </div>
 
 

@@ -11,7 +11,6 @@
             <form method="POST" action="{{ route('admin.plans.update', $plan->id) }}">
                 @csrf
                 @method('PUT')
-                @include('admin.plans.format-prices')
 
                 <div class="form-group">
                     <label class="required" for="name">Name</label>
@@ -36,29 +35,29 @@
                             value="{{ old('duration', $plan->duration) }}">
 
                         <select class="form-control" name="duration_type">
-                            <option value="days" {{ $plan->duration_type == 'days' ? 'selected' : '' }}>Days</option>
+                            <option value="days" @selected(old('duration_type', $plan->duration_type) == 'days')>Days</option>
                             @if(!$plan->isTrial())
-                            <option value="months" {{ $plan->duration_type == 'months' ? 'selected' : '' }}>Months</option>
-                            <option value="years" {{ $plan->duration_type == 'years' ? 'selected' : '' }}>Years</option>
+                            <option value="months" @selected(old('duration_type', $plan->duration_type) == 'months')>Months</option>
+                            <option value="years" @selected(old('duration_type', $plan->duration_type) == 'years')>Years</option>
                             @endif
                         </select>
                     </div>
                 </div>
 
-                <div class="form-group">
+                @include('admin.plans.format-prices')
+                <div class="form-group" hidden>
                     <label>Description</label>
                     <textarea class="form-control"
                         name="description"
                         rows="3">{{ old('description', $plan->description) }}</textarea>
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" hidden>
                     <label>Features</label>
                     <textarea class="form-control"
                         name="features"
                         rows="4"
                         placeholder="Enter one feature per line">{{ old('features', $plan->features) }}</textarea>
-                    <span class="help-block">Example: Unlimited paid articles, Magazine reader access, Premium archive</span>
                 </div>
 
                 <div class="form-group">

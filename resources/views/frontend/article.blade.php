@@ -121,7 +121,7 @@
                 </dialog>
                 <style>
                     .article-paywall { position: relative; overflow: hidden; min-height: 240px; }
-                    .article-paywall-blur { filter: blur(6px); opacity: .5; line-height: 1.8; white-space: pre-line; user-select: none; pointer-events: none; }
+                    .article-paywall-blur { filter: blur(6px); opacity: .5; line-height: 1.8; user-select: none; pointer-events: none; }
                     .article-block-image { margin: 1.5rem 0; }
                     .article-block-image img { display: block; max-width: 100%; height: auto; }
                     .article-block-image figcaption { color: #6e625d; font-size: .875rem; margin-top: .5rem; }
@@ -152,18 +152,9 @@
                     @if(auth()->check() && auth()->user()->canReadMagazine($article->issue))
                         <a href="{{ route('user.subscriptions') }}" class="btn btn-outline-dark mb-3">Read from My Dashboard</a>
                     @endif
-                    @if(auth()->guest() || !auth()->user()->hasActiveSubscription())
-                    <a href="{{ route('user.article.magazine.buy', $article) }}" class="btn btn-dark px-4 py-3">
-                        Buy this Magazine
-                    </a>
+                    @if(auth()->check() && !auth()->user()->hasActiveSubscription() && $article->issue->prices())
+                    @include('partials.magazine-purchase-popup', ['magazineIssue' => $article->issue])
                     @endif
-                </div>
-            @else
-                <div class="mt-5">
-                    <button type="button" class="btn btn-dark px-4 py-2" disabled>
-                        Buy this Magazine
-                    </button>
-                    <p class="text-muted mt-2">This issue is not available for purchase yet.</p>
                 </div>
             @endif
 

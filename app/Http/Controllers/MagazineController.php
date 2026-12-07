@@ -25,6 +25,8 @@ class MagazineController extends Controller
             return redirect()->route('register');
         }
 
+        abort_if($request->user()->hasActiveSubscription(), 422, 'Single magazine purchases are available to users without an active subscription.');
+
         return redirect()->route('user.subscriptions', array_filter(['magazine' => $article->issue->id, 'type' => $type]));
     }
 
@@ -37,6 +39,7 @@ class MagazineController extends Controller
 
     public function buy(Request $request, MagazineIssue $magazineIssue)
     {
+        abort_if($request->user()->hasActiveSubscription(), 422, 'Single magazine purchases are available to users without an active subscription.');
         return redirect()->route('user.subscriptions', ['magazine' => $magazineIssue->id]);
     }
 

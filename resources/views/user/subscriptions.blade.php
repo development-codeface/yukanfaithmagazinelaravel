@@ -42,8 +42,7 @@
                                 'showSubscribe' => true,
                             ])
                         @elseif($selectedMagazine->prices() && auth()->guest())
-                            <a class="btn btn-dark" href="{{ route('user.magazine.buy', $selectedMagazine) }}">Sign in to
-                                buy this magazine</a>
+                            <a class="btn btn-dark" href="{{ route('login') }}">Sign in</a>
                         @endif
                     </div>
                     @unless ($selectedMagazineCanRead)

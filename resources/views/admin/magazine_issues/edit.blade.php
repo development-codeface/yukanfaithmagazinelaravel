@@ -38,14 +38,6 @@
                        value="{{ old('issue_date', $magazineIssue->issue_date?->format('Y-m-d')) }}">
             </div>
 
-            {{-- Description --}}
-            <div class="form-group">
-                <label>Description</label>
-                <textarea name="description"
-                          class="form-control"
-                          rows="4">{{ old('description', $magazineIssue->description) }}</textarea>
-            </div>
-
             {{-- Magazine embed URL --}}
             <div class="form-group">
                 <label>External magazine reader URL</label>
@@ -56,7 +48,6 @@
                        value="{{ old('pdf_url', $magazineIssue->pdf_url) }}">
             </div>
 
-            <p class="text-muted small">Paste the iframe src URL only, not the full embed code. The reader opens inside the magazine page.</p>
             @include('admin.magazine_issues.purchase-fields')
             {{-- Submit --}}
             <div class="form-group">

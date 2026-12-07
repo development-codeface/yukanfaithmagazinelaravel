@@ -12,6 +12,25 @@ use Tests\TestCase;
 
 class MagazinePurchaseTest extends TestCase
 {
+    public function test_single_magazine_checkout_requires_a_user_without_an_active_subscription(): void
+    {
+        $user = $this->user();
+        $issue = $this->issue();
+        $issue->update(['print_price' => 20]);
+
+        $this->postJson(route('user.magazine.checkout', $issue), ['delivery_type' => 'print'])->assertUnauthorized();
+
+        \App\Models\Subscription::create([
+            'user_id' => $user->id, 'status' => 'active', 'payment_status' => 1,
+            'start_date' => now()->subDay(), 'end_date' => now()->addDay(), 'delivery_type' => 'digital',
+        ]);
+        $this->actingAs($user)->postJson(route('user.magazine.checkout', $issue), ['delivery_type' => 'print'])->assertStatus(422);
+        $request = \Illuminate\Http\Request::create('/api/user/magazines/'.$issue->id.'/checkout', 'POST');
+        $request->setUserResolver(fn () => $user);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        app(\App\Http\Controllers\Api\UserController::class)->createMagazinePaymentIntent($request, $issue);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
