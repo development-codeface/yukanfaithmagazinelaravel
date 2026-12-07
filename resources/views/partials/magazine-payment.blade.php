@@ -50,7 +50,7 @@
 .magazine-payment-body { padding:16px; }
 body:has(#magazine-payment-dialog[open]),body:has(#magazine-address-dialog[open]) { overflow:hidden; }
 </style>
-<script src="https://js.stripe.com/dahlia/stripe.js"></script>
+<script src="https://js.stripe.com/v3/"></script>
 <script>
 (() => {
     const form = document.getElementById('magazine-payment');

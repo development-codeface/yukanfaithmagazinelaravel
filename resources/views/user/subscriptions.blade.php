@@ -25,6 +25,7 @@
                     <div>
                         <p class="pricing-eyebrow">Your selected magazine</p>
                         <h2 id="selected-title">{{ $selectedMagazine->title }}</h2>
+                        @if($selectedMagazine->cover_image)<img src="{{ asset($selectedMagazine->cover_image) }}" alt="" class="library-cover">@endif
                         <p>{{ $selectedMagazine->issue_date?->format('F Y') }}</p>
                     </div>
                     <div class="selected-magazine-action">
@@ -472,6 +473,7 @@ letter-spacing: .5px;
             padding: 24px;
             background: #fff;
         }
+        .library-cover { width: 100%; max-width: 240px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; }
 
         .single-magazine-card h3 {
             font-size: 21px;

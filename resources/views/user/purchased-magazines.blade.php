@@ -4,6 +4,7 @@
     <div class="magazine-grid">
         @foreach($purchasedMagazines as $magazine)
             <article class="single-magazine-card">
+                @if($magazine->cover_image)<img src="{{ asset($magazine->cover_image) }}" alt="" class="library-cover">@endif
                 <h3>{{ $magazine->title }}</h3>
                 <p>{{ $magazine->issue_date?->format('F Y') }}</p>
                 <p class="text-muted small">Print purchase. Online reading requires a digital subscription.</p>

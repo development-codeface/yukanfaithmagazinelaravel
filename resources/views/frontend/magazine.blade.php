@@ -3,6 +3,7 @@
 @section('content')
 <div class="container py-5">
     <h1>{{ $magazineIssue->title }}</h1>
+    @if($magazineIssue->cover_image)<img src="{{ asset($magazineIssue->cover_image) }}" alt="{{ $magazineIssue->title }} cover" class="img-fluid mb-3" style="max-width:240px">@endif
     <p>{{ $magazineIssue->description }}</p>
     @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif

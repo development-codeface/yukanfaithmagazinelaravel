@@ -24,6 +24,7 @@ class MagazineIssueController extends Controller
     {
         $data = $request->validate([
             'title'       => 'required|string|max:191',
+            'cover_image' => 'nullable|image|max:5120',
             'issue_date'  => 'nullable|date',
             'published_at' => 'nullable|date',
             'description' => 'nullable|string',
@@ -34,6 +35,7 @@ class MagazineIssueController extends Controller
             'both_price' => 'nullable|numeric|min:0.01|max:99999999.99',
         ]);
 
+        $data = $this->storeCover($request, $data);
         $data = $this->pricePayload($data);
         $this->validateReader($data);
         MagazineIssue::create($data);
@@ -51,6 +53,7 @@ class MagazineIssueController extends Controller
     {
         $data = $request->validate([
             'title'       => 'required|string|max:191',
+            'cover_image' => 'nullable|image|max:5120',
             'issue_date'  => 'nullable|date',
             'published_at' => 'nullable|date',
             'description' => 'nullable|string',
@@ -61,6 +64,7 @@ class MagazineIssueController extends Controller
             'both_price' => 'nullable|numeric|min:0.01|max:99999999.99',
         ]);
 
+        $data = $this->storeCover($request, $data);
         $data = $this->pricePayload($data);
         $this->validateReader($data, $magazineIssue->pdf_url);
         $magazineIssue->update($data);
@@ -73,6 +77,19 @@ class MagazineIssueController extends Controller
     {
         $magazineIssue->delete();
         return back()->with('success', 'Issue deleted');
+    }
+
+    private function storeCover(Request $request, array $data): array
+    {
+        if ($request->hasFile('cover_image')) {
+            $file = $request->file('cover_image');
+            $name = (string) \Illuminate\Support\Str::uuid().'.'.$file->extension();
+            $file->move(public_path('uploads/magazine-covers'), $name);
+            $data['cover_image'] = 'uploads/magazine-covers/'.$name;
+        } else {
+            unset($data['cover_image']);
+        }
+        return $data;
     }
 
     private function pricePayload(array $data): array
