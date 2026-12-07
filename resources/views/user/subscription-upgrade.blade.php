@@ -49,8 +49,8 @@
             <div class="upgrade-line"><span>Current format price</span><strong>{{ $quote['currency'] }} {{ $quote['current_format_price'] }}</strong></div>
             <div class="upgrade-line"><span>Selected format price</span><strong>{{ $quote['currency'] }} {{ $quote['combined_format_price'] }}</strong></div>
             <div class="upgrade-line"><span>Remaining period</span><strong>{{ $quote['remaining_days'] }} of {{ $quote['total_days'] }} days</strong></div>
-            <div class="upgrade-total"><span>Upgrade payment</span><strong>{{ $quote['currency'] }} {{ $quote['upgrade_amount'] }}</strong></div>
-            <p class="upgrade-note">Your expiry date stays <strong>{{ $subscription->end_date->format('d M Y H:i') }}</strong>. Your original support payment is unchanged; no additional support is charged.</p>
+            <div class="upgrade-total"><span>Upgrade payment</span><strong id="upgrade-total">{{ $quote['currency'] }} {{ $quote['upgrade_amount'] }}</strong></div>
+            <p class="upgrade-note">Your expiry date stays <strong>{{ $subscription->end_date->format('d M Y H:i') }}</strong>. Your original support payment is unchanged.</p>
             @if($quote['to_type'] === 'print')<div class="upgrade-notice">After payment, this subscription will be print only and will no longer provide digital access. Other eligible purchases or subscriptions may still provide access.</div>@endif
             @if($pending)<div class="upgrade-notice">Your existing checkout keeps the price and delivery address saved when payment started. Continue using the same payment channel.</div>@else<div class="upgrade-notice">The final amount is calculated when checkout starts, using the exact time remaining.</div>@endif
         </section>
@@ -60,6 +60,11 @@
             <form method="POST" action="{{ route('user.upgrades.checkout', $subscription) }}">
                 @csrf
                 <input type="hidden" name="target" value="{{ $quote['to_type'] }}">
+                @if(!$pending && (float) $subscription->plan->support_amount > 0)
+                    <label class="d-block mb-3"><input type="checkbox" id="upgrade-support" name="include_support" value="1"> Add optional support: {{ $quote['currency'] }} {{ number_format((float) $subscription->plan->support_amount, 2) }} (one-time). This is added to the upgrade payment.</label>
+                @elseif($pending && $pending->support_minor > 0)
+                    <p>Optional support included: {{ strtoupper($pending->currency) }} {{ number_format($pending->support_minor / 100, 2) }}.</p>
+                @endif
                 <div class="upgrade-address">
                     @foreach(\App\Support\PrintDelivery::FIELDS as $field)
                         <div class="upgrade-field {{ in_array($field, ['line1', 'line2']) ? 'upgrade-field--wide' : '' }}">
@@ -73,4 +78,12 @@
         </section>
     </div>
 </div></div>
+@if(!$pending && (float) $subscription->plan->support_amount > 0)
+<script>
+    document.getElementById('upgrade-support').addEventListener('change', function () {
+        const amount = Number(@json($quote['amount'])) + (this.checked ? Math.round(Number(@json((string) $subscription->plan->support_amount)) * 100) : 0);
+        document.getElementById('upgrade-total').textContent = @json($quote['currency']) + ' ' + (amount / 100).toFixed(2);
+    });
+</script>
+@endif
 @endsection

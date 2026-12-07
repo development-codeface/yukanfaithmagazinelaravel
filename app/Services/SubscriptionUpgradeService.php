@@ -51,12 +51,12 @@ class SubscriptionUpgradeService
         ];
     }
 
-    public function prepare(Subscription $subscription, array $address, string $flow, string $targetType = 'both'): SubscriptionUpgrade
+    public function prepare(Subscription $subscription, array $address, string $flow, string $targetType = 'both', bool $includeSupport = false): SubscriptionUpgrade
     {
         $this->quote($subscription, $targetType);
         $address = PrintDelivery::address($address);
         app(TrialBillingService::class)->cancelTrialForPurchase($subscription->user);
-        return DB::transaction(function () use ($subscription, $address, $flow, $targetType) {
+        return DB::transaction(function () use ($subscription, $address, $flow, $targetType, $includeSupport) {
             $subscription = Subscription::lockForUpdate()->findOrFail($subscription->id);
             $existing = SubscriptionUpgrade::where('subscription_id', $subscription->id)->first();
             if ($existing) {
@@ -74,9 +74,10 @@ class SubscriptionUpgradeService
                 return $existing;
             }
             $quote = $this->quote($subscription, $targetType);
+            $supportMinor = $includeSupport ? (int) round((float) $subscription->plan->support_amount * 100) : 0;
             return SubscriptionUpgrade::create([
                 'subscription_id' => $subscription->id, 'user_id' => $subscription->user_id, 'plan_id' => $subscription->plan_id,
-                'from_type' => $subscription->delivery_type, 'to_type' => $targetType, 'amount_minor' => $quote['amount'],
+                'from_type' => $subscription->delivery_type, 'to_type' => $targetType, 'amount_minor' => $quote['amount'] + $supportMinor, 'support_minor' => $supportMinor,
                 'currency' => strtolower($quote['currency']), 'format_prices' => $subscription->format_prices,
                 'delivery_address' => PrintDelivery::address($address), 'quoted_at' => now(),
                 'subscription_start' => $subscription->start_date, 'subscription_end' => $subscription->end_date,

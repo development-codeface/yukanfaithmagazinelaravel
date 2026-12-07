@@ -69,7 +69,7 @@ class PaymentHistoryController extends Controller
             ->selectRaw("o.id as source_id, 'apparel' as type, o.number as description, o.total as amount, o.currency, o.payment_intent_id as transaction_id, COALESCE(o.paid_at, o.created_at) as recorded_at, 0 as support_amount");
         $upgrades = DB::table('subscription_upgrades as u')->leftJoin('plans as p', 'p.id', '=', 'u.plan_id')
             ->where('u.user_id', $userId)->where('u.status', 'paid')
-            ->selectRaw("u.id as source_id, 'subscription_upgrade' as type, COALESCE(p.name, 'Package upgrade') as description, u.amount_minor / 100.0 as amount, u.currency, u.payment_intent_id as transaction_id, u.paid_at as recorded_at, 0 as support_amount");
+            ->selectRaw("u.id as source_id, 'subscription_upgrade' as type, COALESCE(p.name, 'Package upgrade') as description, u.amount_minor / 100.0 as amount, u.currency, u.payment_intent_id as transaction_id, u.paid_at as recorded_at, u.support_minor / 100.0 as support_amount");
 
         return DB::query()->fromSub($subscriptions->unionAll($magazines)->unionAll($articles)->unionAll($apparel)->unionAll($upgrades), 'payments');
     }

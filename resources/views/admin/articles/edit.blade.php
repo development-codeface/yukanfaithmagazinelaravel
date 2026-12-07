@@ -67,47 +67,6 @@
             <div class="col-md-6">@include('admin.articles.magazine-field')</div>
             </div>
 
-            <!-- {{-- ARTICLE TYPE --}}
-            <div class="form-group">
-
-                <label class="required">Article Type</label>
-
-                <select name="access_type"
-                        class="form-control"
-                        required>
-
-                    <option value="free"
-                        {{ old('access_type', $article->access_type ?? 'free') === 'free' ? 'selected' : '' }}>
-
-                        Free
-
-                    </option>
-
-                    <option value="paid"
-                        {{ old('access_type', $article->access_type ?? 'free') === 'paid' ? 'selected' : '' }}>
-
-                        Paid
-
-                    </option>
-
-                </select>
-
-            </div>
-
-            <div class="form-group">
-
-                <label>Single Article Price</label>
-
-                <input type="number"
-                       step="0.01"
-                       min="0"
-                       name="single_article_price"
-                       class="form-control"
-                       value="{{ old('single_article_price', $article->single_article_price) }}"
-                       placeholder="Optional price for buying only this article">
-
-            </div> -->
-
             <div class="row">
             {{-- LEFT SIDE FIXED IMAGE --}}
             <div class="form-group col-md-6">

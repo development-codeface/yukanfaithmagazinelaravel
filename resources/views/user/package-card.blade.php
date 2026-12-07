@@ -39,7 +39,7 @@
                 @csrf
                 <input type="hidden" name="delivery_type" value="{{ $type }}">
                 @if((float) $plan->support_amount > 0)
-                    <label class="d-block mb-3"><input type="checkbox" name="include_support" value="1"> Add optional support: {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $plan->support_amount, 2) }} (one-time)</label>
+                    <label class="d-block mb-3"><input type="checkbox" name="include_support" value="1" @disabled($current)> Add optional support: {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $plan->support_amount, 2) }} (one-time)</label>
                 @endif
                 <button class="btn btn-dark w-100" type="submit" @if($current) disabled aria-disabled="true" @endif>@if($current) Current package @else Choose {{ ['digital' => 'Digital', 'print' => 'Print', 'both' => 'Digital + Print'][$type] }} &rarr; @endif</button>
             </form>
