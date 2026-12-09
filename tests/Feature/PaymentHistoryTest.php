@@ -16,6 +16,7 @@ class PaymentHistoryTest extends TestCase
         Schema::create('subscription_upgrades', function (Blueprint $t) {
             $t->id(); $t->unsignedBigInteger('user_id'); $t->unsignedBigInteger('plan_id');
             $t->string('status'); $t->unsignedBigInteger('amount_minor'); $t->string('currency');
+            $t->unsignedBigInteger('support_minor')->default(0);
             $t->string('payment_intent_id'); $t->dateTime('paid_at');
         });
         Schema::create('categories', function (Blueprint $t) {

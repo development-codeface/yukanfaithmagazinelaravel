@@ -171,10 +171,7 @@ text-transform: uppercase;
                 <p>View your successful subscription, magazine, article, and apparel payments.</p>
             </header>
             <section class="history-card" aria-labelledby="history-heading">
-                <div class="history-card-header">
-                    <h2 id="history-heading">Your payments</h2><span class="history-count">{{ $payments->total() }}
-                        {{ \Illuminate\Support\Str::plural('payment', $payments->total()) }}</span>
-                </div>
+                
                 @if ($payments->count())
                     <div class="table-responsive">
                         <table class="table history-table">

@@ -35,6 +35,7 @@ class PrintPackageTest extends TestCase
         (require database_path('migrations/2026_11_02_000001_add_plan_format_content.php'))->up();
         (require database_path('migrations/2026_11_09_000001_add_trial_billing_and_package_support.php'))->up();
         (require database_path('migrations/2026_11_11_000001_add_subscription_upgrades.php'))->up();
+        (require database_path('migrations/2026_12_07_000002_add_support_to_subscription_upgrades.php'))->up();
     }
 
     private function plan(bool $print): Plan

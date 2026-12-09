@@ -4,6 +4,7 @@
     <div class="magazine-grid">
         @forelse($readingHistory as $entry)
             <article class="single-magazine-card">
+                @if($entry['image_url'] ?? null)<img src="{{ $entry['image_url'] }}" alt="" class="library-cover">@endif
                 <p class="text-muted small">{{ ucfirst($entry['type']) }}</p>
                 <h3>{{ $entry['title'] }}</h3>
                 <p class="text-muted small">Last read {{ \Carbon\Carbon::parse($entry['last_read_at'])->diffForHumans() }}</p>

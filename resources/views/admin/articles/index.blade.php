@@ -62,7 +62,6 @@
                     <th>Title</th>
                     <th>Category</th>
                     <th>Author</th>
-                    <th>Type</th>
                     <th>Status</th>
                     <th>Actions</th>
                 </tr>
@@ -77,11 +76,6 @@
                         {{ $article->categories->pluck('category_name')->join(', ') ?: ($article->category->category_name ?? '-') }}
                     </td>
                     <td>{{ $article->author_name ?: '-' }}</td>
-                    <td>
-                        <span class="badge {{ ($article->access_type ?? 'free') === 'paid' ? 'badge-warning' : 'badge-secondary' }}">
-                            {{ ucfirst($article->access_type ?? 'free') }}
-                        </span>
-                    </td>
                     <td>
                         <span class="badge badge-info">{{ $article->status }}</span>
                     </td>
@@ -105,7 +99,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="7" class="text-center text-muted">
+                    <td colspan="6" class="text-center text-muted">
                         No articles found.
                     </td>
                 </tr>

@@ -281,10 +281,11 @@ class MagazinePurchaseTest extends TestCase
     {
         $user = $this->user();
         $issue = $this->issue();
+        $issue->update(['print_price' => 20]);
         Http::fake(['api.stripe.com/*' => Http::response(['id' => 'cs_embedded', 'client_secret' => 'secret_test'])]);
         $this->actingAs($user)->postJson(route('user.magazine.checkout', $issue), ['embedded' => true, 'price' => 1])
             ->assertOk()->assertJsonPath('client_secret', 'secret_test');
-        Http::assertSent(fn ($request) => $request['ui_mode'] === 'embedded'
+        Http::assertSent(fn ($request) => $request->hasHeader('Stripe-Version', '2024-06-20') && $request['ui_mode'] === 'embedded'
             && $request['line_items'][0]['price_data']['unit_amount'] === 2000
             && isset($request['return_url']) && !isset($request['success_url']));
     }

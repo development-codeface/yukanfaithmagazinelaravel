@@ -70,7 +70,7 @@ class MagazineController extends Controller
         }
         try {
             $embedded = $request->boolean('embedded');
-            $session = Http::asForm()->withBasicAuth(config('services.stripe.secret'), '')->post('https://api.stripe.com/v1/checkout/sessions', [
+            $session = Http::asForm()->withBasicAuth(config('services.stripe.secret'), '')->withHeaders(['Stripe-Version' => '2024-06-20'])->post('https://api.stripe.com/v1/checkout/sessions', [
                 'mode' => 'payment',
                 'payment_method_types' => ['card'],
                 ...($embedded ? [

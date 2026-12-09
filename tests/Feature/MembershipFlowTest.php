@@ -289,6 +289,7 @@ class MembershipFlowTest extends TestCase
         (require database_path('migrations/2026_11_02_000001_add_plan_format_content.php'))->up();
         (require database_path('migrations/2026_11_09_000001_add_trial_billing_and_package_support.php'))->up();
         (require database_path('migrations/2026_11_11_000001_add_subscription_upgrades.php'))->up();
+        (require database_path('migrations/2026_12_07_000002_add_support_to_subscription_upgrades.php'))->up();
         (require database_path('migrations/2026_12_03_000001_create_reading_histories_table.php'))->up();
         (require database_path('migrations/2026_05_11_000000_create_api_tokens_table.php'))->up();
         config(['services.stripe.secret' => 'sk_test', 'services.stripe.key' => 'pk_test', 'services.stripe.subscription_webhook_secret' => 'whsec_test']);
@@ -320,6 +321,20 @@ class MembershipFlowTest extends TestCase
             'amount_paid' => ($type === 'print' ? 150 : 100) + 25, 'support_amount' => 25, 'currency' => 'INR',
             'transaction_id' => 'pi_original', 'format_prices' => $plan->prices(), 'price_snapshot_source' => 'purchase',
             'print_enabled' => $type === 'print', 'delivery_address' => $type === 'print' ? $this->address() : null]);
+    }
+
+    public function test_upgrade_optional_support_is_added_once_and_preserved_on_retry(): void
+    {
+        $subscription = $this->upgradeSubscription();
+        $subscription->plan->update(['support_amount' => 25]);
+        $service = app(\App\Services\SubscriptionUpgradeService::class);
+        $quote = $service->quote($subscription);
+        $upgrade = $service->prepare($subscription, $this->address(), 'hosted', 'both', true);
+        $this->assertSame(2500, $upgrade->support_minor);
+        $this->assertSame($quote['amount'] + 2500, $upgrade->amount_minor);
+        $retry = $service->prepare($subscription, $this->address(), 'hosted', 'both', false);
+        $this->assertSame($upgrade->amount_minor, $retry->amount_minor);
+        $this->assertSame(2500, $retry->support_minor);
     }
 
     public function test_upgrade_quote_uses_remaining_period_and_preserves_price_snapshot(): void

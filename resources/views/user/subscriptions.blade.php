@@ -3,7 +3,6 @@
 @section('content')
     <div class="pricing-page">
         <div class="container">
-            @auth @include('partials.account-summary') @endauth
             @if (session('success'))
                 <div class="alert alert-success">{{ session('success') }}</div>
             @endif
@@ -17,6 +16,15 @@
                     @endforeach
                 </div>
             @endif
+            @auth
+                <nav class="dashboard-tabs" role="tablist" aria-label="Account sections">
+                    <button type="button" role="tab" id="tab-subscription" aria-controls="panel-subscription" aria-selected="true">My Subscription</button>
+                    <button type="button" role="tab" id="tab-library" aria-controls="panel-library" aria-selected="false" tabindex="-1">My Library</button>
+                    <button type="button" role="tab" id="tab-purchases" aria-controls="panel-purchases" aria-selected="false" tabindex="-1">Purchased Magazines</button>
+                </nav>
+                <div id="panel-subscription" role="tabpanel" aria-labelledby="tab-subscription">
+                    @include('partials.account-summary')
+            @endauth
             {{-- @guest<header class="pricing-heading">
                     <h1>Subscriptions</h1>
             </header>@endguest --}}
@@ -25,6 +33,7 @@
                     <div>
                         <p class="pricing-eyebrow">Your selected magazine</p>
                         <h2 id="selected-title">{{ $selectedMagazine->title }}</h2>
+                        @if($selectedMagazine->cover_image)<img src="{{ asset($selectedMagazine->cover_image) }}" alt="" class="library-cover">@endif
                         <p>{{ $selectedMagazine->issue_date?->format('F Y') }}</p>
                     </div>
                     <div class="selected-magazine-action">
@@ -52,7 +61,6 @@
                 </section>
             @endif
 
-            @include('user.reading-library')
             <section id="memberships">
                 @if ($trialEnrollment && !$trialEnrollment->cancel_requested && in_array($trialEnrollment->status, ['pending', 'trialing']))
                     <p class="small text-muted">Choosing another package automatically cancels trial auto-debit.</p>
@@ -73,7 +81,11 @@
                     @endforelse
                 </div>
             </section>
-            @include('user.purchased-magazines')
+            @auth
+                </div>
+                <div id="panel-library" role="tabpanel" aria-labelledby="tab-library">@include('user.reading-library')</div>
+                <div id="panel-purchases" role="tabpanel" aria-labelledby="tab-purchases">@include('user.purchased-magazines')</div>
+            @endauth
         </div>
     </div>
     <dialog id="delivery-dialog" aria-labelledby="delivery-title">
@@ -98,6 +110,40 @@
         </form>
     </dialog>
     <script>
+        (() => {
+            const tablist = document.querySelector('.dashboard-tabs');
+            if (!tablist) return;
+            const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+            const select = (tab, updateHash = false) => {
+                tabs.forEach(item => {
+                    const active = item === tab;
+                    item.setAttribute('aria-selected', String(active));
+                    item.tabIndex = active ? 0 : -1;
+                    document.getElementById(item.getAttribute('aria-controls')).hidden = !active;
+                });
+                if (updateHash) history.replaceState(null, '', tab === tabs[1] ? '#my-library' : tab === tabs[2] ? '#magazines' : '#memberships');
+            };
+            const selectHash = () => {
+                const hash = location.hash;
+                select(hash === '#my-library' ? tabs[1] : hash === '#magazines' ? tabs[2] : tabs[0]);
+            };
+            tabs.forEach((tab, index) => {
+                tab.addEventListener('click', () => select(tab, true));
+                tab.addEventListener('keydown', event => {
+                    let next;
+                    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+                    if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+                    if (event.key === 'Home') next = 0;
+                    if (event.key === 'End') next = tabs.length - 1;
+                    if (next === undefined) return;
+                    event.preventDefault();
+                    select(tabs[next], true);
+                    tabs[next].focus();
+                });
+            });
+            window.addEventListener('hashchange', selectHash);
+            selectHash();
+        })();
         function openDeliveryDialog(form) {
             document.getElementById('delivery-form').action = form.action;
             document.getElementById('delivery-type').value = form.querySelector('[name="delivery_type"]').value;
@@ -136,6 +182,10 @@
 @endsection
 @push('styles')
     <style>
+        .dashboard-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid #d9e1e8; }
+        .dashboard-tabs button { border: 0; border-bottom: 3px solid transparent; background: transparent; color: #536477; font-weight: 600; padding: 14px 18px; cursor: pointer; }
+        .dashboard-tabs button[aria-selected="true"] { color: #213f61; border-bottom-color: #213f61; }
+        .dashboard-tabs button:focus-visible { outline: 2px solid #213f61; outline-offset: -2px; }
         .account-summary {
             padding: 32px;
             margin-bottom: 32px;
@@ -503,6 +553,7 @@ letter-spacing: .5px;
             padding: 24px;
             background: #fff;
         }
+        .library-cover { width: 100%; max-width: 240px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; }
 
         .single-magazine-card h3 {
             font-size: 21px;

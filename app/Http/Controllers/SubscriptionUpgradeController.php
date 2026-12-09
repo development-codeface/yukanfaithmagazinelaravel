@@ -54,10 +54,10 @@ class SubscriptionUpgradeController extends Controller
     public function start(Request $request, Subscription $subscription, SubscriptionUpgradeService $service)
     {
         $this->owner($request, $subscription);
-        $request->validate(['delivery_address' => 'nullable|array', 'target' => 'nullable|in:both,print']);
+        $request->validate(['delivery_address' => 'nullable|array', 'target' => 'nullable|in:both,print', 'include_support' => 'nullable|boolean']);
         $address = $request->input('delivery_address') ?? $subscription->delivery_address ?? [];
         $native = $request->is('api/*');
-        $upgrade = $service->prepare($subscription, $address, $native ? 'native' : 'hosted', $request->input('target', 'both'));
+        $upgrade = $service->prepare($subscription, $address, $native ? 'native' : 'hosted', $request->input('target', 'both'), $request->boolean('include_support'));
         if ($native) {
             $intent = $service->intent($upgrade);
             if (($intent['status'] ?? '') === 'succeeded') {

@@ -4,6 +4,7 @@
         <div><p class="print-purchase-eyebrow">PRINT EDITION</p><h2 id="print-purchase-title">{{ $magazineIssue->title }}</h2></div>
         <form method="dialog"><button type="submit" class="print-purchase-close" aria-label="Close">&times;</button></form>
     </div>
+    @if($magazineIssue->cover_image)<img src="{{ asset($magazineIssue->cover_image) }}" alt="" style="display:block;max-width:150px;max-height:200px;object-fit:cover;margin:16px 0;border-radius:8px">@endif
     <p class="print-purchase-intro">Get this magazine delivered to your door.</p>
     @include('partials.magazine-payment', ['magazineIssue' => $magazineIssue])
 </dialog>

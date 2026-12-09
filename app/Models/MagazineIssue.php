@@ -12,7 +12,7 @@ class MagazineIssue extends Model
         'title',
         'price',
         'digital_price', 'print_price', 'both_price',
-        'cover_media_id',
+        'cover_media_id', 'cover_image',
         'issue_date',
         'description',
         'pdf_url',
