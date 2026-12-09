@@ -155,8 +155,21 @@ border-color: #e89145;
             flex-wrap: wrap;
             justify-content: flex-end;
         }
+.user-menu a,
+.user-menu .dropdown-menu button{
+background: transparent;
+            color: #000000;
+ font-weight: 400;
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 0px;
+font-size: 13px;
+text-transform: uppercase;
+letter-spacing: 1px;
+            /* line-height: 1; */
+            transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
 
-        .user-menu a,
         .user-menu button {
             border: 1px solid transparent;
             background: #213f61;
@@ -187,13 +200,19 @@ letter-spacing: 1px;
         .user-menu form {
             margin: 0;
         }
-        .user-menu .dropdown-menu { min-width: 190px; padding: 8px; border: 1px solid #eadcd4; box-shadow: 0 10px 30px rgba(0,0,0,.1); }
+        .user-menu .dropdown-menu {
+    /* display: flex;
+    flex-direction: column; */
+    /* gap: 12px; */
+
+             min-width: 190px; padding: 8px; border: 1px solid #eadcd4; box-shadow: 0 10px 30px rgba(0,0,0,.1);
+             }
         .user-menu .dropdown-menu a, .user-menu .dropdown-menu button {
             display: block;
              width: 100%;
              text-align: left;
              border-radius: 0px;
-margin-bottom: 10px;
+             margin-bottom: 0px;
              padding: 11px 12px;
              line-height: 1.3;
         }
@@ -251,7 +270,10 @@ padding: 8px 12px;
     background-color: #213f61;
 }
 .copy-right-container .btn {
-    color: white;
+        color: white;
+    padding: 14px 31px;
+    font-weight: 600;
+    text-transform: uppercase;
 border-radius: 0px !important;
     border: 1px solid white;
 }

@@ -152,9 +152,27 @@
             font-weight: 600;
         }
 
+
+        .ac-details{
+    display: flex;
+    margin-bottom: 35px;
+    gap: 16px;
+}
+
         .account-summary p {
             margin: 6px 0;
+    background-color: #e89145;
+    border: 1px solid #e89145;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 40px;
         }
+.account-summary p span {
+    font-size: 19px;
+    font-weight: 600;
+}
 
         [hidden] {
             display: none !important;
@@ -349,10 +367,23 @@ font-weight: 500;
 text-transform: uppercase;
         }
 
+.package-format-tabs button span
+ {
+    color: #213f61;
+    font-size: 14px;
+    font-weight: 600;
+}
+.package-format-tabs button strong
+ {
+    color: #213f61;
+    font-size: 17px;
+    /* font-weight: 600; */
+}
+/*
         .package-format-tabs button strong {
             font-size: 12px;
             margin-top: 5px;
-        }
+        } */
 
         .package-format-tabs button[aria-selected="true"] {
             background: #fff;

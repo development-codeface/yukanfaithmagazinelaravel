@@ -26,8 +26,16 @@ button, .btn { transition: background-color .18s ease, border-color .18s ease, c
     color: #fff;
     background-color: #25D366;
     border-color: #25D366;
-    padding: 8px 16px;
-    border-radius: 0px;
+    text-transform: uppercase;
+    /* display: block; */
+border-radius: 0px;
+    padding: 16px 34px;
+    margin-top: auto;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    text-decoration: none;
 
 }
 .page-item.active .page-link {
@@ -105,12 +113,12 @@ border-radius: 0px !important;
 .page-item:last-child .page-link{
 border-radius: 0px !important;
 }
-footer.border-top.mt-5.pt-5.bg-light a {
+/* footer.border-top.mt-5.pt-5.bg-light a {
     font-size: 13px;
     letter-spacing: 1px;
     font-weight: 500 !important;
     text-transform: uppercase;
-}
+} */
 .mb-4.footer-menu {
     display: flex;
     flex-wrap: wrap;
@@ -132,3 +140,29 @@ color: #fff !important;
     border-color: #e89145 !important;
 }
 
+.mb-4.footer-menu a{
+    font-weight: 500;
+    font-size: 13px;
+    padding: 8px 12px;
+letter-spacing: 1px;
+margin: 0px !important;
+    text-transform: uppercase;
+    color: #000000 !important;
+}
+
+footer.border-top.mt-5.pt-5.bg-light .container {
+    max-width: min(96%, 1440px);
+    margin-inline: auto;
+}
+
+a.btn.btn-outline-dark.btn-sm.mx-1{
+    color: #213f61;
+    border-color: #213f61;
+    padding: 6px 23px;
+}
+a.btn.btn-outline-dark.btn-sm.mx-1:hover{
+    color: #ffffff;
+background-color: #213f61;
+    border-color: #213f61;
+    padding: 6px 23px;
+}

@@ -111,7 +111,7 @@
                 @endif
                 <div class="article-paywall" id="article-paywall" role="region" aria-label="Subscription required">
                     <div class="article-paywall-blur article-editor-content" aria-hidden="true">{!! $remainingHtml ?: $previewHtml !!}</div>
-                </div>
+
                 <dialog id="subscription-popup" class="subscription-popup" aria-labelledby="subscription-popup-title" aria-describedby="subscription-popup-description">
                     <button type="button" class="subscription-popup-close" aria-label="Close" id="close-subscription-popup">&times;</button>
                     <h2 id="subscription-popup-title">Continue reading</h2>
@@ -119,15 +119,77 @@
                     <a href="{{ route('user.subscriptions') }}" class="btn btn-dark">View subscriptions</a>
                     @guest <a href="{{ route('login') }}" class="btn btn-outline-dark">Sign in</a> @endguest
                 </dialog>
+                </div>
                 <style>
                     .article-paywall { position: relative; overflow: hidden; min-height: 240px; }
-                    .article-paywall-blur { filter: blur(6px); opacity: .5; line-height: 1.8; user-select: none; pointer-events: none; }
+                    .article-paywall-blur {position: relative; filter: blur(6px); opacity: .5; line-height: 1.8; user-select: none; pointer-events: none; }
                     .article-block-image { margin: 1.5rem 0; }
                     .article-block-image img { display: block; max-width: 100%; height: auto; }
                     .article-block-image figcaption { color: #6e625d; font-size: .875rem; margin-top: .5rem; }
-                    .subscription-popup { border: 0; border-radius: 12px; padding: 36px; max-width: min(440px, 90vw); text-align: center; box-shadow: 0 12px 50px rgba(0,0,0,.25); }
+                    .subscription-popup { border: 0; border-radius: 0px; padding: 36px; max-width: min(440px, 90vw); text-align: center; box-shadow: 0 12px 50px rgba(0,0,0,.25); }
                     .subscription-popup::backdrop { background: rgba(0,0,0,.55); }
                     .subscription-popup-close { position: absolute; top: 8px; right: 14px; border: 0; background: none; font-size: 28px; line-height: 1; }
+h2#subscription-popup-title
+ {
+    font-family: 'Google Sans Flex';
+    text-transform: uppercase;
+    font-weight: 600;
+    font-size: 27px;
+}
+p#subscription-popup-description {
+    font-weight: 500;
+    letter-spacing: .5px;
+    font-size: 20px;
+}
+a.btn.btn-dark
+ {
+    border-radius: 0px;
+    background-color: #1e3a5f;
+    border-color: #1e3a5f;
+    text-transform: uppercase;
+        display: inline-flex;
+        flex: 1 1 130px;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        min-height: 46px;
+        padding: 12px 18px;
+        border: 1px solid #243f63;
+        border-radius: 0px;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.35;
+        text-align: center;
+        text-decoration: none;
+        transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+a.btn:hover,
+a.btn.btn-outline-dark {
+background: #e89145;
+    border-color: #e89145;
+color: #ffffff;
+}
+a.btn.btn-outline-dark {
+    text-transform: uppercase;
+        display: inline-flex;
+        flex: 1 1 130px;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        min-height: 46px;
+        padding: 12px 18px;
+        border: 1px solid #243f63;
+        border-radius: 0px;
+        background: #fff;
+        color: #243f63;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.35;
+        text-align: center;
+        text-decoration: none;
+        transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+
                 </style>
                 <script>
                     document.addEventListener('DOMContentLoaded', function () {
