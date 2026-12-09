@@ -4,10 +4,10 @@
 
 <div class="card">
     <div class="card-header">
-        <p><i class="fi fi-br-plus mr_15_icc"></i> Create Category</p>
+        {{-- <p><i class="fi fi-br-plus mr_15_icc"></i> --}}
+             Create Category</p>
     </div>
 
-```
 <div class="card-body">
 
     @if ($errors->any())
@@ -114,7 +114,7 @@
                            accept="image/*"
                            onchange="showBannerPreview(this)">
 
-                    <div class="border rounded p-3 text-center bg-light"
+                    <div class="border  p-3 text-center bg-light"
                          style="cursor:pointer"
                          onclick="document.getElementById('bannerImageInput').click()">
 
@@ -122,7 +122,7 @@
                             No image selected
                         </p>
 
-                        <button type="button" class="btn btn-outline-primary btn-sm">
+                        <button type="button" class="btn ">
                             Add Image
                         </button>
                     </div>
@@ -195,21 +195,22 @@
             </tbody>
         </table>
 
+        <div class="add-bnr">
         <button type="button"
-                class="btn btn-primary mb-3"
+                class="btn "
                 onclick="addSliderRow()">
-            + Add Row
+            Add Row
         </button>
 
-        <br>
-
-        <button type="submit" class="btn btn-success min-w-200">
+       
+        <button type="submit" class="btn ">
             Save Category
         </button>
+        </div>
 
     </form>
 </div>
-```
+
 
 </div>
 

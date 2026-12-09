@@ -284,7 +284,7 @@
                     class="btn btn-primary mt-3"
                     id="addRow">
 
-                + Add Row
+                Add Row
 
             </button>
 

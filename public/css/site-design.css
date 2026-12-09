@@ -29,7 +29,7 @@ button, .btn { transition: background-color .18s ease, border-color .18s ease, c
     text-transform: uppercase;
     /* display: block; */
 border-radius: 0px;
-    padding: 16px 34px;
+    padding: 12px 34px;
     margin-top: auto;
     font-size: 15px;
     font-weight: 600;
@@ -165,4 +165,12 @@ a.btn.btn-outline-dark.btn-sm.mx-1:hover{
 background-color: #213f61;
     border-color: #213f61;
     padding: 6px 23px;
+}
+table#sliderTable {
+    margin-bottom: 30px;
+}
+
+.add-bnr{
+    display: flex;
+    gap: 10px;
 }

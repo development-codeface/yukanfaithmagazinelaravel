@@ -86,7 +86,7 @@
             <div id="blocks-container"></div>
 
             <button type="button" class="btn btn-primary mt-3" id="addRow">
-                + Add Row
+                Add Row
             </button>
 
             {{-- Status --}}

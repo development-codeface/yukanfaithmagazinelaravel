@@ -2242,12 +2242,12 @@ textarea.form-control {
         text-align: center;
         vertical-align: middle;
         user-select: none;
-        background-color: #2b68e8;
+        background-color: #1e3a5f;
         border: 1px solid transparent;
-        padding: 0.375rem 0.75rem;
-        font-size: 0.875rem;
+        padding: 12px 16px;
+        font-size: 14px;
         line-height: 1.5;
-        border-radius: 0.75rem;
+        border-radius: 0px;
         transition: color 0.5s ease-in-out, background-color 0.5s ease-in-out, border-color 0.5s ease-in-out, box-shadow 0.5s ease-in-out;
       }
   @media (prefers-reduced-motion: reduce) {
@@ -2482,8 +2482,9 @@ fieldset:disabled a.btn {
       box-shadow: 0 0 0 0.2rem rgba(155, 156, 157, 0.5); }
 
 .btn-outline-primary {
-  color: #0195DB;
-  border-color: #0195DB; }
+  color: #ffffff;
+  /* border-color: #0195DB;  */
+}
   .btn-outline-primary:hover {
     color: #fff;
     background-color: #0195DB;
@@ -5285,7 +5286,7 @@ button.bg-dark:focus {
 
   .border {
     border: 1px solid #D3CFCF !important;
-    border-radius: 15px;
+    border-radius: 0px;
   }
 
 .border-top {

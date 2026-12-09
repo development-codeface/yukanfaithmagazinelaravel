@@ -6,7 +6,7 @@
         <p><i class="fi fi-br-list mr_15_icc"></i> Apparel Categories</p>
 
         <a class="btn btn-success" href="{{ route('admin.apparel-categories.create') }}">
-            <i class="fi fi-br-plus-small mr_5"></i>
+            {{-- <i class="fi fi-br-plus-small mr_5"></i> --}}
             Add Category
         </a>
     </div>

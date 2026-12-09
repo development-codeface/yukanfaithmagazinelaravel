@@ -205,7 +205,7 @@
 
         .ac-details{
     display: flex;
-    margin-bottom: 35px;
+    /* margin-bottom: 35px; */
     gap: 16px;
 }
 
@@ -515,8 +515,10 @@ letter-spacing: .5px;
         }
 
         .package-select .btn {
-            padding: 13px 20px;
-            border-radius: 0px;
+                padding: 12px 20px;
+    font-size: 14px;
+    border-radius: 0px;
+    font-weight: 600;
         }
 
         .pricing-empty {
@@ -546,24 +548,56 @@ letter-spacing: .5px;
 
         .single-magazine-card {
             display: flex;
+            justify-content: end;
             flex-direction: column;
-            gap: 12px;
+            gap: 8px;
             border: 1px solid #e6e1dc;
-            border-radius: 16px;
+            border-radius: 0px;
             padding: 24px;
             background: #fff;
         }
-        .library-cover { width: 100%; max-width: 240px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; }
+        .library-cover { 
+            margin-bottom: 10px;
+            width: 100%; max-width: 240px; aspect-ratio: 4 / 4; object-fit: cover; border-radius: 0px;    height: 400px;
+    max-width: 100%; }
 
         .single-magazine-card h3 {
-            font-size: 21px;
-            margin: 0;
+                font-weight: 500 !important;
+    font-size: 22px;
+    color: #000000;
+    margin-bottom: 0px;
+    line-height: 1.4;
+    letter-spacing: -.2px;
         }
+.single-magazine-card .btn{
+        text-transform: uppercase;
+    display: inline-flex;
+    /* flex: 1 1 130px; */
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 12px 10px;
+    min-height: 42px;
+    border: 1px solid #243f63;
+    border-radius: 0px;
+    color: #fff;
+    background: #243f63;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
 
+}
+.single-magazine-card .btn:hover{
+    background: #e89145 !important;
+    border-color: #e89145 !important;
+    color: #ffffff !important;
+}
         .single-magazine-card p {
             font-size: 14px;
             color: #706762;
-            flex: 1;
+            margin-bottom: 0px;
+            /* flex: 1; */
         }
 
         #delivery-dialog {

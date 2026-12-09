@@ -164,10 +164,10 @@ a.btn.btn-dark
         transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
 a.btn:hover,
-a.btn.btn-outline-dark {
-background: #e89145;
-    border-color: #e89145;
-color: #ffffff;
+a.btn.btn-outline-dark:hover {
+background: #e89145 !important;
+    border-color: #e89145 !important;
+color: #ffffff !important;
 }
 a.btn.btn-outline-dark {
     text-transform: uppercase;

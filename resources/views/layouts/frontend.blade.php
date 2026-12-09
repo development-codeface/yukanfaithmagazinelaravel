@@ -42,7 +42,8 @@ section.container.home-hero-section {
 }
 .site-header-main .btn {
 color: white;
-    padding: 8px 16px;
+    max-width: fit-content;
+    padding: 12px 16px;
     border-radius: 0px;
         text-transform: uppercase;
     font-size: 13px;
@@ -54,9 +55,23 @@ border-color: #1e3a5f;
 .site-header-main .btn:hover {
     background-color: #e89145;
 color: white;
-    padding: 8px 16px;
+    padding: 12px 16px;
 border-color: #e89145;
     border-radius: 0px;
+}
+
+.site-header-main a.btn.btn-outline-dark{
+color: white;
+    padding: 12px 16px;
+    border-radius: 0px;
+    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    max-width: fit-content;
+    border-color: #1e3a5f;
+    background-color: #1e3a5f;
+
 }
         .site-header-main {
             display: flex;
@@ -176,7 +191,7 @@ letter-spacing: 1px;
             color: #ffffff;
             font-weight: 400;
             text-decoration: none;
-            padding: 8px 16px;
+            padding: 12px 16px;
             border-radius: 0px;
 font-size: 13px;
 text-transform: uppercase;

@@ -7,7 +7,8 @@
                 <div class="row">
                     <div class="col-lg-12">
                         <a class="btn btn-success" href="{{ route('admin.roles.create') }}">
-                            <i class="fi fi-br-plus-small mr_5"></i> {{ trans('global.add') }}
+                            {{-- <i class="fi fi-br-plus-small mr_5"></i> --}}
+                             {{ trans('global.add') }}
                             {{ trans('cruds.role.title_singular') }}
                         </a>
                     </div>

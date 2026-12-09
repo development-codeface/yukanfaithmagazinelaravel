@@ -583,14 +583,16 @@ text-transform: uppercase;
         }
 
         .p_1 {
-            font-size: 12px;
-            font-weight: 800;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
             margin-bottom: 1px;
         }
 
         .p_2 {
             font-size: 16px;
-            font-weight: 800;
+            text-transform: uppercase;
+            font-weight: 600;
         }
 
         .vid {
@@ -711,8 +713,8 @@ button.btn.btn-primary.px-4 {
     text-transform: uppercase;
     font-weight: 500;
     background-color: #1e3a5f;
-    padding: 8px 12px;
+    padding: 12px 16px;
 }
-    </style>
+  </style>
     @endif
 @endsection

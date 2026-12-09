@@ -27,7 +27,7 @@ td .action-buttons {
             <div class="col-lg-12">
                 <a class="btn btn-success"
                    href="{{ route('admin.events.create') }}">
-                    <i class="fi fi-br-plus-small mr_5"></i>
+                    {{-- <i class="fi fi-br-plus-small mr_5"></i> --}}
                     Add Event
                 </a>
             </div>

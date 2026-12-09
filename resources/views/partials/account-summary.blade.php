@@ -25,6 +25,6 @@
             @endif
         </div>
     @endif
-    <a href="#my-library" class="text-white">My Library </a>
-    @if($purchasedMagazines->isNotEmpty())<a href="#magazines" class="text-white ms-3">Print orders &rarr;</a>@endif
+    {{-- <a href="#my-library" class="text-white">My Library </a> --}}
+    @if($purchasedMagazines->isNotEmpty())<a href="#magazines" class="text-white ms-3">Print orders </a>@endif
 </section>

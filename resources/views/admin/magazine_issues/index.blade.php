@@ -11,7 +11,7 @@
         <div class="mt-2">
             <a class="btn btn-success"
                href="{{ route('admin.magazine-issues.create') }}">
-                <i class="fi fi-br-plus-small mr_5"></i>
+                {{-- <i class="fi fi-br-plus-small mr_5"></i> --}}
                 Add Magazine Issue
             </a>
         </div>

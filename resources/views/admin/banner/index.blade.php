@@ -15,7 +15,7 @@
             <div style="margin-bottom: 10px;" class="row">
                 <div class="col-lg-12">
                     <a class="btn btn-success " href="{{ route('admin.banners.create') }}">
-                        <i class="fi fi-br-plus-small mr_5"></i>
+                        {{-- <i class="fi fi-br-plus-small mr_5"></i> --}}
                         {{ trans('global.add') }} {{ trans('cruds.banner.title_singular') }}
                     </a>
                 </div>

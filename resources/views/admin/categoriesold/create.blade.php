@@ -3,7 +3,8 @@
 
 <div class="card w_80">
     <div class="card-header">
-        <p><i class="fi fi-br-plus mr_15_icc"></i> Create Category</p>
+        {{-- <p><i class="fi fi-br-plus mr_15_icc"></i> --}}
+             Create Category</p>
     </div>
 
     <div class="card-body">

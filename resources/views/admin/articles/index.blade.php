@@ -5,7 +5,8 @@
     <div class="card-header">
         <p><i class="fi fi-br-list"></i> Articles</p>
         <a href="{{ route('admin.articles.create') }}" class="btn btn-success">
-            <i class="fi fi-br-plus"></i> Add Article
+            {{-- <i class="fi fi-br-plus"></i> --}}
+             Add Article
         </a>
     </div>
 

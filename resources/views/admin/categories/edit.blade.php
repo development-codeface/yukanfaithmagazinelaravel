@@ -151,15 +151,15 @@
                     </tbody>
                 </table>
 
-                <button type="button" class="btn btn-primary mb-3" onclick="addSliderRow()">
-                    + Add Row
+
+                <div class="add-bnr">
+                <button type="button" class="btn" onclick="addSliderRow()">
+                     Add Row
                 </button>
-
-                <br>
-
-                <button class="btn btn-success min-w-200">
+                <button class="btn ">
                     Save Category
                 </button>
+                </div>
 
             </form>
         </div>

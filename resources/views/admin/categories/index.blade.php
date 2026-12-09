@@ -5,7 +5,8 @@
             <p><i class="fi fi-br-list mr_15_icc"></i> Category List</p>
 
             <a class="btn btn-success" href="{{ route('admin.categories.create') }}">
-                <i class="fi fi-br-plus-small"></i> Add Category
+                {{-- <i class="fi fi-br-plus-small"></i> --}}
+                 Add Category
             </a>
         </div>
         @if (session('success'))
