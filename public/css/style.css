@@ -32117,3 +32117,7 @@ ul.pagination {
     gap: 8px;
     margin-left: 10px;
 }
+
+section.py-5.latest-magazines {
+    padding-top: 82px !important;
+}

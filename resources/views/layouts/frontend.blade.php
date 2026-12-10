@@ -278,11 +278,14 @@ padding: 8px 12px;
             width: 100%;
         }
        .copy-right-container{
-    padding: 25px 0px;
+    padding: 50px 0px;
     display: flex;
     align-items: center;
     flex-direction: column;
     background-color: #213f61;
+}
+footer.border-top.mt-5.pt-5.bg-light .container{
+padding-bottom:20px;
 }
 .copy-right-container .btn {
         color: white;
