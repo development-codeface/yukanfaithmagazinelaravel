@@ -12,7 +12,7 @@ class MagazineIssue extends Model
         'title',
         'price',
         'digital_price', 'print_price', 'both_price',
-        'cover_media_id', 'cover_image',
+        'cover_media_id', 'cover_image', 'homepage_section', 'homepage_article_id',
         'issue_date',
         'description',
         'pdf_url',
@@ -37,6 +37,8 @@ class MagazineIssue extends Model
     /* ================= Relationships ================= */
 
     public function purchases() { return $this->hasMany(MagazinePurchase::class); }
+
+    public function homepageArticle() { return $this->belongsTo(Article::class, 'homepage_article_id'); }
 
     // One issue has many articles
     public function articles()

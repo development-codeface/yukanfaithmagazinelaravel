@@ -58,9 +58,9 @@
 
             {{-- LEFT IMAGE --}}
             <div class="col-lg-5 mb-4 mb-lg-0 feature-image">
-                @if($latestArticles && $latestArticles->first())
-                    <img src="{{ asset($latestArticles->first()->article_featured_image_url ?: $latestArticles->first()->featured_image_url) }}"
-                         class="img-fluid w-100 shadow">
+                @if($latestIssue)
+                    <img src="{{ asset($latestIssue->cover_image ?: 'images/mag.jpg') }}"
+                         alt="{{ $latestIssue->title }}" class="img-fluid w-100 shadow">
                 @else
                     <img src="{{ asset('uploads/banners/1770176316.jpg') }}"
                          class="img-fluid w-100 shadow">
@@ -73,23 +73,25 @@
                 <div class="p-5 text-white"
                      style="background-color: #243f63;">
 
-                    @if($latestArticles && $latestArticles->first())
+                    @if($latestIssue)
                         <h3 class="feature-title">
-                            {{ $latestArticles->first()->title }}
+                            {{ $latestIssue->title }}
                         </h3>
 
                         <p class="mb-4">
-                            {{ $latestArticles->first()->summary }}
+                            {{ $latestIssue->description }}
                         </p>
 
-                        @include('partials.home-magazine-actions', ['article' => $latestArticles->first()])
+                        @if($latestIssue->homepageArticle && $latestIssue->homepageArticle->status === 'published')
+                            @include('partials.home-magazine-read-article', ['article' => $latestIssue->homepageArticle])
+                        @endif
                     @else
                         <h3 class="fw-bold text-warning">
-                            Latest Article
+                            Latest Magazine
                         </h3>
 
                         <p class="mb-4">
-                            Check out our latest featured content
+                            Latest magazine details will appear here.
                         </p>
                     @endif
 
@@ -142,16 +144,18 @@
 
             <div class="swiper past-magazines-slider" aria-label="Past magazines">
                 <div class="swiper-wrapper">
-                    @foreach($pastIssues as $article)
+                    @foreach($pastIssues as $issue)
                         <div class="swiper-slide">
                             <article class="past-magazine-card">
-                                <img src="{{ asset($article->article_featured_image_url ?: $article->featured_image_url ?: 'images/mag.jpg') }}"
-                                     alt="{{ $article->title }}">
+                                <img src="{{ asset($issue->cover_image ?: 'images/mag.jpg') }}"
+                                     alt="{{ $issue->title }}">
 
                                 <div class="past-magazine-card-body">
-                                    <h5>{{ $article->title }}</h5>
+                                    <h5>{{ $issue->title }}</h5>
 
-                                    @include('partials.home-magazine-actions', ['article' => $article])
+                                    @if($issue->homepageArticle && $issue->homepageArticle->status === 'published')
+                                        @include('partials.home-magazine-read-article', ['article' => $issue->homepageArticle])
+                                    @endif
                                 </div>
                             </article>
                         </div>

@@ -92,6 +92,7 @@ class MagazinePurchaseTest extends TestCase
         (require database_path('migrations/2026_10_27_000001_add_print_delivery_to_plans_and_subscriptions.php'))->up();
         (require database_path('migrations/2026_10_28_000001_add_package_formats_and_seven_day_trial.php'))->up();
         (require database_path('migrations/2026_10_28_000002_add_magazine_format_prices.php'))->up();
+        (require database_path('migrations/2026_12_11_000001_add_homepage_fields_to_magazine_issues.php'))->up();
         (require database_path('migrations/2026_12_03_000001_create_reading_histories_table.php'))->up();
         config(['services.stripe.secret' => 'sk_test_example', 'services.stripe.magazine_webhook_secret' => 'whsec_example']);
     }
@@ -125,6 +126,20 @@ class MagazinePurchaseTest extends TestCase
         $article->update(['issue_id' => $issue->id]);
         $controller->update(\Illuminate\Http\Request::create('/admin/magazine-issues/1', 'PUT', ['title' => 'New issue']), $issue);
         $this->assertEquals($issue->id, $article->fresh()->issue_id);
+    }
+
+    public function test_magazine_homepage_selection_does_not_reassign_article_issue(): void
+    {
+        $existingIssue = $this->issue();
+        $article = \App\Models\Article::create(['title' => 'Selected article', 'status' => 'published', 'issue_id' => $existingIssue->id]);
+        $controller = new \App\Http\Controllers\Admin\MagazineIssueController;
+        $controller->store(\Illuminate\Http\Request::create('/admin/magazine-issues', 'POST', [
+            'title' => 'Featured issue', 'homepage_section' => 'latest', 'homepage_article_id' => $article->id,
+        ]));
+        $issue = MagazineIssue::where('title', 'Featured issue')->firstOrFail();
+        $this->assertSame('latest', $issue->homepage_section);
+        $this->assertSame($article->id, (int) $issue->homepage_article_id);
+        $this->assertSame($existingIssue->id, (int) $article->fresh()->issue_id);
     }
 
     public function test_checkout_uses_server_price_and_account_metadata(): void
