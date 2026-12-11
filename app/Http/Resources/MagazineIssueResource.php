@@ -34,8 +34,21 @@ class MagazineIssueResource extends JsonResource
             ])->values(),
             'can_read' => $canRead,
             'reader_type' => $this->pdf_url ? 'pdf' : 'article',
-            'cover_image' => $this->cover_media_id && class_exists(\App\Models\Media::class) && $this->coverMedia?->file_path
-                ? asset($this->coverMedia->file_path) : null,
+            'cover_image' => $this->resource->getAttribute('cover_image')
+                ? $this->absoluteAssetUrl($this->resource->getAttribute('cover_image'))
+                : ($this->cover_media_id && class_exists(\App\Models\Media::class) && $this->coverMedia?->file_path
+                    ? asset($this->coverMedia->file_path) : null),
+            'homepage_section' => $this->homepage_section,
+            'homepage_article' => $this->whenLoaded('homepageArticle', function () {
+                $article = $this->homepageArticle;
+                if (!$article || $article->status !== 'published') return null;
+                return [
+                    'id' => $article->id,
+                    'title' => $article->title,
+                    'endpoint' => route('api.articles.show', $article->id),
+                    'web_url' => route('frontend.article', $article),
+                ];
+            }),
             'total_articles' => $this->articles_count ?? ($this->relationLoaded('articles') ? $this->articles->count() : $this->articles()->count()),
             'articles' => ArticleResource::collection($this->whenLoaded('articles')),
             'created_at' => $this->created_at,

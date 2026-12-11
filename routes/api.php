@@ -141,6 +141,7 @@ Route::middleware('api')->group(function () {
     // Magazine Issues API Routes
     Route::prefix('magazines')->group(function () {
         Route::get('/', [MagazineIssueController::class, 'index'])->name('api.magazines.index');
+        Route::get('/homepage', [MagazineIssueController::class, 'homepage'])->middleware('api.token:optional')->name('api.magazines.homepage');
         Route::get('/latest', [MagazineIssueController::class, 'latest'])->name('api.magazines.latest');
         Route::get('/search', [MagazineIssueController::class, 'search'])->name('api.magazines.search');
         Route::get('/stats', [MagazineIssueController::class, 'stats'])->name('api.magazines.stats');

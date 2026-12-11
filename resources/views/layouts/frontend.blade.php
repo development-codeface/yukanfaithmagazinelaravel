@@ -451,7 +451,7 @@ font-size: 17px;
 
         <div class="collapse {{ $headerSearch ? 'show' : '' }}" id="headerSearchPanel">
             <div class="header-search-panel">
-                <form method="GET" action="{{ url('/') }}" class="header-search-form">
+                <form method="GET" action="{{ route('frontend.article-search') }}" class="header-search-form">
                     <label for="header-article-search" class="visually-hidden">Search articles</label>
                     <input
                         type="search"

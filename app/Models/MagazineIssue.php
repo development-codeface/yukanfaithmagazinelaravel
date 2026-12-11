@@ -40,6 +40,11 @@ class MagazineIssue extends Model
 
     public function homepageArticle() { return $this->belongsTo(Article::class, 'homepage_article_id'); }
 
+    public function scopeHomepageOrder($query)
+    {
+        return $query->orderByDesc('issue_date')->orderByDesc('id');
+    }
+
     // One issue has many articles
     public function articles()
     {

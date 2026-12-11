@@ -46,6 +46,7 @@
 
 <!-- ================= FEATURED SECTION ================= -->
 
+@if($latestIssue)
 <section class="py-5  latest-magazines">
 
     <div class="container">
@@ -58,13 +59,8 @@
 
             {{-- LEFT IMAGE --}}
             <div class="col-lg-5 mb-4 mb-lg-0 feature-image">
-                @if($latestIssue)
-                    <img src="{{ asset($latestIssue->cover_image ?: 'images/mag.jpg') }}"
-                         alt="{{ $latestIssue->title }}" class="img-fluid w-100 shadow">
-                @else
-                    <img src="{{ asset('uploads/banners/1770176316.jpg') }}"
-                         class="img-fluid w-100 shadow">
-                @endif
+                <img src="{{ asset($latestIssue->cover_image ?: 'images/mag.jpg') }}"
+                     alt="{{ $latestIssue->title }}" class="img-fluid w-100 shadow">
             </div>
 
             {{-- RIGHT CONTENT BOX --}}
@@ -73,7 +69,6 @@
                 <div class="p-5 text-white"
                      style="background-color: #243f63;">
 
-                    @if($latestIssue)
                         <h3 class="feature-title">
                             {{ $latestIssue->title }}
                         </h3>
@@ -83,17 +78,8 @@
                         </p>
 
                         @if($latestIssue->homepageArticle && $latestIssue->homepageArticle->status === 'published')
-                            @include('partials.home-magazine-read-article', ['article' => $latestIssue->homepageArticle])
+                            @include('partials.home-magazine-actions', ['article' => $latestIssue->homepageArticle, 'magazineIssue' => $latestIssue])
                         @endif
-                    @else
-                        <h3 class="fw-bold text-warning">
-                            Latest Magazine
-                        </h3>
-
-                        <p class="mb-4">
-                            Latest magazine details will appear here.
-                        </p>
-                    @endif
 
                 </div>
 
@@ -104,6 +90,7 @@
     </div>
 
 </section>
+@endif
 
 
 <!-- ================= PAST MAGAZINE ARTICLE PREVIEWS ================= -->
@@ -133,7 +120,7 @@
 <div class="container">
 
     <div class="past-magazines-heading text-center">
-        <h3>{{ $articleSearch ? 'SEARCH RESULTS' : 'PAST MAGAZINES' }}</h3>
+        <h3>PAST MAGAZINES</h3>
     </div>
 
     @if(($pastIssues ?? collect())->isNotEmpty())
@@ -154,7 +141,7 @@
                                     <h5>{{ $issue->title }}</h5>
 
                                     @if($issue->homepageArticle && $issue->homepageArticle->status === 'published')
-                                        @include('partials.home-magazine-read-article', ['article' => $issue->homepageArticle])
+                                        @include('partials.home-magazine-actions', ['article' => $issue->homepageArticle, 'magazineIssue' => $issue])
                                     @endif
                                 </div>
                             </article>
@@ -171,7 +158,7 @@
         </div>
     @else
         <div class="home-empty-state">
-            No past magazines found{{ $articleSearch ? ' for "' . $articleSearch . '"' : '' }}.
+            No past magazines found.
         </div>
     @endif
 

@@ -93,6 +93,7 @@ class MagazinePurchaseTest extends TestCase
         (require database_path('migrations/2026_10_28_000001_add_package_formats_and_seven_day_trial.php'))->up();
         (require database_path('migrations/2026_10_28_000002_add_magazine_format_prices.php'))->up();
         (require database_path('migrations/2026_12_11_000001_add_homepage_fields_to_magazine_issues.php'))->up();
+        (require database_path('migrations/2026_12_07_000001_add_cover_image_to_magazine_issues.php'))->up();
         (require database_path('migrations/2026_12_03_000001_create_reading_histories_table.php'))->up();
         config(['services.stripe.secret' => 'sk_test_example', 'services.stripe.magazine_webhook_secret' => 'whsec_example']);
     }
@@ -140,6 +141,26 @@ class MagazinePurchaseTest extends TestCase
         $this->assertSame('latest', $issue->homepage_section);
         $this->assertSame($article->id, (int) $issue->homepage_article_id);
         $this->assertSame($existingIssue->id, (int) $article->fresh()->issue_id);
+    }
+
+    public function test_homepage_magazine_api_matches_website_selection_and_hides_drafts(): void
+    {
+        $published = \App\Models\Article::create(['title' => 'Published story', 'status' => 'published']);
+        $draft = \App\Models\Article::create(['title' => 'Draft story', 'status' => 'draft']);
+        $old = MagazineIssue::create(['title' => 'Old latest', 'issue_date' => '2026-01-01', 'homepage_section' => 'latest']);
+        $new = MagazineIssue::create(['title' => 'New latest', 'issue_date' => '2026-02-01', 'homepage_section' => 'latest', 'homepage_article_id' => $published->id, 'cover_image' => 'uploads/cover.jpg']);
+        $past = MagazineIssue::create(['title' => 'Past issue', 'issue_date' => '2025-01-01', 'homepage_section' => 'past', 'homepage_article_id' => $draft->id]);
+
+        $this->getJson('/api/magazines/homepage')->assertOk()
+            ->assertJsonPath('latest.id', $new->id)
+            ->assertJsonPath('latest.homepage_article.id', $published->id)
+            ->assertJsonPath('latest.cover_image', url('/uploads/cover.jpg'))
+            ->assertJsonCount(1, 'past')
+            ->assertJsonPath('past.0.id', $past->id)
+            ->assertJsonPath('past.0.homepage_article', null);
+
+        $old->update(['issue_date' => '2026-02-01']);
+        $this->getJson('/api/magazines/homepage')->assertJsonPath('latest.id', $new->id);
     }
 
     public function test_checkout_uses_server_price_and_account_metadata(): void

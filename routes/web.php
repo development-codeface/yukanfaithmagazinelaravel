@@ -123,6 +123,7 @@ Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])
     ->name('dashboard');
 // Home
 Route::get('/', [FrontendController::class, 'home'])->name('home');
+Route::get('/search/articles', [FrontendController::class, 'searchArticles'])->name('frontend.article-search');
 
 Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
     Route::get('/profile', [\App\Http\Controllers\UserProfileController::class, 'edit'])->name('profile.edit');

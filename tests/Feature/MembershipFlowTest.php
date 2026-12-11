@@ -1094,6 +1094,17 @@ class MembershipFlowTest extends TestCase
         $this->getJson('/api/articles/search?q=faith&per_page=1000')->assertUnprocessable()->assertJsonValidationErrors('per_page');
     }
 
+    public function test_web_article_search_includes_content_rows_and_excludes_drafts(): void
+    {
+        $visible = \App\Models\Article::create(['title' => 'A published story', 'status' => 'published']);
+        $draft = \App\Models\Article::create(['title' => 'A hidden story', 'status' => 'draft', 'content' => 'Unique search phrase']);
+        $visible->blocks()->create(['block_type' => 'text_image', 'block_order' => 0, 'block_data' => ['content' => '<p>Unique search phrase</p>']]);
+
+        $view = app(\App\Http\Controllers\FrontendController::class)->searchArticles(\Illuminate\Http\Request::create('/search/articles', 'GET', ['search' => 'Unique search phrase']));
+        $this->assertSame('frontend.article-search', $view->name());
+        $this->assertSame([$visible->id], $view->getData()['articles']->pluck('id')->all());
+    }
+
     public function test_article_editor_creates_and_reassigns_magazine_mapping(): void
     {
         (require database_path('migrations/2026_10_28_000003_add_author_name_to_articles.php'))->up();

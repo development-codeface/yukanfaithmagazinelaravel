@@ -12,9 +12,10 @@ class FrontendController extends Controller
     public function home(Request $request)
     {
         $articleSearch = trim((string) $request->query('search', ''));
+        if ($articleSearch !== '') return redirect()->route('frontend.article-search', ['search' => $articleSearch]);
 
         $latestIssue = \App\Models\MagazineIssue::where('homepage_section', 'latest')
-            ->with('homepageArticle')->orderByDesc('issue_date')->orderByDesc('id')->first();
+            ->with('homepageArticle')->homepageOrder()->first();
 
         $featuredArticles = Article::where('status', 'published')->where('is_featured', true)
             ->where('title', 'not like', '[TEST] %')->with('issue')->latest('published_at')->get();
@@ -25,17 +26,7 @@ class FrontendController extends Controller
 
         $pastIssues = \App\Models\MagazineIssue::where('homepage_section', 'past')
             ->with('homepageArticle')
-            ->when($articleSearch !== '', function ($query) use ($articleSearch) {
-                $query->where(function ($query) use ($articleSearch) {
-                    $query->where('title', 'like', "%{$articleSearch}%")
-                        ->orWhereHas('homepageArticle', function ($query) use ($articleSearch) {
-                            $query->where('title', 'like', "%{$articleSearch}%")
-                                ->orWhere('summary', 'like', "%{$articleSearch}%")
-                                ->orWhere('content', 'like', "%{$articleSearch}%");
-                        });
-                });
-            })
-            ->orderByDesc('issue_date')->orderByDesc('id')
+            ->homepageOrder()
             ->get();
 
         $events = \App\Models\Event::where('status',1)
@@ -45,8 +36,28 @@ class FrontendController extends Controller
         $adBanners = \App\Models\AdBanner::active()->get();
 
         return view('frontend.home',
-            compact('featuredArticles','latestIssue','pastIssues','banners','events','articleSearch','adBanners')
+            compact('featuredArticles','latestIssue','pastIssues','banners','events','adBanners')
         );
+    }
+
+    public function searchArticles(Request $request)
+    {
+        $request->validate(['search' => 'nullable|string|max:255']);
+        $search = trim((string) $request->query('search', ''));
+        $articles = Article::query()->where('status', 'published')->with('issue')
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('title', 'like', "%{$search}%")
+                        ->orWhere('summary', 'like', "%{$search}%")
+                        ->orWhere('content', 'like', "%{$search}%")
+                        ->orWhereHas('blocks', fn ($blocks) => $blocks->where('block_data', 'like', "%{$search}%"))
+                        ->orWhereHas('category', fn ($category) => $category->where('category_name', 'like', "%{$search}%"))
+                        ->orWhereHas('categories', fn ($categories) => $categories->where('category_name', 'like', "%{$search}%"));
+                });
+            }, fn ($query) => $query->whereRaw('1 = 0'))
+            ->orderByDesc('published_at')->orderByDesc('id')->paginate(12)->withQueryString();
+
+        return view('frontend.article-search', compact('search', 'articles'));
     }
 
 
