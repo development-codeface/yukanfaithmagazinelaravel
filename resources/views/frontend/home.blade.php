@@ -131,6 +131,7 @@
 
             <div class="swiper past-magazines-slider" aria-label="Past magazines">
                 <div class="swiper-wrapper">
+                    @php $canBuyPastMagazines = auth()->guest() || !auth()->user()->hasActiveSubscription(); @endphp
                     @foreach($pastIssues as $issue)
                         <div class="swiper-slide">
                             <article class="past-magazine-card">
@@ -142,6 +143,11 @@
 
                                     @if($issue->homepageArticle && $issue->homepageArticle->status === 'published')
                                         @include('partials.home-magazine-actions', ['article' => $issue->homepageArticle, 'magazineIssue' => $issue])
+                                    @endif
+                                    @if($canBuyPastMagazines && $issue->prices())
+                                        <div class="magazine-actions">
+                                            <a class="magazine-action magazine-action--buy" href="{{ route('user.magazine.buy', $issue) }}">{{ auth()->check() ? 'Buy Magazine' : 'Buy Magazine' }}</a>
+                                        </div>
                                     @endif
                                 </div>
                             </article>

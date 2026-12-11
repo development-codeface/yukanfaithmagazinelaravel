@@ -1,11 +1,7 @@
 <form id="magazine-payment" method="POST" action="{{ route('user.magazine.checkout', $magazineIssue) }}">
     @csrf
-    <label for="magazine-format" class="d-block mb-2">Magazine format</label>
-    <select id="magazine-format" name="delivery_type" class="form-select mb-3">
-        @foreach($magazineIssue->prices() as $type => $price)
-            <option value="{{ $type }}" @selected(old('delivery_type', $selectedType ?? request('type', 'print')) === $type)>Print — USD {{ number_format((float) $price, 2) }}</option>
-        @endforeach
-    </select>
+    <input type="hidden" id="magazine-format" name="delivery_type" value="print">
+    <p class="mb-2">Print price: <strong>{{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $magazineIssue->prices()['print'], 2) }}</strong></p>
     <p class="small text-muted">Single magazine purchases are print only and include delivery.</p>
     <div class="d-flex flex-wrap gap-2 align-items-center">
     <button class="btn btn-dark" type="submit">{{ ($showSubscribe ?? false) ? 'Buy Now' : 'Buy magazine' }}</button>
