@@ -1,14 +1,14 @@
 @php
     $prices = $plan->prices();
     $initialType = array_key_exists($selectedType, $prices) ? $selectedType : array_key_first($prices);
+    $isAnnual = ((int) $plan->duration === 1 && $plan->duration_type === 'years') || ((int) $plan->duration === 12 && $plan->duration_type === 'months');
 @endphp
-<article class="package-card" id="package-{{ $plan->id }}">
-    <div class="package-card-header"><h3>{{ $plan->name }}</h3></div>
+<article class="package-card {{ $isAnnual ? 'package-card--annual' : '' }}" id="package-{{ $plan->id }}">
+    <div class="package-card-header"><h3>{{ $plan->name }}</h3><span class="package-badge">{{ $isAnnual ? 'Annual' : 'Digital access' }}</span></div>
     <div class="package-format-tabs" role="tablist" aria-label="{{ $plan->name }} format">
         @foreach($prices as $type => $price)
             <button type="button" role="tab" id="format-{{ $plan->id }}-{{ $type }}" aria-controls="price-{{ $plan->id }}-{{ $type }}" aria-selected="{{ $type === $initialType ? 'true' : 'false' }}" tabindex="{{ $type === $initialType ? '0' : '-1' }}">
-                <span>{{ ['digital' => 'Digital', 'print' => 'Print', 'both' => 'Digital + Print'][$type] }}</span>
-                <strong>USD {{ number_format((float) $price, 2) }}</strong>
+                <span>{{ ['digital' => 'Digital only', 'print' => 'Print', 'both' => 'Digital + Print'][$type] }}</span>
             </button>
         @endforeach
     </div>
@@ -18,9 +18,9 @@
             $current = auth()->user()?->hasCurrentPackage($plan->id, $type);
         @endphp
         <div class="package-format-panel" role="tabpanel" id="price-{{ $plan->id }}-{{ $type }}" aria-labelledby="format-{{ $plan->id }}-{{ $type }}" tabindex="0" @if($type !== $initialType) hidden @endif>
-            <div class="package-price">USD {{ number_format((float) $price, 2) }}</div>
-            <p class="package-duration">for {{ $plan->duration }} {{ \Illuminate\Support\Str::plural(rtrim($plan->duration_type, 's'), (int) $plan->duration) }}</p>
-            <p class="format-label">{{ $plan->formatContent($type)['title'] }}</p>
+            <div class="package-price"><small>USD</small> {{ number_format((float) $price, 2) }}</div>
+            <p class="package-duration">/ {{ $plan->duration }} {{ \Illuminate\Support\Str::plural(rtrim($plan->duration_type, 's'), (int) $plan->duration) }}</p>
+            <div class="plan-rich-description">{!! \App\Support\PlanDescription::render($plan->formatContent($type)['description']) !!}</div>
             @if($selectedMagazine && !$selectedMagazineCanRead)
                 <p class="package-coverage {{ $coversSelected ? 'text-success' : 'text-muted' }}">{{ $coversSelected ? 'Includes online reading.' : 'Print only.' }}</p>
             @endif

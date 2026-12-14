@@ -66,7 +66,7 @@
                     <p class="small text-muted">Choosing another package automatically cancels trial auto-debit.</p>
                 @endif
                 <div class="pricing-section-heading">
-                    <h2>Choose a plan</h2>
+                    <div><h2>Choose your plan</h2><p class="pricing-subtitle">Get unlimited access to all magazines.</p></div>
                     <span>All prices in USD.</span>
                 </div>
                 <div class="package-grid">
@@ -520,6 +520,35 @@ letter-spacing: .5px;
     border-radius: 0px;
     font-weight: 600;
         }
+
+        /* Plan cards */
+        .pricing-subtitle { color: #737d88; margin: 4px 0 0; font-size: 14px; }
+        .package-grid { align-items: stretch; }
+        .package-card { position: relative; border: 1px solid #e4e9ed; border-radius: 10px; padding: 24px; color: #18243b; box-shadow: 0 8px 24px rgba(28, 47, 67, .08); }
+        .package-card--annual { background: #fffaf0; border: 2px solid #e7a35b; }
+        .package-card-header { margin-bottom: 18px; align-items: center; }
+        .package-card h3 { font-size: 20px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+        .package-badge { flex: none; border-radius: 20px; padding: 4px 9px; background: #eff3f7; color: #375371; font-size: 10px; white-space: nowrap; }
+        .package-card--annual .package-badge { background: #fbe7c5; color: #87511a; }
+        .package-format-tabs { margin: 0 0 14px; border: 1px solid #e0e6eb; border-radius: 8px; background: #f3f6f8; padding: 3px; }
+        .package-card--annual .package-format-tabs { background: #fff4e3; border-color: #efddbf; }
+        .package-format-tabs button { border-radius: 6px; padding: 10px 4px; }
+        .package-format-tabs button span { font-size: 11px; font-weight: 700; color: #18243b; }
+        .package-format-tabs button[aria-selected="true"] { border-color: #e0e6eb; box-shadow: 0 2px 5px #00000010; }
+        .package-price { color: #18243b; font-size: 36px; font-weight: 700; line-height: 1.1; margin: 14px 0 4px; }
+        .package-price small { font-size: 15px; font-weight: 700; }
+        .package-duration { color: #7b848b; font-size: 13px; padding: 0 0 12px; margin: 0 0 14px; border-bottom: 1px solid #e4e9ed; }
+        .package-card--trial .package-duration { border: 0; margin-bottom: 12px; padding-bottom: 0; }
+        .trial-billing-note { color: #697580; font-size: 13px; padding-bottom: 14px; border-bottom: 1px solid #e4e9ed; }
+        .plan-rich-description { font-size: 13px; color: #27364a; line-height: 1.5; margin-bottom: 14px; }
+        .plan-rich-description p { margin: 0 0 8px; }
+        .package-card .plan-rich-description ul { list-style: none; padding: 0; margin: 0 0 12px; line-height: 1.5; color: inherit; }
+        .plan-rich-description ul li { position: relative; padding-left: 18px; margin: 7px 0; }
+        .plan-rich-description ul li::before { content: '\2713'; position: absolute; left: 0; color: #218354; font-weight: 700; }
+        .package-card .btn { text-transform: none; border-radius: 6px; }
+        .package-card--trial form { display: flex; flex-direction: column; flex: 1; }
+        .package-card--trial form .btn { margin-top: auto; background: #fff; border: 1px solid #213f61; color: #213f61; }
+        .package-card--trial form .btn:hover { color: #fff; background: #213f61; }
 
         .pricing-empty {
             padding: 32px 0;

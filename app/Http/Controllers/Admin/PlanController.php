@@ -36,7 +36,7 @@ class PlanController extends Controller
             'format_content' => 'nullable|array:digital,both',
             'format_content.*' => 'array:title,description',
             'format_content.*.title' => 'nullable|string|max:255',
-            'format_content.*.description' => 'nullable|string|max:2000',
+            'format_content.*.description' => 'nullable|string|max:10000',
         ]);
 
         Plan::create($this->planPayload($data, true));
@@ -66,7 +66,7 @@ class PlanController extends Controller
             'format_content' => 'nullable|array:digital,both',
             'format_content.*' => 'array:title,description',
             'format_content.*.title' => 'nullable|string|max:255',
-            'format_content.*.description' => 'nullable|string|max:2000',
+            'format_content.*.description' => 'nullable|string|max:10000',
         ]);
 
         $plan = Plan::findOrFail($id);

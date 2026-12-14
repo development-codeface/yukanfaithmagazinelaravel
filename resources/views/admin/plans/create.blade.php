@@ -86,3 +86,6 @@
         </div>
     </div>
 @endsection
+@section('scripts')
+    @include('admin.plans.description-editor-scripts')
+@endsection

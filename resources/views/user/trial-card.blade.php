@@ -2,10 +2,12 @@
     $annual = \App\Models\Plan::find($plan->trial_conversion_plan_id);
 @endphp
 @if($annual && $annual->status && (float) $annual->digital_price > 0)
-<article class="package-card" id="package-{{ $plan->id }}">
-    <h3>{{ $plan->name }}</h3>
-    <p class="package-price">{{ $plan->trialDays() }} days free</p>
-    <p>Then {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $annual->digital_price, 2) }} for one year of Digital. No annual renewal.</p>
+<article class="package-card package-card--trial" id="package-{{ $plan->id }}">
+    <div class="package-card-header"><h3>{{ $plan->name }}</h3><span class="package-badge">{{ $plan->trialDays() }}-day trial</span></div>
+    <p class="package-price"><small>{{ strtoupper(config('services.stripe.currency', 'usd')) }}</small> 0.00</p>
+    <p class="package-duration">/ {{ $plan->trialDays() }} {{ \Illuminate\Support\Str::plural('day', $plan->trialDays()) }}</p>
+    <p class="trial-billing-note">Then {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $annual->digital_price, 2) }} for one year of Digital. No annual renewal.</p>
+    <div class="plan-rich-description">{!! \App\Support\PlanDescription::render($plan->formatContent('digital')['description']) !!}</div>
     @auth
         @php
             $consent = auth()->user()->trial_billing_consent;
