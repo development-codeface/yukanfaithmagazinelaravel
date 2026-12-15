@@ -67,19 +67,85 @@
                 @endif
                 <div class="pricing-section-heading">
                     <div><h2>Choose your plan</h2><p class="pricing-subtitle">Get unlimited access to all magazines.</p></div>
-                    <span>All prices in USD.</span>
+
                 </div>
-                <div class="package-grid">
-                    @forelse ($plans->filter(fn ($plan) => count($plan->prices())) as $plan)
-                        @if ($plan->isTrial() && (!auth()->check() || !auth()->user()->hasPaidSubscription()))
-                            @include('user.trial-card')
-                        @elseif (!$plan->isTrial())
-                            @include('user.package-card')
-                        @endif
-                    @empty
+                @php
+                    $paidPlans = $plans->filter(fn ($plan) => !$plan->isTrial() && count($plan->prices()));
+                    $availableFormats = collect(['digital', 'both'])->filter(fn ($type) => $paidPlans->contains(fn ($plan) => array_key_exists($type, $plan->prices())));
+                @endphp
+                    <div class="subscription-layout">
+                    <aside class="subscription-aside" aria-label="About YuKanFaith Magazine subscriptions">
+                        <img class="subscription-cover" src="{{ asset('uploads/articles/covers/1789611763_YukanFaith-Mag-Issue-Final-Nov-1-copy-scaled.jpg') }}" alt="YuKanFaith Magazine cover" loading="lazy">
+                        <div class="subscription-benefits">
+                            <h3>Shop with confidence</h3>
+                            <div class="subscription-benefit"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i><div><strong>Cancel Founders Circle renewal</strong><p>Cancel recurring Founders Circle support from your account.</p></div></div>
+                            <div class="subscription-benefit"><i class="fa-solid fa-handshake" aria-hidden="true"></i><div><strong>Direct from the publisher</strong><p>Secure checkout direct from YuKanFaith Magazine.</p></div></div>
+                            <div class="subscription-benefit"><i class="fa-solid fa-truck" aria-hidden="true"></i><div><strong>U.S. delivery included</strong><p>Standard U.S. shipping is included with Print + Digital. International shipping is quoted separately.</p></div></div>
+                        </div>
+                    </aside>
+                    <div class="subscription-main">
+                    @if($paidPlans->isNotEmpty())
+                    <div class="plan-selector" id="plan-selector">
+                        <h3>Choose your subscription</h3>
+                        <p class="text-muted">Payment covers the selected period. It does not renew automatically.</p>
+                        <fieldset class="selector-format-fieldset">
+                            <legend>Choose a format</legend>
+                            <div class="selector-formats">
+                            @foreach($availableFormats as $type)
+                                <label class="selector-format">
+                                    <input type="radio" name="plan_format" value="{{ $type }}" @checked($type === ($availableFormats->contains($selectedType) ? $selectedType : $availableFormats->first()))>
+                                    <span><strong>{{ $type === 'digital' ? 'Digital' : 'Print + Digital' }}</strong><small>{{ $type === 'digital' ? 'Digital access' : 'Digital access and print delivery' }}</small></span>
+                                </label>
+                            @endforeach
+                            </div>
+                        </fieldset>
+                        @foreach($availableFormats as $type)
+                            <div class="selector-periods" data-plan-format="{{ $type }}">
+                                <h4>Choose a subscription period</h4>
+                                @foreach($paidPlans->filter(fn ($plan) => array_key_exists($type, $plan->prices()))->sortBy(fn ($plan) => $plan->duration_type === 'months' ? 0 : ($plan->duration_type === 'years' ? 1 : 2)) as $plan)
+                                    @include('user.package-card', ['type' => $type, 'price' => $plan->prices()[$type]])
+                                @endforeach
+                            </div>
+                        @endforeach
+                    </div>
+                    @else
                         <p class="pricing-empty">No subscription packages are available yet.</p>
-                    @endforelse
-                </div>
+                    @endif
+                    <section class="founders-intro" aria-labelledby="founders-title">
+                        <p class="founders-eyebrow">Support our mission</p>
+                        <h3 id="founders-title">Founders Circle</h3>
+                        <p>Help us continue publishing stories of bold faith. Magazine subscriptions are separate from Founders Circle support.</p>
+                        <p class="founders-price"><strong>$15</strong> / month <span>or</span> <strong>$149</strong> / year</p>
+                        @auth
+                            @if($foundersEnrollment && $foundersEnrollment->stripe_schedule_id && !$foundersEnrollment->cancel_requested)
+                                <p class="founders-note">Status: {{ ucfirst(str_replace('_', ' ', $foundersEnrollment->status)) }}. {{ $foundersEnrollment->status === 'trialing' ? 'First charge after ' . $foundersEnrollment->trial_ends_at?->format('d M Y') . '.' : '' }}</p>
+                                <form method="POST" action="{{ route('user.founders.cancel', $foundersEnrollment) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel Founders Circle</button></form>
+                            @else
+                                <form method="POST" action="{{ route('user.founders.checkout') }}">
+                                    @csrf
+                                    <fieldset class="founders-periods">
+                                        <legend>Support period</legend>
+                                        <label><input type="radio" name="interval" value="month" @checked(old('interval', 'month') === 'month') required> <span>$15 / month</span></label>
+                                        <label><input type="radio" name="interval" value="year" @checked(old('interval') === 'year')> <span>$149 / year</span></label>
+                                    </fieldset>
+                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to a full charge after seven days and recurring charges on the signup date each period until I cancel.</label>
+                                    <button class="btn btn-light" type="submit">Start Founders Circle trial</button>
+                                </form>
+                            @endif
+                        @else
+                            <p class="founders-note">Seven days free, then recurring support. Cancel any time.</p>
+                            <a class="btn btn-light" href="{{ route('login') }}">Sign in to join</a>
+                        @endauth
+                    </section>
+                    </div>
+                    </div>
+                @if(!auth()->check() || !auth()->user()->hasPaidSubscription())
+                    <div class="trial-plans">
+                        @foreach($plans->filter(fn ($plan) => $plan->isTrial() && count($plan->prices())) as $plan)
+                            @include('user.trial-card')
+                        @endforeach
+                    </div>
+                @endif
             </section>
             @auth
                 </div>
@@ -94,7 +160,7 @@
             <input type="hidden" name="delivery_type" id="delivery-type">
             <input type="hidden" name="include_support" id="delivery-support" value="0">
             <h2 id="delivery-title">Print delivery address</h2>
-            <p>Delivery is included in your selected package price.</p>
+            <p>Standard U.S. delivery is included. For international delivery, contact us for a shipping quote before ordering.</p>
             @foreach (\App\Support\PrintDelivery::FIELDS as $field)
                 <label class="d-block mb-2">
                     {{ ['name' => 'Recipient name', 'phone' => 'Phone', 'line1' => 'Address line 1', 'line2' => 'Address line 2 (optional)', 'city' => 'City', 'state' => 'State / Province', 'postal_code' => 'Postal code', 'country' => 'Country'][$field] }}
@@ -178,6 +244,28 @@
                 });
             });
         });
+        const planSelector = document.getElementById('plan-selector');
+        if (planSelector) {
+            const formats = [...planSelector.querySelectorAll('[name="plan_format"]')];
+            const panels = [...planSelector.querySelectorAll('[data-plan-format]')];
+            const updateFormat = () => panels.forEach(panel => {
+                panel.hidden = panel.dataset.planFormat !== formats.find(input => input.checked)?.value;
+            });
+            formats.forEach(input => input.addEventListener('change', updateFormat));
+            panels.forEach(panel => {
+                const choices = [...panel.querySelectorAll('.selector-choice')];
+                const requested = choices.find(choice => '#' + choice.id === location.hash);
+                if (requested) requested.querySelector('input[type="radio"]').checked = true;
+                const updateChoice = () => choices.forEach(choice => {
+                    const selected = choice.querySelector('input[type="radio"]').checked;
+                    choice.classList.toggle('is-selected', selected);
+                    choice.querySelector('.selector-details').hidden = !selected;
+                });
+                choices.forEach(choice => choice.querySelector('input[type="radio"]').addEventListener('change', updateChoice));
+                updateChoice();
+            });
+            updateFormat();
+        }
     </script>
 @endsection
 @push('styles')
@@ -523,6 +611,53 @@ letter-spacing: .5px;
 
         /* Plan cards */
         .pricing-subtitle { color: #737d88; margin: 4px 0 0; font-size: 14px; }
+        .plan-selector { background: #fff; padding: clamp(20px, 4vw, 36px); border: 1px solid #e1e5e8; border-radius: 10px; }
+        .subscription-layout { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 32px; align-items: start; }
+        .subscription-aside { min-width: 0; }
+        .subscription-cover { display: block; width: 100%; height: auto; box-shadow: 0 8px 22px rgba(28, 47, 67, .12); }
+        .subscription-benefits { margin-top: 22px; padding: 24px; background: #f0ede8; }
+        .subscription-benefits h3 { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 24px; color: #213f61; }
+        .subscription-benefit { display: flex; align-items: flex-start; gap: 12px; margin-top: 20px; color: #213f61; }
+        .subscription-benefit i { width: 18px; padding-top: 3px; text-align: center; }
+        .subscription-benefit strong { display: block; color: #18243b; font-size: 15px; }
+        .subscription-benefit p { margin: 5px 0 0; font-size: 14px; line-height: 1.5; color: #5e6872; }
+        .subscription-main { min-width: 0; }
+        .founders-intro { margin-top: 20px; padding: 26px 30px; border-radius: 10px; background: #213f61; color: #fff; }
+        .founders-intro h3 { font-size: 24px; color: #fff; margin: 0 0 9px; }
+        .founders-intro p { margin: 0 0 10px; }
+        .founders-eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 700; color: #f3b47d; }
+        .founders-price { font-size: 17px; }
+        .founders-price strong { font-size: 23px; }
+        .founders-price span { color: #c5d0dc; padding: 0 8px; font-size: 13px; }
+        .founders-note { color: #d1dae3; font-size: 13px; }
+        .founders-periods { border: 0; padding: 0; margin: 14px 0 16px; }
+        .founders-periods legend { float: none; width: auto; font-size: 16px; margin-bottom: 8px; }
+        .founders-periods label { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; margin: 0 10px 8px 0; border: 1px solid #aebfd0; border-radius: 6px; cursor: pointer; }
+        .founders-periods label:has(input:checked) { background: #fff; color: #213f61; border-color: #fff; }
+        .founders-periods input { accent-color: #e89145; }
+        @media(max-width:767px) { .subscription-layout { grid-template-columns: 1fr; } .subscription-aside { display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr); gap: 16px; } .subscription-benefits { margin-top: 0; padding: 18px; } }
+        @media(max-width:480px) { .subscription-aside { grid-template-columns: 1fr; } .subscription-cover { max-width: 200px; } }
+        .plan-selector h3 { color: #18243b; font-size: 25px; font-weight: 700; margin: 0 0 24px; }
+        .selector-format-fieldset { border: 0; padding: 0; margin: 0 0 30px; min-width: 0; }
+        .selector-format-fieldset legend { float: none; width: auto; font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+        .selector-formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .selector-format, .selector-choice { border: 1px solid #d9dfe4; border-radius: 10px; background: #fff; }
+        .selector-format { display: flex; align-items: flex-start; gap: 12px; padding: 20px; cursor: pointer; margin: 0; }
+        .selector-format:has(input:checked), .selector-choice.is-selected { border-color: #d87931; background: #fff8f2; }
+        .selector-format input, .selector-choice input { accent-color: #c56a28; margin-top: 5px; flex: none; }
+        .selector-format strong, .selector-format small { display: block; }
+        .selector-format strong { font-size: 20px; color: #18243b; }
+        .selector-format small { color: #697580; margin-top: 3px; }
+        .selector-periods h4 { font-size: 16px; font-weight: 700; margin: 0 0 12px; }
+        .selector-choice { margin-bottom: 12px; }
+        .selector-choice-label { display: flex; gap: 14px; align-items: flex-start; padding: 18px 20px; margin: 0; cursor: pointer; }
+        .selector-choice-name { flex: 1; color: #18243b; font-size: 19px; font-weight: 700; }
+        .selector-choice-name small { display: block; color: #697580; font-size: 13px; font-weight: 400; }
+        .selector-choice-price { color: #18243b; font-weight: 700; white-space: nowrap; }
+        .selector-details { border-top: 1px solid #e6e1dc; padding: 16px 20px 20px 49px; }
+        .selector-details .btn { background: #213f61; border-color: #213f61; }
+        .trial-plans { margin-top: 24px; max-width: 600px; }
+        @media(max-width:640px) { .selector-formats { grid-template-columns: 1fr; } .selector-choice-label { flex-wrap: wrap; } .selector-choice-price { margin-left: 27px; } .selector-details { padding-left: 20px; } }
         .package-grid { align-items: stretch; }
         .package-card { position: relative; border: 1px solid #e4e9ed; border-radius: 10px; padding: 24px; color: #18243b; box-shadow: 0 8px 24px rgba(28, 47, 67, .08); }
         .package-card--annual { background: #fffaf0; border: 2px solid #e7a35b; }
@@ -542,7 +677,7 @@ letter-spacing: .5px;
         .trial-billing-note { color: #697580; font-size: 13px; padding-bottom: 14px; border-bottom: 1px solid #e4e9ed; }
         .plan-rich-description { font-size: 13px; color: #27364a; line-height: 1.5; margin-bottom: 14px; }
         .plan-rich-description p { margin: 0 0 8px; }
-        .package-card .plan-rich-description ul { list-style: none; padding: 0; margin: 0 0 12px; line-height: 1.5; color: inherit; }
+        .plan-rich-description ul { list-style: none; padding: 0; margin: 0 0 12px; line-height: 1.5; color: inherit; }
         .plan-rich-description ul li { position: relative; padding-left: 18px; margin: 7px 0; }
         .plan-rich-description ul li::before { content: '\2713'; position: absolute; left: 0; color: #218354; font-weight: 700; }
         .package-card .btn { text-transform: none; border-radius: 6px; }

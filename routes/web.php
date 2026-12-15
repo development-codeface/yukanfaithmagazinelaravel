@@ -132,12 +132,16 @@ Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
     Route::get('/subscriptions/{subscription}/upgrade', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'show'])->name('upgrades.show');
     Route::post('/subscriptions/{subscription}/upgrade/checkout', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'start'])->name('upgrades.checkout');
     Route::get('/subscription-upgrades/{upgrade}/success', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'confirm'])->name('upgrades.success');
-    Route::get('/packages/{plan}/select', function (\App\Models\Plan $plan) {
-        return redirect()->to(route('user.subscriptions').'#package-'.$plan->id);
+    Route::get('/packages/{plan}/select', function (\App\Models\Plan $plan, \Illuminate\Http\Request $request) {
+        $type = in_array($request->query('type'), ['digital', 'both'], true) ? $request->query('type') : 'digital';
+        return redirect()->to(route('user.subscriptions', ['type' => $type]).'#package-'.$plan->id.'-'.$type);
     })->name('package.select');
     Route::post('/trial/{plan}/checkout', [\App\Http\Controllers\TrialBillingController::class, 'start'])->name('trial.checkout');
     Route::get('/trial/success', [\App\Http\Controllers\TrialBillingController::class, 'confirm'])->name('trial.success');
     Route::post('/trial/cancel', [\App\Http\Controllers\TrialBillingController::class, 'cancel'])->name('trial.cancel');
+    Route::post('/founders-circle/checkout', [\App\Http\Controllers\FoundersCircleController::class, 'start'])->name('founders.checkout');
+    Route::get('/founders-circle/success', [\App\Http\Controllers\FoundersCircleController::class, 'success'])->name('founders.success');
+    Route::post('/founders-circle/{enrollment}/cancel', [\App\Http\Controllers\FoundersCircleController::class, 'cancel'])->name('founders.cancel');
     Route::get('/payment-history', [\App\Http\Controllers\PaymentHistoryController::class, 'index'])->name('payment-history');
     Route::get('/payment-history/{type}/{id}/receipt', [\App\Http\Controllers\PaymentHistoryController::class, 'receipt'])->whereNumber('id')->name('payment-history.receipt');
     Route::get('/dashboard', [UserDashboardController::class, 'index'])->name('dashboard');

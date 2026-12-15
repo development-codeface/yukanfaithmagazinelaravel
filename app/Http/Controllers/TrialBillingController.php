@@ -59,6 +59,28 @@ class TrialBillingController extends Controller
         $event = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $object = $event['data']['object'] ?? [];
         $type = $event['type'] ?? '';
+        if ($type === 'checkout.session.completed' && isset($object['metadata']['founders_enrollment_id'])) {
+            app(\App\Services\FoundersCircleService::class)->confirm($billing->stripe('GET', 'checkout/sessions/'.$object['id']));
+            return response()->json(['received' => true]);
+        }
+        if (in_array($type, ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'], true)
+            && isset($object['metadata']['founders_enrollment_id'])) {
+            app(\App\Services\FoundersCircleService::class)->sync($billing->stripe('GET', 'subscriptions/'.$object['id']));
+            return response()->json(['received' => true]);
+        }
+        if (in_array($type, ['invoice.paid', 'invoice.payment_failed'], true)) {
+            $subscriptionId = $object['subscription'] ?? $object['parent']['subscription_details']['subscription'] ?? null;
+            if (is_array($subscriptionId)) $subscriptionId = $subscriptionId['id'];
+            if ($subscriptionId) {
+                $stripeSubscription = $billing->stripe('GET', 'subscriptions/'.$subscriptionId);
+                if (isset($stripeSubscription['metadata']['founders_enrollment_id'])) {
+                    $founders = app(\App\Services\FoundersCircleService::class);
+                    if ($type === 'invoice.paid') $founders->recordPaidInvoice($billing->stripe('GET', 'invoices/'.$object['id']), $stripeSubscription);
+                    else $founders->sync($stripeSubscription);
+                    return response()->json(['received' => true]);
+                }
+            }
+        }
         if (in_array($type, ['checkout.session.completed', 'payment_intent.succeeded'], true)
             && ($object['metadata']['purchase_type'] ?? '') === 'subscription_upgrade') {
             $upgrade = \App\Models\SubscriptionUpgrade::findOrFail($object['metadata']['upgrade_id'] ?? 0);

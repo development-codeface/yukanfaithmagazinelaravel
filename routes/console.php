@@ -29,6 +29,21 @@ Artisan::command('trials:sync', function () {
 
 Schedule::command('trials:sync')->everyMinute()->withoutOverlapping();
 
+Artisan::command('founders:sync', function () {
+    if (!config('services.stripe.secret')) { $this->error('Stripe secret key is not configured.'); return 1; }
+    $failed = 0;
+    \App\Models\RecurringEnrollment::where('kind', 'founders')
+        ->where(function ($q) { $q->whereNotNull('stripe_checkout_session_id')->orWhereNotNull('stripe_subscription_id'); })
+        ->eachById(function ($enrollment) use (&$failed) {
+            try { app(\App\Services\FoundersCircleService::class)->reconcile($enrollment); }
+            catch (\Throwable $exception) { report($exception); $this->error('Unable to sync Founders Circle enrollment '.$enrollment->id.'.'); $failed++; }
+        });
+    $this->info('Founders Circle sync finished. Failures: '.$failed);
+    return $failed ? 1 : 0;
+})->purpose('Recover Founders Circle payment setups and paid invoices');
+
+Schedule::command('founders:sync')->everyMinute()->withoutOverlapping();
+
 Artisan::command('upgrades:sync', function () {
     if (!config('services.stripe.secret')) { $this->error('Stripe secret key is not configured.'); return 1; }
     $failed = 0;

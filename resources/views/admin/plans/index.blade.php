@@ -41,9 +41,9 @@
                     <tr>
                         <th>ID</th>
                         <th>Name</th>
-                        <th>Digital price</th>
-                        <th>Digital + Print price</th>
-                        <th>Duration</th>
+                        <th>Format</th>
+                        <th>Monthly price</th>
+                        <th>Annual price</th>
                         <th>Status</th>
                         <th width="150">Actions</th>
                     </tr>
@@ -54,12 +54,15 @@
                         <tr>
                             <td>{{ $plan->id }}</td>
                             <td>{{ $plan->name }}</td>
-                            @foreach(['digital', 'both'] as $type)
-                                <td>{{ isset($plan->prices()[$type]) ? 'USD '.number_format((float) $plan->prices()[$type], 2) : 'Not offered' }}</td>
-                            @endforeach
-                            <td>
-                                {{ $plan->duration }} {{ ucfirst($plan->duration_type) }}
-                            </td>
+                            @if($plan->offering_key)
+                                @php $periods = \App\Models\Plan::where('offering_key', $plan->offering_key)->get()->keyBy('duration_type'); @endphp
+                                <td>{{ $plan->both_price !== null ? 'Print + Digital' : 'Digital' }}</td>
+                                <td>{{ isset($periods['months']) ? 'USD '.number_format((float) $periods['months']->price, 2) : 'Not offered' }}</td>
+                                <td>{{ isset($periods['years']) ? 'USD '.number_format((float) $periods['years']->price, 2) : 'Not offered' }}</td>
+                            @else
+                                <td>{{ $plan->isTrial() ? 'Trial' : 'Legacy plan' }}</td>
+                                <td colspan="2">{{ $plan->duration }} {{ $plan->duration_type }}</td>
+                            @endif
 
                             {{-- Status Toggle --}}
                           <td>
@@ -88,7 +91,7 @@
                                     {{-- Delete --}}
                                     <form action="{{ route('admin.plans.destroy', $plan->id) }}"
                                           method="POST"
-                                          onsubmit="return confirm('Are you sure?')">
+                                          onsubmit="return confirm('{{ $plan->offering_key ? 'Deactivate this plan?' : 'Are you sure?' }}')">
                                         @csrf
                                         @method('DELETE')
 

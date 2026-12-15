@@ -31,7 +31,11 @@ class UserDashboardController extends Controller
                 ->latest('issue_date')->get()
             : collect();
         $subscription = $request->user()?->activeSubscription()->with('plan')->first();
+        $foundersEnrollment = $request->user() && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
+            ? \App\Models\RecurringEnrollment::where('user_id', $request->user()->id)->where('kind', 'founders')->whereIn('status', ['pending', 'trialing', 'active', 'past_due'])->latest()->first()
+            : null;
         $plans = Plan::where('status', 1)->latest()->get();
+        $plans = $plans->filter(fn ($plan) => $plan->offering_key !== null);
         $trialEnrollment = $request->user() ? \App\Models\TrialEnrollment::where('user_id', $request->user()->id)->first() : null;
         $trialAnnualPaid = $trialEnrollment && Subscription::where('user_id', $request->user()->id)
             ->where('transaction_id', 'like', 'trialinvoice_'.$trialEnrollment->id.'_%')
@@ -51,7 +55,7 @@ class UserDashboardController extends Controller
         }
         $selectedMagazineCanRead = $selectedMagazine && $request->user()?->canReadMagazine($selectedMagazine);
 
-        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory'));
+        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory', 'foundersEnrollment'));
     }
 
     public function subscribe(Request $request, Plan $plan)

@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\RecurringEnrollment;
+use App\Services\FoundersCircleService;
+use App\Services\TrialBillingService;
+use Illuminate\Http\Request;
+
+class FoundersCircleController extends Controller
+{
+    public function start(Request $request, FoundersCircleService $service)
+    {
+        $data = $request->validate(['interval' => 'required|in:month,year', 'accept_recurring' => 'required|accepted']);
+        return redirect()->away($service->checkout($request->user(), $data['interval'])['url']);
+    }
+
+    public function success(Request $request, TrialBillingService $stripe, FoundersCircleService $service)
+    {
+        $data = $request->validate(['session_id' => 'required|string|regex:/^cs_[a-zA-Z0-9_]+$/']);
+        $session = $stripe->stripe('GET', 'checkout/sessions/'.$data['session_id']);
+        abort_unless((int) ($session['metadata']['user_id'] ?? 0) === (int) $request->user()->id, 403);
+        $service->confirm($session);
+        return redirect()->route('user.subscriptions')->with('success', 'Founders Circle payment setup is complete. Your seven-day trial has started.');
+    }
+
+    public function cancel(Request $request, RecurringEnrollment $enrollment, FoundersCircleService $service)
+    {
+        abort_unless((int) $enrollment->user_id === (int) $request->user()->id && $enrollment->kind === 'founders', 403);
+        $service->cancel($enrollment);
+        return redirect()->route('user.subscriptions')->with('success', 'Founders Circle recurring payments have been canceled.');
+    }
+}
