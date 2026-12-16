@@ -53,10 +53,10 @@ border-color: #1e3a5f;
     background-color: #1e3a5f;
 }
 .site-header-main .btn:hover {
-    background-color: #e89145;
+    background-color: #e89145 !important;
 color: white;
     padding: 12px 16px;
-border-color: #e89145;
+border-color: #e89145 !important;
     border-radius: 0px;
 }
 
@@ -216,11 +216,10 @@ letter-spacing: 1px;
             margin: 0;
         }
         .user-menu .dropdown-menu {
-    /* display: flex;
-    flex-direction: column; */
-    /* gap: 12px; */
-
-             min-width: 190px; padding: 8px; border: 1px solid #eadcd4; box-shadow: 0 10px 30px rgba(0,0,0,.1);
+             min-width: 240px;
+             padding: 30px 10px;
+             border: 1px solid #eadcd4;
+             box-shadow: 0 10px 30px rgba(0,0,0,.1);
              }
         .user-menu .dropdown-menu a, .user-menu .dropdown-menu button {
             display: block;
@@ -420,6 +419,10 @@ font-size: 17px;
                     <div class="user-menu dropdown">
                         <button type="button" class="dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"> My Account</button>
                         <div class="dropdown-menu dropdown-menu-end">
+                            <div class="dropdown-item-text">
+                                <strong>{{ auth()->user()->name }}</strong><br>
+                                <small>{{ auth()->user()->email }}</small>
+                            </div>
                             <a href="{{ route('user.subscriptions') }}">My subscriptions</a>
                             <a href="{{ route('user.profile.edit') }}">My profile</a>
                             <a href="{{ route('user.payment-history') }}">Payment history</a>

@@ -203,3 +203,7 @@ h1 strong {
 h1.fw-bold.mb-4 {
     font-size: 36px !important;
 }
+
+.mb-4.footer-menu a:hover{
+color: #4f1b17 !important;
+}

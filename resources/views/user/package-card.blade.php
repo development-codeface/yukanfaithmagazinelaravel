@@ -2,13 +2,12 @@
     $prices = $plan->prices();
     $initialType = array_key_exists($selectedType, $prices) ? $selectedType : array_key_first($prices);
 @endphp
-<article class="package-card" id="package-{{ $plan->id }}">
-    <div class="package-card-header"><h3>{{ $plan->name }}</h3></div>
+<article class="package-card {{ str_contains(strtolower($plan->name), 'annual') ? 'package-card-featured' : '' }}" id="package-{{ $plan->id }}">
+    <div class="package-card-header"><h3>{{ $plan->name }}</h3>@if(str_contains(strtolower($plan->name), 'annual'))<span class="package-badge">Most Popular</span>@elseif(str_contains(strtolower($plan->name), 'quarter'))<span class="package-badge package-badge-muted">Digital Access</span>@endif</div>
     <div class="package-format-tabs" role="tablist" aria-label="{{ $plan->name }} format">
         @foreach($prices as $type => $price)
             <button type="button" role="tab" id="format-{{ $plan->id }}-{{ $type }}" aria-controls="price-{{ $plan->id }}-{{ $type }}" aria-selected="{{ $type === $initialType ? 'true' : 'false' }}" tabindex="{{ $type === $initialType ? '0' : '-1' }}">
-                <span>{{ ['digital' => 'Digital', 'print' => 'Print', 'both' => 'Digital + Print'][$type] }}</span>
-                <strong>USD {{ number_format((float) $price, 2) }}</strong>
+                {{ ['digital' => 'Digital Only', 'print' => 'Print Only', 'both' => 'Digital + Print'][$type] }}
             </button>
         @endforeach
     </div>

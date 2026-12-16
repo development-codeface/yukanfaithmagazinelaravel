@@ -148,7 +148,7 @@
                 position: absolute;
                 left: clamp(28px, 6vw, 80px);
                 right: clamp(28px, 8vw, 96px);
-                bottom: clamp(36px, 9vh, 100px);
+                bottom: 150px;
                 color: #fff;
                 max-width: 640px;
             }
@@ -184,13 +184,13 @@
             }
 
             .reader-login-hero-content h1 {
-                margin: 0;
-                max-width: 560px;
-                color: #fff;
-                font-size: clamp(34px, 5vw, 64px);
-                line-height: 1.05;
-                font-weight: 800;
-                letter-spacing: 0;
+                    margin: 0;
+    /* max-width: 560px; */
+    color: #fff;
+    font-size: clamp(34px, 5vw, 64px);
+    line-height: 1.05;
+    font-weight: 700;
+    letter-spacing: -1px;
             }
 
             .reader-login-panel {
@@ -219,7 +219,7 @@
                 color: #201918;
                 font-size: 34px;
                 line-height: 1.12;
-                font-weight: 800;
+                font-weight: 500;
                 letter-spacing: 0;
             }
 
@@ -239,8 +239,8 @@
                 display: block;
                 margin-bottom: 8px;
                 color: #2d2623;
-                font-size: 13px;
-                font-weight: 800;
+                font-size: 14px;
+                font-weight: 600;
             }
 
             .reader-field-control {
@@ -297,8 +297,8 @@
                 gap: 8px;
                 margin: 0;
                 color: #625852;
-                font-size: 13px;
-                font-weight: 700;
+                font-size: 14px;
+                font-weight: 500;
                 cursor: pointer;
             }
 
@@ -309,8 +309,8 @@
             .reader-login-options a,
             .reader-login-alt a {
                 color: #213f61;
-                font-size: 13px;
-                font-weight: 800;
+                font-size: 14px;
+                font-weight: 500;
                 text-decoration: none;
             }
 
@@ -326,9 +326,10 @@
     background: #213f61;
     padding: 12px 20px;
     color: #fff;
-    font-size: 15px;
+    font-size: 17px;
 text-transform: uppercase;
-    font-weight: 500;
+letter-spacing: 1px;
+    font-weight: 600;
                 cursor: pointer;
                 transition: background .2s ease, color .2s ease, transform .2s ease;
             }

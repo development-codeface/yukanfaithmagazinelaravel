@@ -15,8 +15,8 @@
         <div class="register-form-wrap">
             <div class="register-form-card">
                 <div class="mb-4">
-                    <p class="text-uppercase text-muted font-weight-bold small mb-2">Start reading</p>
-                    <h2 class="font-weight-bold mb-2">Register</h2>
+                    <p class="text-uppercase text-muted  small mb-2">Start reading</p>
+                    <h2 class=" mb-2">Register</h2>
                     <p class="text-muted mb-0">Use your details below to create a secure account.</p>
                 </div>
 
@@ -24,7 +24,7 @@
                     @csrf
 
                     <div class="mb-3">
-                        <label for="name" class="form-label font-weight-bold">Name</label>
+                        <label for="name" class="form-label ">Name</label>
                         <input id="name" type="text" class="form-control form-control-lg @error('name') is-invalid @enderror" name="name" value="{{ old('name') }}" required autocomplete="name" autofocus>
 
                         @error('name')
@@ -33,7 +33,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label for="email" class="form-label font-weight-bold">Email address</label>
+                        <label for="email" class="form-label ">Email address</label>
                         <input id="email" type="email" class="form-control form-control-lg @error('email') is-invalid @enderror" name="email" value="{{ old('email') }}" required autocomplete="email">
 
                         @error('email')
@@ -42,7 +42,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label for="password" class="form-label font-weight-bold">Password</label>
+                        <label for="password" class="form-label ">Password</label>
                         <input id="password" type="password" class="form-control form-control-lg @error('password') is-invalid @enderror" name="password" required autocomplete="new-password">
                         <small class="form-text text-muted">Use at least 8 characters with uppercase, lowercase, number, and symbol.</small>
 
@@ -52,7 +52,7 @@
                     </div>
 
                     <div class="mb-4">
-                        <label for="password-confirm" class="form-label font-weight-bold">Confirm password</label>
+                        <label for="password-confirm" class="form-label ">Confirm password</label>
                         <input id="password-confirm" type="password" class="form-control form-control-lg" name="password_confirmation" required autocomplete="new-password">
                     </div>
 
@@ -94,7 +94,22 @@
         border-radius: 0px;
         overflow: hidden;
     }
+label.form-label {
+    display: block;
+    margin-bottom: 8px;
+    color: #2d2623;
+    font-size: 14px;
+    font-weight: 600;
+}
 
+.register-form-card h2 {
+    margin: 0 0 10px;
+    color: #201918;
+    font-size: 34px;
+    line-height: 1.12;
+    font-weight: 500;
+    letter-spacing: 0;
+}
     .register-media {
         position: relative;
         min-height: 520px;
@@ -120,7 +135,7 @@
         position: absolute;
         left: 36px;
         right: 36px;
-        bottom: 34px;
+        bottom: 200px;
         z-index: 1;
         color: #fff;
     }
@@ -165,8 +180,9 @@
     padding: 12px 20px;
     color: #fff;
 border-radius: 0px;
+letter-spacing: 1px;
     font-size: 17px;
-    font-weight: 500;
+    font-weight: 600;
     text-transform: uppercase;
 }
 
