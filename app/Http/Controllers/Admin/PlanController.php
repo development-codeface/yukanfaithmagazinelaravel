@@ -5,13 +5,17 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Plan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class PlanController extends Controller
 {
     public function index()
     {
-        $plans = Plan::latest()->get();
+        $allPlans = Plan::latest()->get();
+        $allPlans = $allPlans->filter(fn ($plan) => $plan->offering_key !== null);
+        $plans = $allPlans->filter(fn ($plan) => $allPlans->where('offering_key', $plan->offering_key)->min('id') === $plan->id);
         return view('admin.plans.index', compact('plans'));
     }
 
@@ -19,75 +23,27 @@ class PlanController extends Controller
 
     public function create()
     {
-        return view('admin.plans.create');
+        return view('admin.plans.offering');
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'support_amount' => 'nullable|numeric|min:0|max:99999999.99',
-            'name' => 'required|string|max:255',
-            'digital_price' => 'nullable|required_without:both_price|numeric|min:0|max:99999999.99',
-            'both_price' => 'nullable|required_without:digital_price|numeric|min:0|max:99999999.99',
-            'duration' => 'required|integer|min:1',
-            'duration_type' => 'required|in:days,months,years',
-            'description' => 'nullable|string',
-            'features' => 'nullable|string',
-            'format_content' => 'nullable|array:digital,both',
-            'format_content.*' => 'array:title,description',
-            'format_content.*.title' => 'nullable|string|max:255',
-            'format_content.*.description' => 'nullable|string|max:2000',
-        ]);
-
-        Plan::create($this->planPayload($data, true));
-
-        return redirect()->route('admin.plans.index')
-            ->with('success', 'Plan created successfully.');
+        $this->saveOffering($request);
+        return redirect()->route('admin.plans.index')->with('success', 'Plan created successfully.');
     }
 
     public function edit($id)
     {
         $plan = Plan::findOrFail($id);
-        return view('admin.plans.edit', compact('plan'));
+        abort_unless($plan->offering_key, 404);
+        $periods = Plan::where('offering_key', $plan->offering_key)->get()->keyBy('duration_type');
+        return view('admin.plans.offering', compact('plan', 'periods'));
     }
 
     public function update(Request $request, $id)
     {
-        $data = $request->validate([
-            'support_amount' => 'nullable|numeric|min:0|max:99999999.99',
-            'trial_conversion_plan_id' => 'nullable|integer|exists:plans,id',
-            'name' => 'required|string|max:255',
-            'digital_price' => 'nullable|required_without:both_price|numeric|min:0|max:99999999.99',
-            'both_price' => 'nullable|required_without:digital_price|numeric|min:0|max:99999999.99',
-            'duration' => 'required|integer|min:1',
-            'duration_type' => 'required|in:days,months,years',
-            'description' => 'nullable|string',
-            'features' => 'nullable|string',
-            'format_content' => 'nullable|array:digital,both',
-            'format_content.*' => 'array:title,description',
-            'format_content.*.title' => 'nullable|string|max:255',
-            'format_content.*.description' => 'nullable|string|max:2000',
-        ]);
-
-        $plan = Plan::findOrFail($id);
-        if ($plan->isTrial()) {
-            $request->validate([
-                'duration' => 'required|integer|min:1|max:730',
-                'duration_type' => 'required|in:days',
-            ]);
-            if (!empty($data['trial_conversion_plan_id'])) {
-                $target = Plan::findOrFail($data['trial_conversion_plan_id']);
-                abort_unless(!$target->isTrial() && (int) $target->status === 1 && (float) $target->digital_price > 0
-                    && (($target->duration_type === 'years' && (int) $target->duration === 1) || ($target->duration_type === 'months' && (int) $target->duration === 12)), 422, 'Choose an active annual Digital package.');
-            }
-            $data['support_amount'] = 0;
-            $data['digital_price'] = 0;
-            $data['print_price'] = $data['both_price'] = null;
-        }
-        $plan->update($this->planPayload($data));
-
-        return redirect()->route('admin.plans.index')
-            ->with('success', 'Plan updated successfully.');
+        $this->saveOffering($request, Plan::findOrFail($id));
+        return redirect()->route('admin.plans.index')->with('success', 'Plan updated successfully.');
     }
 
     // Status Change
@@ -95,8 +51,15 @@ class PlanController extends Controller
     {
         $plan = Plan::findOrFail($id);
 
-        $plan->status = $plan->status == 1 ? 0 : 1;
-        $plan->save();
+        $status = $plan->status == 1 ? 0 : 1;
+        if ($plan->offering_key) {
+            $attributes = ['status' => $status];
+            if (Schema::hasColumn('plans', 'is_active')) $attributes['is_active'] = $status;
+            Plan::where('offering_key', $plan->offering_key)->update($attributes);
+        } else {
+            $plan->status = $status;
+            $plan->save();
+        }
 
         return redirect()->back()->with('success', 'Plan status updated successfully.');
     }
@@ -105,54 +68,47 @@ class PlanController extends Controller
     {
         $plan = Plan::findOrFail($id);
         abort_if($plan->isTrial(), 422, 'The trial package cannot be deleted. Disable it or edit its conversion package instead.');
+        if ($plan->offering_key) {
+            $attributes = ['status' => 0];
+            if (Schema::hasColumn('plans', 'is_active')) $attributes['is_active'] = 0;
+            Plan::where('offering_key', $plan->offering_key)->update($attributes);
+            return redirect()->back()->with('success', 'Plan deactivated.');
+        }
         $plan->delete();
 
         return redirect()->back()->with('success', 'Plan deleted successfully.');
     }
 
-    private function planPayload(array $data, bool $creating = false): array
+    private function saveOffering(Request $request, ?Plan $existing = null): void
     {
-        $payload = [
-            'support_amount' => $data['support_amount'] ?? 0,
-            ... (array_key_exists('trial_conversion_plan_id', $data) ? ['trial_conversion_plan_id' => $data['trial_conversion_plan_id']] : []),
-            'digital_price' => $data['digital_price'] ?? null,
-            'both_price' => $data['both_price'] ?? null,
-            'print_enabled' => isset($data['both_price']),
-            'format_content' => $data['format_content'] ?? null,
-            'name' => $data['name'],
-            'price' => min(array_filter([$data['digital_price'] ?? null, $data['both_price'] ?? null], fn ($price) => $price !== null)),
-            'duration' => $data['duration'],
-            'duration_type' => $data['duration_type'],
-            'description' => $data['description'] ?? null,
-        ];
-
-        if (Schema::hasColumn('plans', 'features')) {
-            $payload['features'] = $data['features'] ?? null;
-        }
-
-        if (Schema::hasColumn('plans', 'duration_days')) {
-            $payload['duration_days'] = $this->durationDays((int) $data['duration'], $data['duration_type']);
-        }
-
-        if ($creating) {
-            if (Schema::hasColumn('plans', 'status')) {
-                $payload['status'] = 1;
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'format' => 'required|in:digital,both',
+            'monthly_price' => 'required|numeric|gt:0|max:99999999.99|decimal:0,2',
+            'annual_price' => 'required|numeric|gt:0|max:99999999.99|decimal:0,2',
+            'description' => 'nullable|string|max:10000',
+            'status' => 'required|in:0,1',
+        ]);
+        abort_if($existing && !$existing->offering_key, 422);
+        $key = $existing?->offering_key ?? (string) Str::uuid();
+        DB::transaction(function () use ($data, $key) {
+            foreach (['months' => 'monthly_price', 'years' => 'annual_price'] as $period => $field) {
+                $price = $data[$field];
+                $type = $data['format'];
+                $payload = [
+                    'name' => $data['name'], 'duration' => 1, 'duration_type' => $period,
+                    'price' => $price, 'digital_price' => $type === 'digital' ? $price : null,
+                    'both_price' => $type === 'both' ? $price : null,
+                    'print_enabled' => $type === 'both', 'support_amount' => 0,
+                    'description' => strip_tags($data['description'] ?? ''),
+                    'format_content' => [$type => ['description' => $data['description'] ?? '']],
+                    'status' => (int) $data['status'],
+                ];
+                if (Schema::hasColumn('plans', 'duration_days')) $payload['duration_days'] = $period === 'months' ? 30 : 365;
+                if (Schema::hasColumn('plans', 'is_active')) $payload['is_active'] = (int) $data['status'];
+                Plan::updateOrCreate(['offering_key' => $key, 'duration_type' => $period], $payload);
             }
-
-            if (Schema::hasColumn('plans', 'is_active')) {
-                $payload['is_active'] = 1;
-            }
-        }
-
-        return $payload;
+        });
     }
 
-    private function durationDays(int $duration, string $durationType): int
-    {
-        return match ($durationType) {
-            'years' => $duration * 365,
-            'months' => $duration * 30,
-            default => $duration,
-        };
-    }
 }

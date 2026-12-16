@@ -54,8 +54,10 @@ Route::middleware('api')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
         Route::get('/dashboard', [UserController::class, 'dashboard'])->name('api.user.dashboard');
         Route::get('/subscription/status', [UserController::class, 'subscriptionStatus'])->name('api.user.subscription.status');
-        Route::post('/subscribe/{plan}', [UserController::class, 'subscribe'])->name('api.user.subscribe');
-        Route::post('/subscription/payment-intent/{plan}', [UserController::class, 'createSubscriptionPaymentIntent'])->name('api.user.subscription.payment-intent');
+        Route::post('/subscribe/{plan}', [\App\Http\Controllers\MagazineRecurringController::class, 'start'])->name('api.user.subscribe');
+        Route::post('/subscription/payment-intent/{plan}', [\App\Http\Controllers\MagazineRecurringController::class, 'start'])->name('api.user.subscription.payment-intent');
+        Route::post('/subscription/recurring/confirm', [\App\Http\Controllers\MagazineRecurringController::class, 'success'])->name('api.user.subscription.recurring.confirm');
+        Route::post('/subscription/recurring/{enrollment}/cancel', [\App\Http\Controllers\MagazineRecurringController::class, 'cancel'])->name('api.user.subscription.recurring.cancel');
         Route::post('/subscription/confirm-payment', [UserController::class, 'confirmSubscriptionPayment'])->name('api.user.subscription.confirm-payment');
         Route::post('/payment-methods/setup-intent', [UserController::class, 'createPaymentMethodSetupIntent'])->name('api.user.payment-methods.setup-intent');
         Route::get('/payment-methods', [UserController::class, 'paymentMethods'])->name('api.user.payment-methods.index');
@@ -141,6 +143,7 @@ Route::middleware('api')->group(function () {
     // Magazine Issues API Routes
     Route::prefix('magazines')->group(function () {
         Route::get('/', [MagazineIssueController::class, 'index'])->name('api.magazines.index');
+        Route::get('/homepage', [MagazineIssueController::class, 'homepage'])->middleware('api.token:optional')->name('api.magazines.homepage');
         Route::get('/latest', [MagazineIssueController::class, 'latest'])->name('api.magazines.latest');
         Route::get('/search', [MagazineIssueController::class, 'search'])->name('api.magazines.search');
         Route::get('/stats', [MagazineIssueController::class, 'stats'])->name('api.magazines.stats');

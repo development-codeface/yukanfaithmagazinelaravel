@@ -18,8 +18,11 @@ class TrialBillingService
         $client = Http::asForm()->withBasicAuth(config('services.stripe.secret'), '')->timeout(25)
             ->withHeaders(['Stripe-Version' => '2024-06-20'] + ($key ? ['Idempotency-Key' => $key] : []));
         try {
-            return ($method === 'GET' ? $client->get('https://api.stripe.com/v1/'.$path, $data)
-                : $client->post('https://api.stripe.com/v1/'.$path, $data))->throw()->json();
+            return (match ($method) {
+                'GET' => $client->get('https://api.stripe.com/v1/'.$path, $data),
+                'DELETE' => $client->delete('https://api.stripe.com/v1/'.$path, $data),
+                default => $client->post('https://api.stripe.com/v1/'.$path, $data),
+            })->throw()->json();
        } catch (\Illuminate\Http\Client\RequestException $exception) {
     \Illuminate\Support\Facades\Log::error('Stripe API request failed', [
         'method' => $method,

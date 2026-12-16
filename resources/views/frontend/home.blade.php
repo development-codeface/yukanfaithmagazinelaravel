@@ -46,6 +46,7 @@
 
 <!-- ================= FEATURED SECTION ================= -->
 
+@if($latestIssue)
 <section class="py-5  latest-magazines">
 
     <div class="container">
@@ -58,13 +59,8 @@
 
             {{-- LEFT IMAGE --}}
             <div class="col-lg-5 mb-4 mb-lg-0 feature-image">
-                @if($latestArticles && $latestArticles->first())
-                    <img src="{{ asset($latestArticles->first()->article_featured_image_url ?: $latestArticles->first()->featured_image_url) }}"
-                         class="img-fluid w-100 shadow">
-                @else
-                    <img src="{{ asset('uploads/banners/1770176316.jpg') }}"
-                         class="img-fluid w-100 shadow">
-                @endif
+                <img src="{{ asset($latestIssue->cover_image ?: 'images/mag.jpg') }}"
+                     alt="{{ $latestIssue->title }}" class="img-fluid w-100 shadow">
             </div>
 
             {{-- RIGHT CONTENT BOX --}}
@@ -73,25 +69,17 @@
                 <div class="p-5 text-white"
                      style="background-color: #243f63;">
 
-                    @if($latestArticles && $latestArticles->first())
                         <h3 class="feature-title">
-                            {{ $latestArticles->first()->title }}
+                            {{ $latestIssue->title }}
                         </h3>
 
                         <p class="mb-4">
-                            {{ $latestArticles->first()->summary }}
+                            {{ $latestIssue->description }}
                         </p>
 
-                        @include('partials.home-magazine-actions', ['article' => $latestArticles->first()])
-                    @else
-                        <h3 class="fw-bold text-warning">
-                            Latest Article
-                        </h3>
-
-                        <p class="mb-4">
-                            Check out our latest featured content
-                        </p>
-                    @endif
+                        @if($latestIssue->homepageArticle && $latestIssue->homepageArticle->status === 'published')
+                            @include('partials.home-magazine-actions', ['article' => $latestIssue->homepageArticle, 'magazineIssue' => $latestIssue])
+                        @endif
 
                 </div>
 
@@ -102,6 +90,7 @@
     </div>
 
 </section>
+@endif
 
 
 <!-- ================= PAST MAGAZINE ARTICLE PREVIEWS ================= -->
@@ -131,7 +120,7 @@
 <div class="container">
 
     <div class="past-magazines-heading text-center">
-        <h3>{{ $articleSearch ? 'SEARCH RESULTS' : 'PAST MAGAZINES' }}</h3>
+        <h3>PAST MAGAZINES</h3>
     </div>
 
     @if(($pastIssues ?? collect())->isNotEmpty())
@@ -142,16 +131,24 @@
 
             <div class="swiper past-magazines-slider" aria-label="Past magazines">
                 <div class="swiper-wrapper">
-                    @foreach($pastIssues as $article)
+                    @php $canBuyPastMagazines = auth()->guest() || !auth()->user()->hasActiveSubscription(); @endphp
+                    @foreach($pastIssues as $issue)
                         <div class="swiper-slide">
                             <article class="past-magazine-card">
-                                <img src="{{ asset($article->article_featured_image_url ?: $article->featured_image_url ?: 'images/mag.jpg') }}"
-                                     alt="{{ $article->title }}">
+                                <img src="{{ asset($issue->cover_image ?: 'images/mag.jpg') }}"
+                                     alt="{{ $issue->title }}">
 
                                 <div class="past-magazine-card-body">
-                                    <h5>{{ $article->title }}</h5>
+                                    <h5>{{ $issue->title }}</h5>
 
-                                    @include('partials.home-magazine-actions', ['article' => $article])
+                                    @if($issue->homepageArticle && $issue->homepageArticle->status === 'published')
+                                        @include('partials.home-magazine-actions', ['article' => $issue->homepageArticle, 'magazineIssue' => $issue])
+                                    @endif
+                                    @if($canBuyPastMagazines && $issue->prices())
+                                        <div class="magazine-actions">
+                                            <a class="magazine-action magazine-action--buy" href="{{ route('user.magazine.buy', $issue) }}">{{ auth()->check() ? 'Buy Magazine' : 'Buy Magazine' }}</a>
+                                        </div>
+                                    @endif
                                 </div>
                             </article>
                         </div>
@@ -167,7 +164,7 @@
         </div>
     @else
         <div class="home-empty-state">
-            No past magazines found{{ $articleSearch ? ' for "' . $articleSearch . '"' : '' }}.
+            No past magazines found.
         </div>
     @endif
 

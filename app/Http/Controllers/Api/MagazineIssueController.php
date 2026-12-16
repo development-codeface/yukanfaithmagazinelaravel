@@ -9,6 +9,20 @@ use Illuminate\Http\Request;
 
 class MagazineIssueController extends Controller
 {
+    public function homepage()
+    {
+        $relations = ['homepageArticle'];
+        if (class_exists(\App\Models\Media::class)) $relations[] = 'coverMedia';
+        $base = MagazineIssue::with($relations)->withCount('articles')->homepageOrder();
+        $latest = (clone $base)->where('homepage_section', 'latest')->first();
+        $past = (clone $base)->where('homepage_section', 'past')->get();
+
+        return response()->json([
+            'latest' => $latest ? new MagazineIssueResource($latest) : null,
+            'past' => MagazineIssueResource::collection($past),
+        ]);
+    }
+
     /**
      * Display a listing of all magazine issues with pagination.
      */

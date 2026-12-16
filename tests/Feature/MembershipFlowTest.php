@@ -15,6 +15,278 @@ use Tests\TestCase;
 
 class MembershipFlowTest extends TestCase
 {
+    public function test_article_reading_progress_is_saved_per_user_and_never_moves_backwards(): void
+    {
+        (require database_path('migrations/2026_12_16_000002_add_progress_to_reading_histories_table.php'))->up();
+        $user = $this->user(); RegistrationTrial::grant($user);
+        $article = Article::create(['title' => 'Progress story', 'issue_id' => $this->issue()->id, 'status' => 'published']);
+        $this->actingAs($user)->get(route('user.article', $article))->assertOk();
+        $this->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 65, 'reading_seconds' => 15])->assertNoContent();
+        $this->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 30, 'reading_seconds' => 15])->assertNoContent();
+        $history = \App\Models\ReadingHistory::where('user_id', $user->id)->firstOrFail();
+        $this->assertSame(65, $history->progress_percent);
+        $this->assertSame(30, $history->reading_seconds);
+        $this->get(route('user.subscriptions'))->assertOk()->assertSee('65% read')->assertSee('Reading time: Less than a minute');
+        $this->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 101, 'reading_seconds' => 21])->assertUnprocessable();
+        $other = User::create(['name' => 'Other reader', 'email' => 'other-progress@example.com', 'password' => 'password']);
+        $this->actingAs($other)->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 100, 'reading_seconds' => 10])->assertForbidden();
+        $this->assertSame(65, $history->fresh()->progress_percent);
+    }
+
+    public function test_founders_access_requires_verified_trial_or_paid_period(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $e = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month', 'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'trialing', 'starts_at' => now(), 'trial_ends_at' => now()->addDays(7), 'period_ends_at' => now()->addDays(7), 'stripe_subscription_id' => 'sub_founders']);
+        $this->assertTrue($user->hasActiveDigitalSubscription());
+        $this->assertTrue($user->hasActiveSubscription());
+        $this->assertTrue($user->canReadMagazine($this->issue()));
+        $this->travel(8)->days();
+        $this->assertFalse($user->hasActiveDigitalSubscription());
+        $e->update(['status' => 'active', 'period_ends_at' => now()->addDays(10)]);
+        $this->assertFalse($user->hasActiveDigitalSubscription());
+        \App\Models\RecurringPayment::create(['recurring_enrollment_id' => $e->id, 'stripe_invoice_id' => 'in_verified', 'amount_minor' => 1500, 'currency' => 'usd', 'paid_at' => now()]);
+        $this->assertTrue($user->hasActiveDigitalSubscription());
+        $e->update(['status' => 'past_due']);
+        $this->assertTrue($user->hasActiveDigitalSubscription());
+        $this->travel(11)->days();
+        $this->assertFalse($user->hasActiveDigitalSubscription());
+    }
+
+    public function test_admin_can_change_founders_prices_without_changing_existing_enrollment(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $e = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month', 'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'active']);
+        $this->withoutMiddleware()->put(route('admin.founders-circle.update'), ['monthly_price' => '20.50', 'annual_price' => '199.00', 'is_active' => '1'])->assertRedirect(route('admin.founders-circle.edit'));
+        $this->assertSame(2050, \App\Models\FoundersCircleSetting::findOrFail(1)->monthly_amount_minor);
+        $this->assertSame(1500, $e->fresh()->amount_minor);
+    }
+
+    public function test_founders_checkout_uses_current_admin_price_and_rejects_stale_consent(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        \App\Models\FoundersCircleSetting::findOrFail(1)->update(['monthly_amount_minor' => 2050]);
+        \Illuminate\Support\Facades\Http::fake(fn ($request) => str_ends_with($request->url(), '/customers')
+            ? \Illuminate\Support\Facades\Http::response(['id' => 'cus_price'])
+            : \Illuminate\Support\Facades\Http::response(['id' => 'cs_test_price', 'url' => 'https://checkout.stripe.com/test']));
+        $this->actingAs($user)->from(route('user.subscriptions'))->post(route('user.founders.checkout'), ['interval' => 'month', 'accept_recurring' => '1', 'monthly_amount_minor' => 1500, 'annual_amount_minor' => 14900])->assertRedirect(route('user.subscriptions'))->assertSessionHas('error');
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+        $this->post(route('user.founders.checkout'), ['interval' => 'month', 'accept_recurring' => '1', 'monthly_amount_minor' => 2050, 'annual_amount_minor' => 14900])->assertRedirect('https://checkout.stripe.com/test');
+        $this->assertSame(2050, \App\Models\RecurringEnrollment::firstOrFail()->amount_minor);
+    }
+
+    public function test_recurring_magazine_access_is_limited_to_verified_trial_or_paid_period(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user(); $plan = $this->plan();
+        $enrollment = \App\Models\RecurringEnrollment::create([
+            'user_id' => $user->id, 'plan_id' => $plan->id, 'kind' => 'magazine', 'interval' => 'month',
+            'delivery_type' => 'both', 'amount_minor' => 20000, 'currency' => 'usd',
+            'status' => 'pending', 'trial_ends_at' => now()->addDays(7), 'period_ends_at' => now()->addDays(7),
+        ]);
+        $this->assertFalse($user->hasActiveDigitalSubscription());
+        $enrollment->update(['status' => 'trialing', 'stripe_subscription_id' => 'sub_trial']);
+        $this->assertTrue($user->hasActiveSubscription());
+        $this->assertTrue($user->hasActiveDigitalSubscription());
+        $this->assertTrue($user->hasCurrentPackage($plan->id, 'both'));
+        $enrollment->update(['status' => 'canceled', 'cancel_requested' => true]);
+        $this->assertTrue($user->hasActiveDigitalSubscription());
+        $this->travel(8)->days();
+        $this->assertFalse($user->hasActiveDigitalSubscription());
+        $enrollment->update(['status' => 'active', 'cancel_requested' => false, 'period_ends_at' => now()->addDays(20)]);
+        $this->assertTrue($user->hasActiveDigitalSubscription());
+        $enrollment->update(['status' => 'past_due']);
+        $this->assertTrue($user->hasActiveDigitalSubscription());
+        $this->travel(21)->days();
+        $this->assertFalse($user->hasActiveDigitalSubscription());
+    }
+
+    public function test_founders_setup_creates_one_schedule_records_paid_invoice_and_cancels(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $this->withoutMiddleware(\App\Http\Middleware\ApiTokenAuth::class);
+        $user = $this->user();
+        $metadata = ['founders_enrollment_id' => '1', 'user_id' => (string) $user->id];
+        \Illuminate\Support\Facades\Http::fake(function ($request) use ($metadata) {
+            $url = $request->url();
+            if (str_ends_with($url, '/customers')) return \Illuminate\Support\Facades\Http::response(['id' => 'cus_founders']);
+            if (str_ends_with($url, '/checkout/sessions') && $request->method() === 'POST') return \Illuminate\Support\Facades\Http::response(['id' => 'cs_test_founders', 'url' => 'https://checkout.stripe.com/test']);
+            if (str_ends_with($url, '/checkout/sessions/cs_test_founders')) return \Illuminate\Support\Facades\Http::response(['id' => 'cs_test_founders', 'mode' => 'setup', 'status' => 'complete', 'customer' => 'cus_founders', 'setup_intent' => 'seti_founders', 'metadata' => $metadata]);
+            if (str_ends_with($url, '/setup_intents/seti_founders')) return \Illuminate\Support\Facades\Http::response(['status' => 'succeeded', 'customer' => 'cus_founders', 'payment_method' => 'pm_founders']);
+            if (str_ends_with($url, '/prices')) return \Illuminate\Support\Facades\Http::response(['id' => 'price_founders']);
+            if (str_ends_with($url, '/subscription_schedules') && $request->method() === 'POST') return \Illuminate\Support\Facades\Http::response(['id' => 'sub_sched_founders', 'subscription' => 'sub_founders']);
+            if (str_ends_with($url, '/subscription_schedules/sub_sched_founders/cancel')) return \Illuminate\Support\Facades\Http::response(['status' => 'canceled']);
+            if (str_ends_with($url, '/subscription_schedules/sub_sched_founders')) return \Illuminate\Support\Facades\Http::response(['status' => 'active']);
+            throw new \RuntimeException('Unexpected Stripe request: '.$url);
+        });
+        $this->actingAs($user)->post(route('user.founders.checkout'), ['interval' => 'month', 'accept_recurring' => '1', 'monthly_amount_minor' => 1500, 'annual_amount_minor' => 14900])->assertRedirect('https://checkout.stripe.com/test');
+        $this->get(route('user.founders.success', ['session_id' => 'cs_test_founders']))->assertRedirect(route('user.subscriptions'));
+        $this->get(route('user.founders.success', ['session_id' => 'cs_test_founders']))->assertRedirect();
+        $enrollment = \App\Models\RecurringEnrollment::firstOrFail();
+        $this->assertSame('trialing', $enrollment->status);
+        \Illuminate\Support\Facades\Http::assertSentCount(7);
+        \Illuminate\Support\Facades\Http::assertSent(function ($request) use ($enrollment) {
+            return str_ends_with($request->url(), '/subscription_schedules') && $request['phases'][0]['trial_end'] === $enrollment->starts_at->copy()->addDays(7)->timestamp
+                && $request['phases'][1]['end_date'] === $enrollment->starts_at->copy()->addMonthNoOverflow()->timestamp;
+        });
+        $service = app(\App\Services\FoundersCircleService::class);
+        $subscription = ['id' => 'sub_founders', 'status' => 'active', 'metadata' => $metadata];
+        $invoice = ['id' => 'in_founders', 'subscription' => 'sub_founders', 'status' => 'paid', 'amount_paid' => 1500, 'currency' => 'usd'];
+        $service->recordPaidInvoice($invoice, $subscription);
+        $service->recordPaidInvoice($invoice, $subscription);
+        $this->assertSame(1, \App\Models\RecurringPayment::count());
+        $this->post(route('user.founders.cancel', $enrollment))->assertRedirect(route('user.subscriptions'));
+        $this->assertTrue($enrollment->fresh()->cancel_requested);
+    }
+
+    public function test_founders_checkout_requires_consent_and_cancellation_checks_owner(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $this->withoutMiddleware(\App\Http\Middleware\ApiTokenAuth::class);
+        $owner = $this->user();
+        $other = User::create(['name' => 'Other', 'email' => 'other-founders@example.com', 'password' => 'password']);
+        $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $owner->id, 'kind' => 'founders', 'interval' => 'year', 'amount_minor' => 14900, 'currency' => 'usd', 'status' => 'trialing', 'stripe_schedule_id' => 'sub_sched_owner', 'stripe_subscription_id' => 'sub_owner']);
+        \Illuminate\Support\Facades\Http::fake();
+        $this->actingAs($other)->post(route('user.founders.checkout'), ['interval' => 'month'])->assertSessionHasErrors('accept_recurring');
+        $this->post(route('user.founders.cancel', $enrollment))->assertForbidden();
+        $this->assertFalse($enrollment->fresh()->cancel_requested);
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+    }
+
+    public function test_founders_checkout_is_visible_even_when_no_magazine_plans_exist(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $this->actingAs($this->user())->get(route('user.subscriptions'))->assertOk()->assertSee('value="founders"', false)
+            ->assertSee('Founders Circle')->assertSee('USD 15.00 / month')->assertSee('USD 149.00 / year')
+            ->assertSee('Start 7-day trial')->assertDontSee('No subscription packages are available yet.');
+    }
+
+    public function test_founders_plan_cannot_overlap_an_existing_magazine_subscription(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user(); $plan = $this->plan();
+        \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $plan->id, 'kind' => 'magazine', 'interval' => 'month', 'delivery_type' => 'digital', 'amount_minor' => 10000, 'currency' => 'usd', 'status' => 'trialing', 'starts_at' => now(), 'trial_ends_at' => now()->addDays(7), 'period_ends_at' => now()->addDays(7), 'stripe_subscription_id' => 'sub_existing']);
+        \Illuminate\Support\Facades\Http::fake();
+        $this->actingAs($user)->post(route('user.founders.checkout'), ['interval' => 'month', 'accept_recurring' => '1', 'monthly_amount_minor' => 1500, 'annual_amount_minor' => 14900])->assertUnprocessable();
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+    }
+
+    public function test_founders_is_a_plan_choice_alongside_digital_and_print(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $this->plan()->update(['offering_key' => '82d067e9-531e-4ad3-ab10-66c167f13ac2']);
+        $this->actingAs($this->user())->get(route('user.subscriptions'))->assertOk()
+            ->assertSee('value="digital"', false)->assertSee('value="both"', false)->assertSee('value="founders"', false)
+            ->assertSee('USD 15.00 / month')->assertSee('USD 149.00 / year')->assertSee('name="accept_recurring"', false);
+    }
+
+    public function test_founders_paid_cancellation_preserves_digital_access_until_paid_period_ends(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $e = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month', 'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'active', 'starts_at' => now()->subDays(8), 'trial_ends_at' => now()->subDay(), 'period_ends_at' => now()->addDays(20), 'stripe_schedule_id' => 'sub_sched_paid', 'stripe_subscription_id' => 'sub_paid']);
+        \App\Models\RecurringPayment::create(['recurring_enrollment_id' => $e->id, 'stripe_invoice_id' => 'in_paid', 'amount_minor' => 1500, 'currency' => 'usd', 'paid_at' => now()]);
+        \Illuminate\Support\Facades\Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_paid')) return \Illuminate\Support\Facades\Http::response(['status' => 'active']);
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_paid/release')) return \Illuminate\Support\Facades\Http::response(['status' => 'released']);
+            if (str_ends_with($request->url(), '/subscriptions/sub_paid')) return \Illuminate\Support\Facades\Http::response(['status' => 'active']);
+            throw new \RuntimeException('Unexpected Stripe request');
+        });
+        $this->actingAs($user)->post(route('user.founders.cancel', $e))->assertRedirect(route('user.subscriptions'));
+        $this->assertTrue($e->fresh()->cancel_requested);
+        $this->assertTrue($user->hasActiveDigitalSubscription());
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->method() === 'POST' && str_ends_with($r->url(), '/subscriptions/sub_paid') && $r['cancel_at'] === $e->fresh()->period_ends_at->timestamp);
+        $this->travel(21)->days();
+        $this->assertFalse($user->hasActiveDigitalSubscription());
+    }
+
+    public function test_founders_trial_cancellation_keeps_access_for_trial_and_stops_other_plan_checkout(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user(); $plan = $this->plan();
+        $e = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month', 'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'trialing', 'starts_at' => now(), 'trial_ends_at' => now()->addDays(7), 'period_ends_at' => now()->addDays(7), 'stripe_schedule_id' => 'sub_sched_trial', 'stripe_subscription_id' => 'sub_trial']);
+        \Illuminate\Support\Facades\Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_trial')) return \Illuminate\Support\Facades\Http::response(['status' => 'active']);
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_trial/cancel')) return \Illuminate\Support\Facades\Http::response(['status' => 'canceled']);
+            throw new \RuntimeException('Unexpected Stripe request');
+        });
+        $this->actingAs($user)->post(route('user.founders.cancel', $e))->assertRedirect(route('user.subscriptions'));
+        $this->assertTrue($user->hasActiveDigitalSubscription());
+        $this->post(route('user.subscribe', $plan), ['delivery_type' => 'digital', 'accept_recurring_billing' => '1'])->assertUnprocessable();
+        $this->travel(8)->days();
+        $this->assertFalse($user->hasActiveDigitalSubscription());
+    }
+
+    public function test_founders_monthly_schedule_returns_to_31st_after_february(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $this->travelTo(\Carbon\Carbon::parse('2027-01-31 12:00:00', 'UTC'));
+        $user = $this->user();
+        $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month', 'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'pending', 'stripe_checkout_session_id' => 'cs_test_end']);
+        $metadata = ['founders_enrollment_id' => (string) $enrollment->id, 'user_id' => (string) $user->id];
+        \Illuminate\Support\Facades\Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/setup_intents/seti_end')) return \Illuminate\Support\Facades\Http::response(['status' => 'succeeded', 'customer' => 'cus_end', 'payment_method' => 'pm_end']);
+            if (str_ends_with($request->url(), '/prices')) return \Illuminate\Support\Facades\Http::response(['id' => $request['recurring']['interval'] === 'day' ? 'price_bridge' : 'price_month']);
+            if (str_ends_with($request->url(), '/subscription_schedules')) return \Illuminate\Support\Facades\Http::response(['id' => 'sub_sched_end', 'subscription' => 'sub_end']);
+            throw new \RuntimeException('Unexpected request');
+        });
+        app(\App\Services\FoundersCircleService::class)->confirm(['id' => 'cs_test_end', 'mode' => 'setup', 'status' => 'complete', 'customer' => 'cus_end', 'setup_intent' => 'seti_end', 'metadata' => $metadata]);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_ends_with($r->url(), '/prices') && $r['recurring']['interval'] === 'day' && $r['recurring']['interval_count'] === 31);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_ends_with($r->url(), '/subscription_schedules') && count($r['phases']) === 4
+            && $r['phases'][2]['end_date'] === \Carbon\Carbon::parse('2027-03-31 12:00:00', 'UTC')->timestamp);
+    }
+
+    public function test_founders_signed_invoice_webhook_is_idempotent(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month', 'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'trialing', 'starts_at' => now(), 'trial_ends_at' => now()->addDays(7), 'period_ends_at' => now()->addDays(7), 'stripe_schedule_id' => 'sub_sched_webhook', 'stripe_subscription_id' => 'sub_webhook']);
+        $metadata = ['founders_enrollment_id' => (string) $enrollment->id, 'user_id' => (string) $user->id];
+        \Illuminate\Support\Facades\Http::fake(function ($request) use ($metadata) {
+            if (str_ends_with($request->url(), '/subscriptions/sub_webhook')) return \Illuminate\Support\Facades\Http::response(['id' => 'sub_webhook', 'status' => 'active', 'metadata' => $metadata]);
+            if (str_ends_with($request->url(), '/invoices/in_webhook')) return \Illuminate\Support\Facades\Http::response(['id' => 'in_webhook', 'subscription' => 'sub_webhook', 'status' => 'paid', 'amount_paid' => 1500, 'currency' => 'usd']);
+            throw new \RuntimeException('Unexpected request');
+        });
+        $payload = json_encode(['type' => 'invoice.paid', 'data' => ['object' => ['id' => 'in_webhook', 'subscription' => 'sub_webhook']]]);
+        $timestamp = time();
+        $signature = hash_hmac('sha256', $timestamp.'.'.$payload, 'whsec_test');
+        for ($i = 0; $i < 2; $i++) {
+            $this->call('POST', '/stripe/subscriptions/webhook', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_STRIPE_SIGNATURE' => 't='.$timestamp.',v1='.$signature], $payload)->assertOk();
+        }
+        $this->assertSame(1, \App\Models\RecurringPayment::count());
+        $this->assertSame('active', $enrollment->fresh()->status);
+    }
+
+    public function test_admin_offering_saves_both_periods_and_updates_them_together(): void
+    {
+        $this->withoutMiddleware();
+        $data = ['management_mode' => 'offering', 'name' => 'Digital', 'format' => 'digital',
+            'monthly_price' => '4.99', 'annual_price' => '49.00', 'description' => '<ul><li>Archive</li></ul>', 'status' => '1'];
+        $this->post(route('admin.plans.store'), $data)->assertRedirect(route('admin.plans.index'));
+        $monthly = Plan::where('name', 'Digital')->where('duration_type', 'months')->firstOrFail();
+        $annual = Plan::where('offering_key', $monthly->offering_key)->where('duration_type', 'years')->firstOrFail();
+        $this->assertEquals(4.99, $monthly->digital_price);
+        $this->assertEquals(49, $annual->digital_price);
+        $this->assertNull($monthly->both_price);
+        $this->put(route('admin.plans.update', $monthly), array_merge($data, ['format' => 'both', 'monthly_price' => '24.17', 'annual_price' => '145.00', 'status' => '0']))->assertRedirect();
+        $this->assertEquals(24.17, $monthly->fresh()->both_price);
+        $this->assertEquals(145, $annual->fresh()->both_price);
+        $this->assertSame(0, (int) $annual->fresh()->status);
+    }
+
+    public function test_client_offerings_are_seeded_once_and_render_correct_prices(): void
+    {
+        $this->seed(\Database\Seeders\ClientSubscriptionPlansSeeder::class);
+        $this->seed(\Database\Seeders\ClientSubscriptionPlansSeeder::class);
+        $this->assertSame(4, Plan::whereNotNull('offering_key')->count());
+        $this->get(route('user.subscriptions'))->assertOk()->assertSee('4.99')->assertSee('49.00')->assertSee('24.17')->assertSee('145.00');
+        $print = Plan::where('both_price', '24.17')->firstOrFail();
+        $this->assertEquals(24.17, $print->prices()['both']);
+        $this->assertTrue((bool) $print->print_enabled);
+    }
+
     public function test_my_library_tracks_reads_and_rereads_in_latest_order_for_each_user(): void
     {
         $this->withoutMiddleware(\App\Http\Middleware\ApiTokenAuth::class);
@@ -251,6 +523,7 @@ class MembershipFlowTest extends TestCase
         });
         Schema::create('plans', function (Blueprint $t) {
             $t->id(); $t->string('name'); $t->decimal('price', 10, 2)->default(0);
+            $t->uuid('offering_key')->nullable();
             $t->integer('duration'); $t->string('duration_type'); $t->integer('duration_days')->nullable();
             $t->text('description')->nullable(); $t->text('features')->nullable();
             $t->boolean('status')->default(true); $t->boolean('is_active')->default(true); $t->timestamps();
@@ -292,6 +565,7 @@ class MembershipFlowTest extends TestCase
         (require database_path('migrations/2026_12_07_000002_add_support_to_subscription_upgrades.php'))->up();
         (require database_path('migrations/2026_12_03_000001_create_reading_histories_table.php'))->up();
         (require database_path('migrations/2026_05_11_000000_create_api_tokens_table.php'))->up();
+        (require database_path('migrations/2026_12_16_000001_create_founders_circle_settings_table.php'))->up();
         config(['services.stripe.secret' => 'sk_test', 'services.stripe.key' => 'pk_test', 'services.stripe.subscription_webhook_secret' => 'whsec_test']);
     }
 
@@ -1092,6 +1366,17 @@ class MembershipFlowTest extends TestCase
             ->assertJsonPath('data.0.is_locked', true)->assertJsonPath('meta.total', 1)->assertJsonPath('meta.per_page', 1);
         $this->getJson('/api/articles/search?q=f')->assertUnprocessable()->assertJsonValidationErrors('q');
         $this->getJson('/api/articles/search?q=faith&per_page=1000')->assertUnprocessable()->assertJsonValidationErrors('per_page');
+    }
+
+    public function test_web_article_search_includes_content_rows_and_excludes_drafts(): void
+    {
+        $visible = \App\Models\Article::create(['title' => 'A published story', 'status' => 'published']);
+        $draft = \App\Models\Article::create(['title' => 'A hidden story', 'status' => 'draft', 'content' => 'Unique search phrase']);
+        $visible->blocks()->create(['block_type' => 'text_image', 'block_order' => 0, 'block_data' => ['content' => '<p>Unique search phrase</p>']]);
+
+        $view = app(\App\Http\Controllers\FrontendController::class)->searchArticles(\Illuminate\Http\Request::create('/search/articles', 'GET', ['search' => 'Unique search phrase']));
+        $this->assertSame('frontend.article-search', $view->name());
+        $this->assertSame([$visible->id], $view->getData()['articles']->pluck('id')->all());
     }
 
     public function test_article_editor_creates_and_reassigns_magazine_mapping(): void

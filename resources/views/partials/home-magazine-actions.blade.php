@@ -1,5 +1,5 @@
 @php
-    $issue = $article->issue;
+    $issue = $magazineIssue ?? $article->issue;
     $hasActivePackage = auth()->check() && auth()->user()->hasActiveDigitalSubscription();
     $readUrl = auth()->check() ? route('user.article', $article) : route('frontend.article', $article);
 @endphp

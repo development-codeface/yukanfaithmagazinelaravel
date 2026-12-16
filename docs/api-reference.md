@@ -352,6 +352,19 @@ Repeat updates same user/article purchase. Free: 422 `This article is free.`; un
 
 Public; pdf_url hidden without digital entitlement.
 
+### GET /api/magazines/homepage
+
+Returns the magazine issues selected for the website's Latest and Past sections. Optional bearer authentication enables entitlement-aware `can_read` and `pdf_url` fields.
+
+```json
+{
+  "latest": {"id": 12, "title": "December issue", "homepage_section": "latest", "cover_image": "https://example.com/uploads/magazine-covers/cover.jpg", "homepage_article": {"id": 42, "title": "Faith today", "endpoint": "https://example.com/api/articles/42", "web_url": "https://example.com/article/faith-today"}},
+  "past": [{"id": 8, "title": "October issue", "homepage_section": "past", "homepage_article": null}]
+}
+```
+
+`latest` is null when no issue is marked latest. If several are marked latest, the latest issue date wins; ties are resolved by the highest issue ID. `past` contains all past issues in the same order. `homepage_article` is null when no article is selected or the selected article is not published. This endpoint adds to the existing catalogue; `/api/magazines/latest` continues to return the latest eight by publication date.
+
 | Endpoint | Request and purpose | Response |
 | --- | --- | --- |
 | GET /api/magazines | `?search=October&sort_by=issue_date&sort_order=desc&per_page=12&page=1`; sort_by title/issue_date/published_at/created_at, order asc/desc, per_page integer 1–100 | Paginated Magazine array; 422 invalid validated parameters |

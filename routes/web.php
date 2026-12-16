@@ -72,6 +72,8 @@ Route::group([
     Route::put('users/{user}/unblock', [UsersController::class, 'unblock'])->name('users.unblock');
 
      Route::resource('plans', PlanController::class);
+     Route::get('founders-circle', [\App\Http\Controllers\Admin\FoundersCircleSettingController::class, 'edit'])->name('founders-circle.edit');
+     Route::put('founders-circle', [\App\Http\Controllers\Admin\FoundersCircleSettingController::class, 'update'])->name('founders-circle.update');
      Route::get('plans/status/{id}', 
         [\App\Http\Controllers\Admin\PlanController::class, 'changeStatus']
     )->name('plans.status');
@@ -123,6 +125,7 @@ Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])
     ->name('dashboard');
 // Home
 Route::get('/', [FrontendController::class, 'home'])->name('home');
+Route::get('/search/articles', [FrontendController::class, 'searchArticles'])->name('frontend.article-search');
 
 Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
     Route::get('/profile', [\App\Http\Controllers\UserProfileController::class, 'edit'])->name('profile.edit');
@@ -131,20 +134,26 @@ Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
     Route::get('/subscriptions/{subscription}/upgrade', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'show'])->name('upgrades.show');
     Route::post('/subscriptions/{subscription}/upgrade/checkout', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'start'])->name('upgrades.checkout');
     Route::get('/subscription-upgrades/{upgrade}/success', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'confirm'])->name('upgrades.success');
-    Route::get('/packages/{plan}/select', function (\App\Models\Plan $plan) {
-        return redirect()->to(route('user.subscriptions').'#package-'.$plan->id);
+    Route::get('/packages/{plan}/select', function (\App\Models\Plan $plan, \Illuminate\Http\Request $request) {
+        $type = in_array($request->query('type'), ['digital', 'both'], true) ? $request->query('type') : 'digital';
+        return redirect()->to(route('user.subscriptions', ['type' => $type]).'#package-'.$plan->id.'-'.$type);
     })->name('package.select');
     Route::post('/trial/{plan}/checkout', [\App\Http\Controllers\TrialBillingController::class, 'start'])->name('trial.checkout');
     Route::get('/trial/success', [\App\Http\Controllers\TrialBillingController::class, 'confirm'])->name('trial.success');
     Route::post('/trial/cancel', [\App\Http\Controllers\TrialBillingController::class, 'cancel'])->name('trial.cancel');
+    Route::post('/founders-circle/checkout', [\App\Http\Controllers\FoundersCircleController::class, 'start'])->name('founders.checkout');
+    Route::get('/founders-circle/success', [\App\Http\Controllers\FoundersCircleController::class, 'success'])->name('founders.success');
+    Route::post('/founders-circle/{enrollment}/cancel', [\App\Http\Controllers\FoundersCircleController::class, 'cancel'])->name('founders.cancel');
     Route::get('/payment-history', [\App\Http\Controllers\PaymentHistoryController::class, 'index'])->name('payment-history');
     Route::get('/payment-history/{type}/{id}/receipt', [\App\Http\Controllers\PaymentHistoryController::class, 'receipt'])->whereNumber('id')->name('payment-history.receipt');
     Route::get('/dashboard', [UserDashboardController::class, 'index'])->name('dashboard');
-    Route::post('/subscribe/{plan}', [UserDashboardController::class, 'subscribe'])->name('subscribe');
-    Route::get('/subscribe/stripe/success', [UserDashboardController::class, 'stripeSuccess'])->name('subscribe.success');
+    Route::post('/subscribe/{plan}', [\App\Http\Controllers\MagazineRecurringController::class, 'start'])->name('subscribe');
+    Route::get('/subscribe/stripe/success', [\App\Http\Controllers\MagazineRecurringController::class, 'success'])->name('subscribe.success');
     Route::get('/subscribe/stripe/cancel', [UserDashboardController::class, 'stripeCancel'])->name('subscribe.cancel');
+    Route::post('/magazine-subscription/{enrollment}/cancel', [\App\Http\Controllers\MagazineRecurringController::class, 'cancel'])->name('magazine-subscription.cancel');
     Route::post('/article/{article}/purchase', [UserDashboardController::class, 'purchaseArticle'])->name('article.purchase');
     Route::get('/article/{article}', [UserDashboardController::class, 'article'])->name('article');
+    Route::post('/article/{article}/reading-progress', [\App\Http\Controllers\ReadingHistoryController::class, 'updateArticle'])->middleware('throttle:30,1')->name('article.reading-progress');
     Route::get('/magazine/{magazineIssue}/reader', [UserDashboardController::class, 'magazineReader'])->name('magazine.reader');
 });
 

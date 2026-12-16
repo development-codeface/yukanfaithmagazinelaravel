@@ -31,7 +31,32 @@ class UserDashboardController extends Controller
                 ->latest('issue_date')->get()
             : collect();
         $subscription = $request->user()?->activeSubscription()->with('plan')->first();
+        $foundersEnrollment = $request->user() && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
+            ? \App\Models\RecurringEnrollment::where('user_id', $request->user()->id)->where('kind', 'founders')
+                ->where(fn ($q) => $q->where(fn ($active) => $active->whereIn('status', ['pending', 'trialing', 'active', 'past_due', 'unpaid', 'incomplete'])->where('cancel_requested', false))
+                    ->orWhere(fn ($canceled) => $canceled->where('cancel_requested', true)->where('period_ends_at', '>', now())))
+                ->latest()->first()
+            : null;
+        $foundersSetting = \Illuminate\Support\Facades\Schema::hasTable('founders_circle_settings') ? \App\Models\FoundersCircleSetting::find(1) : null;
+        $magazineEnrollment = $request->user() && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
+            ? \App\Models\RecurringEnrollment::with('plan')->where('user_id', $request->user()->id)->where('kind', 'magazine')
+                ->where(fn ($q) => $q->whereIn('status', ['pending', 'trialing', 'active', 'past_due'])
+                    ->orWhere(fn ($canceled) => $canceled->where('status', 'canceled')->where('cancel_requested', true)->where('period_ends_at', '>', now())))
+                ->latest()->first()
+            : null;
+        $paymentMethod = null;
+        if ($request->user()?->stripe_customer_id && config('services.stripe.secret')) {
+            try {
+                $customer = app(\App\Services\TrialBillingService::class)->stripe('GET', 'customers/'.$request->user()->stripe_customer_id, [
+                    'expand' => ['invoice_settings.default_payment_method'],
+                ]);
+                $paymentMethod = $customer['invoice_settings']['default_payment_method'] ?? null;
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        }
         $plans = Plan::where('status', 1)->latest()->get();
+        $plans = $plans->filter(fn ($plan) => $plan->offering_key !== null);
         $trialEnrollment = $request->user() ? \App\Models\TrialEnrollment::where('user_id', $request->user()->id)->first() : null;
         $trialAnnualPaid = $trialEnrollment && Subscription::where('user_id', $request->user()->id)
             ->where('transaction_id', 'like', 'trialinvoice_'.$trialEnrollment->id.'_%')
@@ -51,7 +76,7 @@ class UserDashboardController extends Controller
         }
         $selectedMagazineCanRead = $selectedMagazine && $request->user()?->canReadMagazine($selectedMagazine);
 
-        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory'));
+        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory', 'foundersEnrollment', 'magazineEnrollment', 'foundersSetting', 'paymentMethod'));
     }
 
     public function subscribe(Request $request, Plan $plan)

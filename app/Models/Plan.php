@@ -17,7 +17,7 @@ class Plan extends Model
     ];
 
     protected $fillable = [
-        'support_amount', 'trial_conversion_plan_id',
+        'support_amount', 'trial_conversion_plan_id', 'offering_key',
         'format_content',
         'digital_price', 'print_price', 'both_price', 'is_trial',
         'print_enabled',

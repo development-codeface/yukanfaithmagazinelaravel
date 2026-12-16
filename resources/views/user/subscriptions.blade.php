@@ -18,70 +18,234 @@
             @endif
             @auth
                 <nav class="dashboard-tabs" role="tablist" aria-label="Account sections">
-                    <button type="button" role="tab" id="tab-subscription" aria-controls="panel-subscription" aria-selected="true">My Subscription</button>
-                    <button type="button" role="tab" id="tab-library" aria-controls="panel-library" aria-selected="false" tabindex="-1">My Library</button>
-                    <button type="button" role="tab" id="tab-purchases" aria-controls="panel-purchases" aria-selected="false" tabindex="-1">Purchased Magazines</button>
+                    <button type="button" role="tab" id="tab-subscription" aria-controls="panel-subscription"
+                        aria-selected="true">My Subscription</button>
+                    <button type="button" role="tab" id="tab-library" aria-controls="panel-library" aria-selected="false"
+                        tabindex="-1">My Library</button>
+                    <button type="button" role="tab" id="tab-purchases" aria-controls="panel-purchases"
+                        aria-selected="false" tabindex="-1">Purchased Magazines</button>
                 </nav>
                 <div id="panel-subscription" role="tabpanel" aria-labelledby="tab-subscription">
                     @include('partials.account-summary')
-            @endauth
-            {{-- @guest<header class="pricing-heading">
+                @endauth
+                {{-- @guest<header class="pricing-heading">
                     <h1>Subscriptions</h1>
             </header>@endguest --}}
-            @if ($selectedMagazine)
-                <section class="selected-magazine" aria-labelledby="selected-title">
-                    <div>
-                        <p class="pricing-eyebrow">Your selected magazine</p>
-                        <h2 id="selected-title">{{ $selectedMagazine->title }}</h2>
-                        @if($selectedMagazine->cover_image)<img src="{{ asset($selectedMagazine->cover_image) }}" alt="" class="library-cover">@endif
-                        <p>{{ $selectedMagazine->issue_date?->format('F Y') }}</p>
-                    </div>
-                    <div class="selected-magazine-action">
-                        @if ($selectedMagazineCanRead)
-                            <p>Already included in your library</p>
-                            <a class="btn btn-dark" href="{{ route('user.magazine.reader', $selectedMagazine) }}" target="_blank" rel="noopener noreferrer">Read
-                                Magazine</a>
-                        @elseif(!$selectedMagazine->prices())
-                            <p>Available with an eligible digital package.</p>
-                            <a href="#memberships" class="btn btn-outline-dark">Subscribe</a>
-                        @endif
-                        @if ($selectedMagazine->prices() && auth()->check() && !auth()->user()->hasActiveSubscription())
-                            @include('partials.magazine-payment', [
-                                'magazineIssue' => $selectedMagazine,
-                                'showSubscribe' => true,
-                            ])
-                        @elseif($selectedMagazine->prices() && auth()->guest())
-                            <a class="btn btn-dark" href="{{ route('login') }}">Sign in</a>
-                        @endif
-                    </div>
-                    @unless ($selectedMagazineCanRead)
-                        <p class="coverage-note">Digital packages include all magazines while active. Print-only purchases do
-                            not include online access.</p>
-                    @endunless
-                </section>
-            @endif
-
-            <section id="memberships">
-                @if ($trialEnrollment && !$trialEnrollment->cancel_requested && in_array($trialEnrollment->status, ['pending', 'trialing']))
-                    <p class="small text-muted">Choosing another package automatically cancels trial auto-debit.</p>
+                @if ($selectedMagazine)
+                    <section class="selected-magazine" aria-labelledby="selected-title">
+                        <div>
+                            <p class="pricing-eyebrow">Your selected magazine</p>
+                            <h2 id="selected-title">{{ $selectedMagazine->title }}</h2>
+                            @if ($selectedMagazine->cover_image)
+                                <img src="{{ asset($selectedMagazine->cover_image) }}" alt="" class="library-cover">
+                            @endif
+                            <p>{{ $selectedMagazine->issue_date?->format('F Y') }}</p>
+                        </div>
+                        <div class="selected-magazine-action">
+                            @if ($selectedMagazineCanRead)
+                                <p>Already included in your library</p>
+                                <a class="btn btn-dark" href="{{ route('user.magazine.reader', $selectedMagazine) }}"
+                                    target="_blank" rel="noopener noreferrer">Read
+                                    Magazine</a>
+                            @elseif(!$selectedMagazine->prices())
+                                <p>Available with an eligible digital package.</p>
+                                <a href="#memberships" class="btn btn-outline-dark">Subscribe</a>
+                            @endif
+                            @if ($selectedMagazine->prices() && auth()->check() && !auth()->user()->hasActiveSubscription())
+                                @include('partials.magazine-payment', [
+                                    'magazineIssue' => $selectedMagazine,
+                                    'showSubscribe' => true,
+                                ])
+                            @elseif($selectedMagazine->prices() && auth()->guest())
+                                <a class="btn btn-dark" href="{{ route('login') }}">Sign in</a>
+                            @endif
+                        </div>
+                        @unless ($selectedMagazineCanRead)
+                            <p class="coverage-note">Digital packages include all magazines while active. Print-only purchases
+                                do
+                                not include online access.</p>
+                        @endunless
+                    </section>
                 @endif
-                <div class="pricing-section-heading">
-                    <h2>Choose a plan</h2>
-                    <span>All prices in USD.</span>
-                </div>
-                <div class="package-grid">
-                    @forelse ($plans->filter(fn ($plan) => count($plan->prices())) as $plan)
-                        @if ($plan->isTrial() && (!auth()->check() || !auth()->user()->hasPaidSubscription()))
-                            @include('user.trial-card')
-                        @elseif (!$plan->isTrial())
-                            @include('user.package-card')
-                        @endif
-                    @empty
-                        <p class="pricing-empty">No subscription packages are available yet.</p>
-                    @endforelse
-                </div>
-            </section>
-            @auth
+
+                <section id="memberships">
+                    @if (
+                        $trialEnrollment &&
+                            !$trialEnrollment->cancel_requested &&
+                            in_array($trialEnrollment->status, ['pending', 'trialing']))
+                        <p class="small text-muted">Choosing another package automatically cancels trial auto-debit.</p>
+                    @endif
+                    <div class="pricing-section-heading">
+                        <div>
+                            <h2>Choose your plan</h2>
+                            <p class="pricing-subtitle">Get unlimited access to all magazines.</p>
+                        </div>
+
+                    </div>
+                    @php
+                        $paidPlans = $plans->filter(fn($plan) => !$plan->isTrial() && count($plan->prices()));
+                        $availableFormats = collect(['digital', 'both'])->filter(
+                            fn($type) => $paidPlans->contains(fn($plan) => array_key_exists($type, $plan->prices())),
+                        );
+                        $foundersAvailable = $foundersSetting && $foundersSetting->is_active;
+                    @endphp
+                    <div class="subscription-layout">
+                        <aside class="subscription-aside" aria-label="About YuKanFaith Magazine subscriptions">
+                            <img class="subscription-cover"
+                                src="{{ asset('uploads/articles/covers/1789611763_YukanFaith-Mag-Issue-Final-Nov-1-copy-scaled.jpg') }}"
+                                alt="YuKanFaith Magazine cover" loading="lazy">
+                            <div class="subscription-benefits">
+                                <h3>Shop with confidence</h3>
+                                <div class="subscription-benefit"><i class="fa-solid fa-calendar-check"
+                                        aria-hidden="true"></i>
+                                    <div><strong>Cancel renewal anytime</strong>
+                                        <p>Manage your subscription and recurring support from your account.</p>
+                                    </div>
+                                </div>
+                                <div class="subscription-benefit"><i class="fa-solid fa-handshake" aria-hidden="true"></i>
+                                    <div><strong>Direct from the publisher</strong>
+                                        <p>Secure checkout direct from YuKanFaith Magazine.</p>
+                                    </div>
+                                </div>
+                                <div class="subscription-benefit"><i class="fa-solid fa-truck" aria-hidden="true"></i>
+                                    <div><strong>U.S. delivery included</strong>
+                                        <p>Standard U.S. shipping is included with Print + Digital. International shipping
+                                            is quoted separately.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </aside>
+                        <div class="subscription-main">
+                            @if ($paidPlans->isNotEmpty() || $foundersAvailable)
+                                <div class="plan-selector" id="plan-selector">
+                                    <h3>Choose your subscription</h3>
+                                    <p class="text-muted">Start with seven days free. The trial is part of your first
+                                        billing period: the full price is charged after seven days, then your subscription
+                                        renews on the signup date each period until you cancel.</p>
+                                    <fieldset class="selector-format-fieldset">
+                                        <legend>Choose a plan</legend>
+                                        <div class="selector-formats">
+                                            @foreach ($availableFormats as $type)
+                                                <label class="selector-format">
+                                                    <input type="radio" name="plan_format" value="{{ $type }}"
+                                                        @checked($type === ($availableFormats->contains($selectedType) ? $selectedType : $availableFormats->first()))>
+                                                    <span><strong>{{ $type === 'digital' ? 'Digital' : 'Print + Digital' }}</strong><small>{{ $type === 'digital' ? 'Digital access' : 'Digital access and print delivery' }}</small></span>
+                                                </label>
+                                            @endforeach
+                                            @if ($foundersAvailable)
+                                                <label class="selector-format">
+                                                    <input type="radio" name="plan_format" value="founders"
+                                                        @checked($availableFormats->isEmpty())>
+                                                    <span><strong>Founders Circle</strong><small>Digital access and support
+                                                            for our mission</small></span>
+                                                </label>
+                                            @endif
+                                        </div>
+                                    </fieldset>
+                                    @foreach ($availableFormats as $type)
+                                        <div class="selector-periods" data-plan-format="{{ $type }}">
+                                            <h4>Choose a subscription period</h4>
+                                            @foreach ($paidPlans->filter(fn($plan) => array_key_exists($type, $plan->prices()))->sortBy(fn($plan) => $plan->duration_type === 'months' ? 0 : ($plan->duration_type === 'years' ? 1 : 2)) as $plan)
+                                                @include('user.package-card', [
+                                                    'type' => $type,
+                                                    'price' => $plan->prices()[$type],
+                                                ])
+                                            @endforeach
+                                        </div>
+                                    @endforeach
+                                    @if ($foundersAvailable)
+                                        <div class="selector-periods" data-plan-format="founders">
+                                            <h4>Choose a subscription period</h4>
+                                            @foreach (['month' => 'Monthly', 'year' => 'Annual'] as $interval => $periodLabel)
+                                                @php
+                                                    $amount =
+                                                        $interval === 'month'
+                                                            ? $foundersSetting->monthly_amount_minor
+                                                            : $foundersSetting->annual_amount_minor;
+                                                    $foundersCurrent =
+                                                        $foundersEnrollment &&
+                                                        $foundersEnrollment->stripe_schedule_id &&
+                                                        (!$foundersEnrollment->cancel_requested ||
+                                                            $foundersEnrollment->period_ends_at?->isFuture());
+                                                    $magazineInProgress =
+                                                        $magazineEnrollment &&
+                                                        in_array($magazineEnrollment->status, [
+                                                            'pending',
+                                                            'trialing',
+                                                            'active',
+                                                            'past_due',
+                                                            'canceled',
+                                                        ]);
+                                                @endphp
+                                                <article class="selector-choice" id="founders-{{ $interval }}">
+                                                    <label class="selector-choice-label">
+                                                        <input type="radio" name="plan_period_founders"
+                                                            value="{{ $interval }}" @checked($loop->first)>
+                                                        <span class="selector-choice-name">{{ $periodLabel }}<small>Founders
+                                                                Circle</small></span>
+                                                        <span class="selector-choice-price">USD
+                                                            {{ number_format($amount / 100, 2) }} /
+                                                            {{ $interval }}</span>
+                                                    </label>
+                                                    <div class="selector-details">
+                                                        <p>Includes digital magazine access and supports our mission.</p>
+                                                        @auth
+                                                            @if ($foundersCurrent)
+                                                                <p>Your agreed price:
+                                                                    {{ strtoupper($foundersEnrollment->currency) }}
+                                                                    {{ number_format($foundersEnrollment->amount_minor / 100, 2) }}
+                                                                    / {{ $foundersEnrollment->interval }}.</p>
+                                                                @if ($foundersEnrollment->cancel_requested)
+                                                                    <p>Your renewal is canceled. You can choose another plan
+                                                                        when your current access ends.</p>
+                                                                @elseif($foundersEnrollment->interval === $interval)
+                                                                    <button class="btn btn-dark" type="button" disabled>Current
+                                                                    package</button>@else<p>Cancel your current Founders
+                                                                        Circle subscription before choosing another period.</p>
+                                                                @endif
+                                                            @elseif($magazineInProgress || $subscription)
+                                                                <p>Cancel your current subscription and wait until its access
+                                                                    period ends before choosing another plan.</p>
+                                                            @else
+                                                                <form method="POST"
+                                                                    action="{{ route('user.founders.checkout') }}">
+                                                                    @csrf
+                                                                    <input type="hidden" name="interval"
+                                                                        value="{{ $interval }}">
+                                                                    <input type="hidden" name="monthly_amount_minor"
+                                                                        value="{{ $foundersSetting->monthly_amount_minor }}">
+                                                                    <input type="hidden" name="annual_amount_minor"
+                                                                        value="{{ $foundersSetting->annual_amount_minor }}">
+                                                                    <label class="d-block mb-3"><input type="checkbox"
+                                                                            name="accept_recurring" value="1" required> I
+                                                                        agree to be charged USD
+                                                                        {{ number_format($amount / 100, 2) }} after the
+                                                                        seven-day trial, then every {{ $interval }} from my
+                                                                        signup date until I cancel. The trial is included in the
+                                                                        first billing period.</label>
+                                                                    <button class="btn btn-dark" type="submit">Start 7-day
+                                                                        trial</button>
+                                                                </form>
+                                                            @endif
+                                                        @else
+                                                            <p>Seven days free, then USD {{ number_format($amount / 100, 2) }}
+                                                                per {{ $interval }}. Cancel anytime.</p>
+                                                            <a class="btn btn-dark" href="{{ route('login') }}">Sign in to
+                                                                choose Founders Circle</a>
+                                                        @endauth
+                                                    </div>
+                                                </article>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                </div>
+                            @else
+                                <p class="pricing-empty">No subscription packages are available yet.</p>
+                            @endif
+                        </div>
+                    </div>
+                </section>
+                @auth
                 </div>
                 <div id="panel-library" role="tabpanel" aria-labelledby="tab-library">@include('user.reading-library')</div>
                 <div id="panel-purchases" role="tabpanel" aria-labelledby="tab-purchases">@include('user.purchased-magazines')</div>
@@ -92,9 +256,10 @@
         <form method="POST" id="delivery-form">
             @csrf
             <input type="hidden" name="delivery_type" id="delivery-type">
-            <input type="hidden" name="include_support" id="delivery-support" value="0">
+            <input type="hidden" name="accept_recurring_billing" id="delivery-recurring-consent" value="0">
             <h2 id="delivery-title">Print delivery address</h2>
-            <p>Delivery is included in your selected package price.</p>
+            <p>Standard U.S. delivery is included. For international delivery, contact us for a shipping quote before
+                ordering.</p>
             @foreach (\App\Support\PrintDelivery::FIELDS as $field)
                 <label class="d-block mb-2">
                     {{ ['name' => 'Recipient name', 'phone' => 'Phone', 'line1' => 'Address line 1', 'line2' => 'Address line 2 (optional)', 'city' => 'City', 'state' => 'State / Province', 'postal_code' => 'Postal code', 'country' => 'Country'][$field] }}
@@ -121,7 +286,8 @@
                     item.tabIndex = active ? 0 : -1;
                     document.getElementById(item.getAttribute('aria-controls')).hidden = !active;
                 });
-                if (updateHash) history.replaceState(null, '', tab === tabs[1] ? '#my-library' : tab === tabs[2] ? '#magazines' : '#memberships');
+                if (updateHash) history.replaceState(null, '', tab === tabs[1] ? '#my-library' : tab === tabs[2] ?
+                    '#magazines' : '#memberships');
             };
             const selectHash = () => {
                 const hash = location.hash;
@@ -144,10 +310,12 @@
             window.addEventListener('hashchange', selectHash);
             selectHash();
         })();
+
         function openDeliveryDialog(form) {
             document.getElementById('delivery-form').action = form.action;
             document.getElementById('delivery-type').value = form.querySelector('[name="delivery_type"]').value;
-            document.getElementById('delivery-support').value = form.querySelector('[name="include_support"]')?.checked ?
+            document.getElementById('delivery-recurring-consent').value = form.querySelector(
+                    '[name="accept_recurring_billing"]')?.checked ?
                 '1' : '0';
             document.getElementById('delivery-dialog').showModal();
             return false;
@@ -178,51 +346,357 @@
                 });
             });
         });
+        const planSelector = document.getElementById('plan-selector');
+        if (planSelector) {
+            const formats = [...planSelector.querySelectorAll('[name="plan_format"]')];
+            const panels = [...planSelector.querySelectorAll('[data-plan-format]')];
+            if (location.hash.startsWith('#founders-')) {
+                const foundersFormat = formats.find(input => input.value === 'founders');
+                if (foundersFormat) foundersFormat.checked = true;
+            }
+            const updateFormat = () => panels.forEach(panel => {
+                panel.hidden = panel.dataset.planFormat !== formats.find(input => input.checked)?.value;
+            });
+            formats.forEach(input => input.addEventListener('change', updateFormat));
+            panels.forEach(panel => {
+                const choices = [...panel.querySelectorAll('.selector-choice')];
+                const requested = choices.find(choice => '#' + choice.id === location.hash);
+                if (requested) requested.querySelector('input[type="radio"]').checked = true;
+                const updateChoice = () => choices.forEach(choice => {
+                    const selected = choice.querySelector('input[type="radio"]').checked;
+                    choice.classList.toggle('is-selected', selected);
+                    choice.querySelector('.selector-details').hidden = !selected;
+                });
+                choices.forEach(choice => choice.querySelector('input[type="radio"]').addEventListener('change',
+                    updateChoice));
+                updateChoice();
+            });
+            updateFormat();
+        }
     </script>
 @endsection
 @push('styles')
     <style>
-        .dashboard-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid #d9e1e8; }
-        .dashboard-tabs button { border: 0; border-bottom: 3px solid transparent; background: transparent; color: #536477; font-weight: 600; padding: 14px 18px; cursor: pointer; }
-        .dashboard-tabs button[aria-selected="true"] { color: #213f61; border-bottom-color: #213f61; }
-        .dashboard-tabs button:focus-visible { outline: 2px solid #213f61; outline-offset: -2px; }
-        .account-summary {
-            padding: 32px;
-            margin-bottom: 32px;
-            border-radius: 0px;
-            background: #213f61;
-            color: #fff;
+        .dashboard-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0;
+            margin: 0 0 28px;
+            border-bottom: 1px solid #d9e1e8;
         }
 
-        .account-summary h1 {
-               text-transform: uppercase;
-    margin: 0 0 12px;
-    letter-spacing: -.2px;
-            font-size: 33px;
+        .dashboard-tabs button {
+            border: 0;
+            border-bottom: 3px solid transparent;
+            background: transparent;
+            color: #536477;
+            font-weight: 600;
+            padding: 14px 21px;
+            cursor: pointer;
+        }
+
+        .dashboard-tabs button[aria-selected="true"] {
+            color: #213f61;
+            border-bottom-color: #213f61;
+        }
+
+        .dashboard-tabs button:focus-visible {
+            outline: 2px solid #213f61;
+            outline-offset: -2px;
+        }
+
+        .account-summary {
+            margin-bottom: 42px;
+            color: #213f61;
+        }
+
+        .subscription-dashboard-heading {
+            margin: 0 0 22px;
+        }
+
+        .subscription-dashboard-heading h1 {
+            margin: 0 0 3px;
+            font-size: 30px;
+            font-weight: 700;
+            letter-spacing: -.5px;
+        }
+
+        .subscription-dashboard-heading p {
+            margin: 0;
+            color: #627184;
+            font-size: 14px;
+        }
+
+        .subscription-dashboard-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 2fr) minmax(260px, .95fr);
+            gap: 20px;
+            align-items: stretch;
+        }
+
+        .current-plan-card,
+        .payment-method-card {
+            border: 1px solid #dce2e8;
+            border-radius: 0px;
+            background: #fff;
+        }
+
+        .current-plan-card {
+            padding: 20px 22px;
+            color: #fff;
+            background: #213f61;
+            border-color: #213f61;
+        }
+
+        .current-plan-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
             font-weight: 600;
         }
 
-
-        .ac-details{
-    display: flex;
-    /* margin-bottom: 35px; */
-    gap: 16px;
-}
-
-        .account-summary p {
-            margin: 6px 0;
-    background-color: #e89145;
-    border: 1px solid #e89145;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 30px 40px;
+        .plan-status {
+            border-radius: 0px;
+            padding: 4px 11px;
+            color: #176342;
+            background: #d8f5e6;
+            font-size: 11px;
         }
-.account-summary p span {
-    font-size: 19px;
+
+        .plan-status--inactive {
+            color: #596675;
+            background: #edf1f5;
+        }
+
+        .current-plan-main {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            padding: 18px 0;
+        }
+
+        .current-plan-main h2 {
+            margin: 0 0 2px;
+            color: #fff;
+            font-size: 25px;
+            font-weight: 650;
+        }
+
+        .current-plan-main p {
+            margin: 0;
+            color: #d6e0eb;
+            font-size: 13px;
+        }
+
+        .current-plan-main>strong {
+            flex: none;
+            color: #fff;
+            font-size: 24px;
+        }
+
+        .current-plan-main>strong small {
+            font-size: 12px;
+            font-weight: 400;
+        }
+
+        .current-plan-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            border-top: 1px solid #ffffff35;
+            padding-top: 14px;
+            font-size: 12px;
+            color: #d6e0eb;
+        }
+
+        .current-plan-bottom span strong {
+            display: block;
+            margin-top: 2px;
+            color: #fff;
+            font-size: 13px;
+        }
+
+        .current-plan-bottom .btn {
+           color: #213f61;
+    max-width: fit-content;
+    padding: 12px 16px;
+    border-radius: 0px;
+    text-transform: uppercase;
+    font-size: 13px;
     font-weight: 600;
+    letter-spacing: 1px;
+        }
+
+        .payment-method-card {
+            padding: 20px;
+        }
+
+        .payment-method-card h2 {
+            margin: 0 0 25px;
+            color: #213f61;
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .saved-card-details {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            margin-bottom: 24px;
+            min-width: 0;
+        }
+
+        .card-brand {
+            display: grid;
+            place-items: center;
+            flex: none;
+            min-width: 46px;
+            height: 36px;
+            padding: 0 5px;
+            border: 1px solid #dce2e8;
+            border-radius: 5px;
+            color: #213f61;
+            background: #eef3f7;
+            font-size: 10px;
+            font-weight: 700;
+        }
+
+.current-plan-bottom .btn:hover{
+background: #e89145;
+color: #ffffff;
+border-color: #e89145;
 }
+        .saved-card-details strong,
+        .saved-card-details div>span {
+            display: block;
+            overflow-wrap: anywhere;
+        }
+
+        .saved-card-details strong {
+            color: #213f61;
+            font-size: 14px;
+        }
+
+        .saved-card-details div>span {
+            color: #687789;
+            font-size: 12px;
+        }
+
+        .payment-method-empty { margin: 0 0 24px; color: #687789; font-size: 13px; }
+
+        .payment-method-card .btn {
+           color: #213f61;
+    max-width: fit-content;
+    padding: 12px 16px;
+    border-radius: 0px;
+    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
+        }
+
+.payment-method-card .btn:hover{
+background: #e89145;
+color: #ffffff;
+border-color: #e89145;
+}
+
+        .billing-history-card {
+            margin-top: 20px;
+            overflow: hidden;
+            border: 1px solid #dce2e8;
+            border-radius: 0px;
+            background: #fff;
+        }
+
+        .billing-history-card h2 {
+            margin: 0;
+            padding: 14px 20px;
+            border-bottom: 1px solid #dce2e8;
+            color: #213f61;
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .billing-history-card table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .billing-history-card th {
+            padding: 9px 16px;
+            background: #f6f8fa;
+            color: #627184;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .billing-history-card td {
+            padding: 10px 16px;
+            border-top: 1px solid #e6eaee;
+            color: #213f61;
+        }
+
+        .billing-history-card td a {
+            color: #213f61;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .paid-status {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 14px;
+            background: #e3f3e9;
+            color: #176342;
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        .billing-empty {
+            margin: 0;
+            padding: 18px 20px;
+            color: #687789;
+            font-size: 13px;
+        }
+
+        @media(max-width:640px) {
+            .billing-history-card table {
+                min-width: 650px;
+            }
+        }
+
+        .account-summary>.mt-3 {
+            margin-top: 12px !important;
+            padding: 12px 16px;
+            border: 1px solid #dce2e8;
+            border-radius: 8px;
+            background: #fff;
+            font-size: 13px;
+        }
+
+        @media(max-width:720px) {
+            .subscription-dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media(max-width:480px) {
+            .current-plan-main {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .dashboard-tabs button {
+                padding: 12px 10px;
+                font-size: 13px;
+            }
+        }
 
         [hidden] {
             display: none !important;
@@ -436,18 +910,19 @@
             font-weight: 700;
         }
 
-.package-card .btn{
-    padding: 12px 16px;
-    background-color: #213f61;
-    border-radius: 0px;
-    text-transform: none;
-}
-.package-card .btn:hover{
-    /* padding: 12px 16px; */
-border-color: #e88939;
-background-color: #e88939;
-border-radius: 0px;
-}
+        .package-card .btn {
+            padding: 12px 16px;
+            background-color: #213f61;
+            border-radius: 0px;
+            text-transform: none;
+        }
+
+        .package-card .btn:hover {
+            /* padding: 12px 16px; */
+            border-color: #e88939;
+            background-color: #e88939;
+            border-radius: 0px;
+        }
 
         .package-format-tabs {
             display: flex;
@@ -569,6 +1044,498 @@ border-radius: 0px;
             font-weight: 600;
         }
 
+        /* Plan cards */
+        .pricing-subtitle {
+            color: #737d88;
+            margin: 4px 0 0;
+            font-size: 14px;
+        }
+
+        .plan-selector {
+            background: #fff;
+            padding: clamp(20px, 4vw, 36px);
+            border: 1px solid #e1e5e8;
+            border-radius: 10px;
+        }
+
+        .subscription-layout {
+            display: grid;
+            grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+            gap: 32px;
+            align-items: start;
+        }
+
+        .subscription-aside {
+            min-width: 0;
+        }
+
+        .subscription-cover {
+            display: block;
+            width: 100%;
+            height: auto;
+            box-shadow: 0 8px 22px rgba(28, 47, 67, .12);
+        }
+
+        .subscription-benefits {
+            margin-top: 22px;
+            padding: 24px;
+            background: #f0ede8;
+        }
+
+        .subscription-benefits h3 {
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            margin: 0 0 24px;
+            color: #213f61;
+        }
+
+        .subscription-benefit {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-top: 20px;
+            color: #213f61;
+        }
+
+        .subscription-benefit i {
+            width: 18px;
+            padding-top: 3px;
+            text-align: center;
+        }
+
+        .subscription-benefit strong {
+            display: block;
+            color: #18243b;
+            font-size: 15px;
+        }
+
+        .subscription-benefit p {
+            margin: 5px 0 0;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #5e6872;
+        }
+
+        .subscription-main {
+            min-width: 0;
+        }
+
+        .founders-intro {
+            margin-top: 20px;
+            padding: 26px 30px;
+            border-radius: 10px;
+            background: #213f61;
+            color: #fff;
+        }
+
+        .founders-intro h3 {
+            font-size: 24px;
+            color: #fff;
+            margin: 0 0 9px;
+        }
+
+        .founders-intro p {
+            margin: 0 0 10px;
+        }
+
+        .founders-eyebrow {
+            text-transform: uppercase;
+            letter-spacing: .12em;
+            font-size: 11px;
+            font-weight: 700;
+            color: #f3b47d;
+        }
+
+        .founders-price {
+            font-size: 17px;
+        }
+
+        .founders-price strong {
+            font-size: 23px;
+        }
+
+        .founders-price span {
+            color: #c5d0dc;
+            padding: 0 8px;
+            font-size: 13px;
+        }
+
+        .founders-note {
+            color: #d1dae3;
+            font-size: 13px;
+        }
+
+        .founders-periods {
+            border: 0;
+            padding: 0;
+            margin: 14px 0 16px;
+        }
+
+        .founders-periods legend {
+            float: none;
+            width: auto;
+            font-size: 16px;
+            margin-bottom: 8px;
+        }
+
+        .founders-periods label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            margin: 0 10px 8px 0;
+            border: 1px solid #aebfd0;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .founders-periods label:has(input:checked) {
+            background: #fff;
+            color: #213f61;
+            border-color: #fff;
+        }
+
+        .founders-periods input {
+            accent-color: #e89145;
+        }
+
+        @media(max-width:767px) {
+            .subscription-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .subscription-aside {
+                display: grid;
+                grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+                gap: 16px;
+            }
+
+            .subscription-benefits {
+                margin-top: 0;
+                padding: 18px;
+            }
+        }
+
+        @media(max-width:480px) {
+            .subscription-aside {
+                grid-template-columns: 1fr;
+            }
+
+            .subscription-cover {
+                max-width: 200px;
+            }
+        }
+
+        .plan-selector h3 {
+            color: #18243b;
+            font-size: 25px;
+            font-weight: 700;
+            margin: 0 0 24px;
+        }
+
+        .selector-format-fieldset {
+            border: 0;
+            padding: 0;
+            margin: 0 0 30px;
+            min-width: 0;
+        }
+
+        .selector-format-fieldset legend {
+            float: none;
+            width: auto;
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .selector-formats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+        }
+
+        .selector-format,
+        .selector-choice {
+            border: 1px solid #d9dfe4;
+            border-radius: 10px;
+            background: #fff;
+        }
+
+        .selector-format {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 20px;
+            cursor: pointer;
+            margin: 0;
+        }
+
+        .selector-format:has(input:checked),
+        .selector-choice.is-selected {
+            border-color: #d87931;
+            background: #fff8f2;
+        }
+
+        .selector-format input,
+        .selector-choice input {
+            accent-color: #c56a28;
+            margin-top: 5px;
+            flex: none;
+        }
+
+        .selector-format strong,
+        .selector-format small {
+            display: block;
+        }
+
+        .selector-format strong {
+            font-size: 20px;
+            color: #18243b;
+        }
+
+        .selector-format small {
+            color: #697580;
+            margin-top: 3px;
+        }
+
+        .selector-periods h4 {
+            font-size: 16px;
+            font-weight: 700;
+            margin: 0 0 12px;
+        }
+
+        .selector-choice {
+            margin-bottom: 12px;
+        }
+
+        .selector-choice-label {
+            display: flex;
+            gap: 14px;
+            align-items: flex-start;
+            padding: 18px 20px;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .selector-choice-name {
+            flex: 1;
+            color: #18243b;
+            font-size: 19px;
+            font-weight: 700;
+        }
+
+        .selector-choice-name small {
+            display: block;
+            color: #697580;
+            font-size: 13px;
+            font-weight: 400;
+        }
+
+        .selector-choice-price {
+            color: #18243b;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .selector-details {
+            border-top: 1px solid #e6e1dc;
+            padding: 16px 20px 20px 49px;
+        }
+
+        .selector-details .btn {
+            background: #213f61;
+            border-color: #213f61;
+        }
+
+        .trial-plans {
+            margin-top: 24px;
+            max-width: 600px;
+        }
+
+        @media(max-width:640px) {
+            .selector-formats {
+                grid-template-columns: 1fr;
+            }
+
+            .selector-choice-label {
+                flex-wrap: wrap;
+            }
+
+            .selector-choice-price {
+                margin-left: 27px;
+            }
+
+            .selector-details {
+                padding-left: 20px;
+            }
+        }
+
+        .package-grid {
+            align-items: stretch;
+        }
+
+        .package-card {
+            position: relative;
+            border: 1px solid #e4e9ed;
+            border-radius: 10px;
+            padding: 24px;
+            color: #18243b;
+            box-shadow: 0 8px 24px rgba(28, 47, 67, .08);
+        }
+
+        .package-card--annual {
+            background: #fffaf0;
+            border: 2px solid #e7a35b;
+        }
+
+        .package-card-header {
+            margin-bottom: 18px;
+            align-items: center;
+        }
+
+        .package-card h3 {
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        .package-badge {
+            flex: none;
+            border-radius: 20px;
+            padding: 4px 9px;
+            background: #eff3f7;
+            color: #375371;
+            font-size: 10px;
+            white-space: nowrap;
+        }
+
+        .package-card--annual .package-badge {
+            background: #fbe7c5;
+            color: #87511a;
+        }
+
+        .package-format-tabs {
+            margin: 0 0 14px;
+            border: 1px solid #e0e6eb;
+            border-radius: 8px;
+            background: #f3f6f8;
+            padding: 3px;
+        }
+
+        .package-card--annual .package-format-tabs {
+            background: #fff4e3;
+            border-color: #efddbf;
+        }
+
+        .package-format-tabs button {
+            border-radius: 6px;
+            padding: 10px 4px;
+        }
+
+        .package-format-tabs button span {
+            font-size: 11px;
+            font-weight: 700;
+            color: #18243b;
+        }
+
+        .package-format-tabs button[aria-selected="true"] {
+            border-color: #e0e6eb;
+            box-shadow: 0 2px 5px #00000010;
+        }
+
+        .package-price {
+            color: #18243b;
+            font-size: 36px;
+            font-weight: 700;
+            line-height: 1.1;
+            margin: 14px 0 4px;
+        }
+
+        .package-price small {
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .package-duration {
+            color: #7b848b;
+            font-size: 13px;
+            padding: 0 0 12px;
+            margin: 0 0 14px;
+            border-bottom: 1px solid #e4e9ed;
+        }
+
+        .package-card--trial .package-duration {
+            border: 0;
+            margin-bottom: 12px;
+            padding-bottom: 0;
+        }
+
+        .trial-billing-note {
+            color: #697580;
+            font-size: 13px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #e4e9ed;
+        }
+
+        .plan-rich-description {
+            font-size: 13px;
+            color: #27364a;
+            line-height: 1.5;
+            margin-bottom: 14px;
+        }
+
+        .plan-rich-description p {
+            margin: 0 0 8px;
+        }
+
+        .plan-rich-description ul {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 12px;
+            line-height: 1.5;
+            color: inherit;
+        }
+
+        .plan-rich-description ul li {
+            position: relative;
+            padding-left: 18px;
+            margin: 7px 0;
+        }
+
+        .plan-rich-description ul li::before {
+            content: '\2713';
+            position: absolute;
+            left: 0;
+            color: #218354;
+            font-weight: 700;
+        }
+
+        .package-card .btn {
+            text-transform: none;
+            border-radius: 6px;
+        }
+
+        .package-card--trial form {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .package-card--trial form .btn {
+            margin-top: auto;
+            background: #fff;
+            border: 1px solid #213f61;
+            color: #213f61;
+        }
+
+        .package-card--trial form .btn:hover {
+            color: #fff;
+            background: #213f61;
+        }
+
         .pricing-empty {
             padding: 32px 0;
         }
@@ -604,43 +1571,53 @@ border-radius: 0px;
             padding: 24px;
             background: #fff;
         }
+
         .library-cover {
             margin-bottom: 10px;
-            width: 100%; max-width: 240px; aspect-ratio: 4 / 4; object-fit: cover; border-radius: 0px;    height: 400px;
-    max-width: 100%; }
+            width: 100%;
+            max-width: 240px;
+            aspect-ratio: 4 / 4;
+            object-fit: cover;
+            border-radius: 0px;
+            height: 400px;
+            max-width: 100%;
+        }
 
         .single-magazine-card h3 {
-                font-weight: 500 !important;
-    font-size: 22px;
-    color: #000000;
-    margin-bottom: 0px;
-    line-height: 1.4;
-    letter-spacing: -.2px;
+            font-weight: 500 !important;
+            font-size: 22px;
+            color: #000000;
+            margin-bottom: 0px;
+            line-height: 1.4;
+            letter-spacing: -.2px;
         }
-.single-magazine-card .btn{
-        text-transform: uppercase;
-    display: inline-flex;
-    /* flex: 1 1 130px; */
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 12px 10px;
-    min-height: 42px;
-    border: 1px solid #243f63;
-    border-radius: 0px;
-    color: #fff;
-    background: #243f63;
-    font-size: 14px;
-    font-weight: 600;
-    text-align: center;
-    text-decoration: none;
 
-}
-.single-magazine-card .btn:hover{
-    background: #e89145 !important;
-    border-color: #e89145 !important;
-    color: #ffffff !important;
-}
+        .single-magazine-card .btn {
+            text-transform: uppercase;
+            display: inline-flex;
+            /* flex: 1 1 130px; */
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 12px 10px;
+            min-height: 42px;
+            border: 1px solid #243f63;
+            border-radius: 0px;
+            color: #fff;
+            background: #243f63;
+            font-size: 14px;
+            font-weight: 600;
+            text-align: center;
+            text-decoration: none;
+
+        }
+
+        .single-magazine-card .btn:hover {
+            background: #e89145 !important;
+            border-color: #e89145 !important;
+            color: #ffffff !important;
+        }
+
         .single-magazine-card p {
             font-size: 14px;
             color: #706762;

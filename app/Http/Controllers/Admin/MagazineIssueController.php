@@ -17,13 +17,16 @@ class MagazineIssueController extends Controller
 
     public function create()
     {
-        return view('admin.magazine_issues.create');
+        $articles = \App\Models\Article::orderBy('title')->get(['id', 'title', 'status']);
+        return view('admin.magazine_issues.create', compact('articles'));
     }
 
     public function store(Request $request)
     {
         $data = $request->validate([
             'title'       => 'required|string|max:191',
+            'homepage_section' => 'nullable|in:latest,past',
+            'homepage_article_id' => 'nullable|integer|exists:articles,id',
             'cover_image' => 'nullable|image|max:5120',
             'issue_date'  => 'nullable|date',
             'published_at' => 'nullable|date',
@@ -46,13 +49,16 @@ class MagazineIssueController extends Controller
 
     public function edit(MagazineIssue $magazineIssue)
     {
-        return view('admin.magazine_issues.edit', compact('magazineIssue'));
+        $articles = \App\Models\Article::orderBy('title')->get(['id', 'title', 'status']);
+        return view('admin.magazine_issues.edit', compact('magazineIssue', 'articles'));
     }
 
     public function update(Request $request, MagazineIssue $magazineIssue)
     {
         $data = $request->validate([
             'title'       => 'required|string|max:191',
+            'homepage_section' => 'nullable|in:latest,past',
+            'homepage_article_id' => 'nullable|integer|exists:articles,id',
             'cover_image' => 'nullable|image|max:5120',
             'issue_date'  => 'nullable|date',
             'published_at' => 'nullable|date',

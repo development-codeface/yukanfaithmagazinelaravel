@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PaymentHistoryController extends Controller
 {
@@ -36,7 +37,7 @@ class PaymentHistoryController extends Controller
 
     public function receipt(Request $request, string $type, int $id)
     {
-        abort_unless(in_array($type, ['subscription', 'magazine', 'article', 'apparel', 'subscription_upgrade'], true), 404);
+        abort_unless(in_array($type, ['subscription', 'magazine', 'article', 'apparel', 'subscription_upgrade', 'founders_circle', 'recurring_subscription'], true), 404);
         $payment = $this->paymentsQuery($request->user()->id)->where('type', $type)->where('source_id', $id)->first();
         abort_unless($payment, 404);
         $html = view('user.payment-receipt', ['payment' => $payment, 'user' => $request->user()])->render();
@@ -71,6 +72,19 @@ class PaymentHistoryController extends Controller
             ->where('u.user_id', $userId)->where('u.status', 'paid')
             ->selectRaw("u.id as source_id, 'subscription_upgrade' as type, COALESCE(p.name, 'Package upgrade') as description, u.amount_minor / 100.0 as amount, u.currency, u.payment_intent_id as transaction_id, u.paid_at as recorded_at, u.support_minor / 100.0 as support_amount");
 
-        return DB::query()->fromSub($subscriptions->unionAll($magazines)->unionAll($articles)->unionAll($apparel)->unionAll($upgrades), 'payments');
+        $combined = $subscriptions->unionAll($magazines)->unionAll($articles)->unionAll($apparel)->unionAll($upgrades);
+        if (Schema::hasTable('recurring_payments')) {
+            $founders = DB::table('recurring_payments as rp')->join('recurring_enrollments as re', 're.id', '=', 'rp.recurring_enrollment_id')
+                ->where('re.user_id', $userId)->where('re.kind', 'founders')
+                ->selectRaw("rp.id as source_id, 'founders_circle' as type, 'Founders Circle' as description, rp.amount_minor / 100.0 as amount, rp.currency, rp.stripe_invoice_id as transaction_id, rp.paid_at as recorded_at, 0 as support_amount");
+            $combined->unionAll($founders);
+            $recurringSubscriptions = DB::table('recurring_payments as rp')
+                ->join('recurring_enrollments as re', 're.id', '=', 'rp.recurring_enrollment_id')
+                ->leftJoin('plans as p', 'p.id', '=', 're.plan_id')
+                ->where('re.user_id', $userId)->where('re.kind', 'magazine')
+                ->selectRaw("rp.id as source_id, 'recurring_subscription' as type, COALESCE(p.name, 'Magazine subscription') as description, rp.amount_minor / 100.0 as amount, rp.currency, rp.stripe_invoice_id as transaction_id, rp.paid_at as recorded_at, 0 as support_amount");
+            $combined->unionAll($recurringSubscriptions);
+        }
+        return DB::query()->fromSub($combined, 'payments');
     }
 }

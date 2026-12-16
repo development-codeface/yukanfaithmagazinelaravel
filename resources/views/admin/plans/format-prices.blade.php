@@ -10,7 +10,8 @@
         <input class="form-control mb-2" id="{{ $type }}_title" name="format_content[{{ $type }}][title]" maxlength="255" value="{{ old('format_content.'.$type.'.title', isset($plan) ? $plan->formatContent($type)['title'] : (new \App\Models\Plan)->formatContent($type)['title']) }}">
         @error('format_content.'.$type.'.title')<p class="text-danger">{{ $message }}</p>@enderror
         <label for="{{ $type }}_description">{{ $label }} description</label>
-        <textarea class="form-control mb-3" id="{{ $type }}_description" name="format_content[{{ $type }}][description]" maxlength="2000" rows="2">{{ old('format_content.'.$type.'.description', isset($plan) ? $plan->formatContent($type)['description'] : (new \App\Models\Plan)->formatContent($type)['description']) }}</textarea>
+        <textarea class="form-control mb-3 plan-description-editor" id="{{ $type }}_description" name="format_content[{{ $type }}][description]" rows="5">{{ old('format_content.'.$type.'.description', isset($plan) ? $plan->formatContent($type)['description'] : (new \App\Models\Plan)->formatContent($type)['description']) }}</textarea>
+        <small class="form-text text-muted mb-3">Use a bulleted list for benefits. Each bullet appears with a tick on the plan card{{ isset($plan) && $plan->isTrial() && $type === 'digital' ? ', including the free trial' : '' }}.</small>
         @error('format_content.'.$type.'.description')<p class="text-danger">{{ $message }}</p>@enderror
     @endforeach
     @if(isset($plan) && $plan->isTrial())

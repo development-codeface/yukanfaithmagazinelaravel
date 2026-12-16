@@ -23,10 +23,18 @@ class UserController extends Controller
     {
         $user = $request->user();
         $subscription = $user->activeSubscription()->with('plan')->first();
+        $recurring = \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
+            ? ($user->activeMagazineEnrollments()->with('plan')->latest('id')->first()
+                ?? \App\Models\RecurringEnrollment::where('user_id', $user->id)->where('kind', 'magazine')->with('plan')->latest('id')->first())
+            : null;
+        $founders = \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments') ? $user->activeFoundersEnrollments()->latest('id')->first() : null;
 
         return response()->json([
             'user' => $user,
             'subscription' => $subscription,
+            'recurring_subscription' => $recurring,
+            'founders_circle' => $founders,
+            'has_active_subscription' => $user->hasActiveSubscription(),
             'can_read_paid_articles' => $user->hasActiveDigitalSubscription(),
             'purchased_article_ids' => $user->articlePurchases()
                 ->where('payment_status', 1)
@@ -54,13 +62,22 @@ class UserController extends Controller
             ->activeSubscription()
             ->with('plan')
             ->first();
+        $hasRecurringTable = \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments');
+        $recurring = $hasRecurringTable
+            ? ($request->user()->activeMagazineEnrollments()->with('plan')->latest('id')->first()
+                ?? \App\Models\RecurringEnrollment::where('user_id', $request->user()->id)->where('kind', 'magazine')->with('plan')->latest('id')->first())
+            : null;
+        $activeRecurring = $hasRecurringTable && $request->user()->activeMagazineEnrollments()->exists();
+        $founders = $hasRecurringTable ? $request->user()->activeFoundersEnrollments()->latest('id')->first() : null;
 
         return response()->json([
-            'has_active_subscription' => (bool) $subscription,
+            'has_active_subscription' => (bool) $subscription || $activeRecurring || (bool) $founders,
             'can_read_paid_articles' => $request->user()->hasActiveDigitalSubscription(),
             'subscription' => $subscription,
-            'plan' => $subscription?->plan,
-            'expires_at' => $subscription?->end_date,
+            'recurring_subscription' => $recurring,
+            'founders_circle' => $founders,
+            'plan' => $subscription?->plan ?? ($activeRecurring ? $recurring?->plan : null),
+            'expires_at' => $subscription?->end_date ?? ($activeRecurring ? ($recurring->status === 'trialing' ? $recurring->trial_ends_at : $recurring->period_ends_at) : ($founders ? ($founders->status === 'trialing' ? $founders->trial_ends_at : $founders->period_ends_at) : null)),
             'upgrade_options_endpoint' => url('/api/user/subscription/upgrades'),
             'magazine_access' => $request->user()->hasActiveDigitalSubscription() ? 'all_magazines_during_subscription' : 'none',
         ]);

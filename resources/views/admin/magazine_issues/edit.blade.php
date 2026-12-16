@@ -29,6 +29,7 @@
                 @endif
             </div>
 
+            @include('admin.magazine_issues.homepage-fields')
             <div class="form-group"><label for="cover_image">Magazine cover image</label>@if($magazineIssue->cover_image)<div class="mb-2"><img src="{{ asset($magazineIssue->cover_image) }}" alt="Current cover" style="max-width:150px; height:auto"></div>@endif<input type="file" name="cover_image" id="cover_image" class="form-control" accept="image/*">@error('cover_image')<div class="text-danger">{{ $message }}</div>@enderror</div>
             {{-- Issue Date --}}
             <div class="form-group">
