@@ -497,7 +497,7 @@
         }
 
         .current-plan-main>strong small {
-            font-size: 12px;
+            font-size: 14px;
             font-weight: 400;
         }
 
@@ -508,7 +508,7 @@
             gap: 12px;
             border-top: 1px solid #ffffff35;
             padding-top: 14px;
-            font-size: 12px;
+            font-size: 14px;
             color: #d6e0eb;
         }
 
@@ -516,7 +516,7 @@
             display: block;
             margin-top: 2px;
             color: #fff;
-            font-size: 13px;
+            font-size: 15px;
         }
 
         .current-plan-bottom .btn {
@@ -530,6 +530,23 @@
     letter-spacing: 1px;
         }
 
+.account-summary .btn.btn-outline-light{
+ color: #213f61;
+    max-width: fit-content;
+    padding: 12px 16px;
+    border-radius: 0px;
+    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 600;
+border: 1px solid #213f61;
+    letter-spacing: 1px;
+}
+
+.account-summary .btn.btn-outline-light:hover{
+    background: #e89145;
+    color: #ffffff;
+    border-color: #e89145;
+}
         .payment-method-card {
             padding: 20px;
         }
@@ -585,7 +602,7 @@ border-color: #e89145;
             font-size: 12px;
         }
 
-        .payment-method-empty { margin: 0 0 24px; color: #687789; font-size: 13px; }
+        .payment-method-empty { margin: 0 0 24px; color: #687789; font-size: 15px; }
 
         .payment-method-card .btn {
            color: #213f61;
@@ -624,11 +641,11 @@ border-color: #e89145;
         .billing-history-card table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 12px;
+            font-size: 15px;
         }
 
         .billing-history-card th {
-            padding: 9px 16px;
+            padding: 14px 16px;
             background: #f6f8fa;
             color: #627184;
             text-align: left;
@@ -636,7 +653,7 @@ border-color: #e89145;
         }
 
         .billing-history-card td {
-            padding: 10px 16px;
+            padding: 14px 16px;
             border-top: 1px solid #e6eaee;
             color: #213f61;
         }
@@ -649,7 +666,7 @@ border-color: #e89145;
 
         .paid-status {
             display: inline-block;
-            padding: 3px 9px;
+            padding: 4px 14px;
             border-radius: 14px;
             background: #e3f3e9;
             color: #176342;
@@ -674,9 +691,9 @@ border-color: #e89145;
             margin-top: 12px !important;
             padding: 12px 16px;
             border: 1px solid #dce2e8;
-            border-radius: 8px;
+            border-radius: 0px;
             background: #fff;
-            font-size: 13px;
+            font-size: 14px;
         }
 
         @media(max-width:720px) {
@@ -748,10 +765,11 @@ border-color: #e89145;
         }
 
         .pricing-section-heading h2 {
-            text-transform: uppercase;
-            font-size: clamp(28px, 3vw, 34px);
-            font-weight: 700;
-            margin: 0;
+                margin: 0 0 3px;
+    font-size: 30px;
+    font-weight: 700;
+color:#213f61;
+    letter-spacing: -.5px;
         }
 
         .pricing-section-heading>p,
@@ -1055,7 +1073,7 @@ border-color: #e89145;
             background: #fff;
             padding: clamp(20px, 4vw, 36px);
             border: 1px solid #e1e5e8;
-            border-radius: 10px;
+            border-radius: 0px;
         }
 
         .subscription-layout {
@@ -1125,7 +1143,7 @@ border-color: #e89145;
         .founders-intro {
             margin-top: 20px;
             padding: 26px 30px;
-            border-radius: 10px;
+            border-radius: 0px;
             background: #213f61;
             color: #fff;
         }
@@ -1259,7 +1277,7 @@ border-color: #e89145;
         .selector-format,
         .selector-choice {
             border: 1px solid #d9dfe4;
-            border-radius: 10px;
+            border-radius: 0px;
             background: #fff;
         }
 
@@ -1345,8 +1363,12 @@ border-color: #e89145;
         }
 
         .selector-details .btn {
-            background: #213f61;
-            border-color: #213f61;
+                border-radius: 0px;
+    text-transform: uppercase;
+    padding: 11px 16px;
+    letter-spacing: 1px;
+    background: #213f61;
+    border-color: #213f61;
         }
 
         .trial-plans {
@@ -1556,11 +1578,43 @@ border-color: #e89145;
         }
 
         .magazine-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+               display: flex;
+    flex-wrap: wrap;
             gap: 20px;
         }
 
+.card-body.d-flex.flex-column h3 {
+    font-weight: 500 !important;
+    font-size: 22px;
+    color: #000000;
+    line-height: 1.4;
+    letter-spacing: -.2px;
+}
+
+.card-body.d-flex.flex-column .btn{
+    text-transform: uppercase;
+    display: inline-flex;
+    /* flex: 1 1 130px; */
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px 10px;
+    min-height: 42px;
+    border: 1px solid #243f63;
+    border-radius: 0px;
+    color: #243f63;
+    background: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+}
+
+.card-body.d-flex.flex-column .btn:hover{
+background: #e89145 !important;
+border-color: #e89145 !important;
+color: #ffffff !important;
+}
         .single-magazine-card {
             display: flex;
             justify-content: end;
@@ -1630,7 +1684,7 @@ border-color: #e89145;
             max-height: 90vh;
             overflow-y: auto;
             border: 0;
-            border-radius: 12px;
+            border-radius: 0px;
             padding: 28px;
         }
 
@@ -1640,7 +1694,41 @@ border-color: #e89145;
 
         #delivery-dialog h2 {
             font-size: 24px;
+      text-transform: capitalize;
+            margin: 0 0 10px;
+color: #213f61;
+font-weight: 600;
         }
+label.d-block.mb-2 {
+    font-size: 14px;
+    font-weight: 400;
+    margin: 20px 0;
+}
+.form-control {
+    margin-top: 6px;
+}
+form#delivery-form p {
+    /* font-size: 16px; */
+    margin-bottom: 28px;
+}
+form#delivery-form .btn {
+        color: white;
+    padding: 12px 16px;
+    border-radius: 0px;
+    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    max-width: fit-content;
+    border-color: #1e3a5f;
+    background-color: #1e3a5f;
+margin-top: 20px;
+}
+form#delivery-form .btn:hover {
+    border-color: #e89145;
+    background-color: #e89145;
+}
+
 
         @media(max-width:991px) {
 

@@ -1,10 +1,14 @@
 @auth
 <section id="my-library" class="single-magazine-section" aria-labelledby="reading-library-title">
     <div class="pricing-section-heading"><h2 id="reading-library-title">My Library</h2><span>Recently read</span></div>
-    <div class="magazine-grid">
+    <div class="magazine-grid ">
+<div class='container category-content-wrap'>
+<div class="row">
         @forelse($readingHistory as $entry)
-            <article class="single-magazine-card">
+<div class="col-12 col-sm-6 col-md-4 col-lg-3 mb-4">
+            <article class="card h-100 shadow-sm border-0">
                 @if($entry['image_url'] ?? null)<img src="{{ $entry['image_url'] }}" alt="" class="library-cover">@endif
+<div class='card-body d-flex flex-column'>
                 <p class="text-muted small">{{ ucfirst($entry['type']) }}</p>
                 <h3>{{ $entry['title'] }}</h3>
                 @if($entry['type'] === 'article' && $entry['progress_percent'] !== null)
@@ -18,11 +22,15 @@
                 @endif
                 <p class="text-muted small">Last read {{ \Carbon\Carbon::parse($entry['last_read_at'])->diffForHumans() }}</p>
                 <a href="{{ $entry['url'] }}" class="btn btn-outline-dark">{{ $entry['can_read'] ? 'Continue reading' : 'Subscribe to read' }}</a>
+            </div>
             </article>
+</div>
         @empty
             <p class="text-muted">Articles and magazines you read will appear here.</p>
         @endforelse
     </div>
+    </div>
+</div>
     @if($readingHistory->hasPages())<div class="mt-3">{{ $readingHistory->fragment('my-library')->links('pagination::bootstrap-5') }}</div>@endif
 </section>
 @endauth
@@ -30,7 +38,7 @@
 <style>
     .library-progress { width: 100%; }
     .library-progress p { margin: 0 0 5px; color: #213f61; }
-    .library-progress-track { height: 5px; background: #e0e4e8; border-radius: 3px; overflow: hidden; }
+    .library-progress-track { height: 5px; background: #e0e4e8; border-radius: 0px; overflow: hidden; margin:6px 0; }
     .library-progress-track span { display: block; height: 100%; background: #213f61; }
 </style>
 @endpush
