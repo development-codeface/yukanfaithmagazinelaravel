@@ -6,6 +6,20 @@
         display: flex;
         gap: 5px;
     }
+    .plans-header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 10px;
+    }
+    .card-header .plans-header-actions .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: auto;
+        float: none;
+        margin: 0;
+    }
 </style>
 
 <div class="card">
@@ -15,14 +29,12 @@
            Subscription Plans
         </p>
 
-        <div style="margin-bottom: 10px;" class="row">
-            <div class="col-lg-12">
+        <div class="plans-header-actions">
                 <a class="btn btn-success" href="{{ route('admin.plans.create') }}">
                     {{-- <i class="fi fi-br-plus-small mr_5"></i> --}}
                     Add Plan
                 </a>
                 <a class="btn btn-primary" href="{{ route('admin.founders-circle.edit') }}">Founders Circle settings</a>
-            </div>
         </div>
     </div>
 
