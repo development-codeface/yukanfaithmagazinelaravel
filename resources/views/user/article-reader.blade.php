@@ -115,7 +115,7 @@
         </div>
 
         <div class="col-lg-7">
-            <div class="reader-content">
+            <div class="reader-content" data-reading-progress>
                 <h1>{{ $article->title }}</h1>
 
                 @if($article->summary)
@@ -149,6 +149,7 @@
 @endsection
 
 @push('scripts')
+@include('partials.article-reading-progress')
 <script>
     document.addEventListener('keydown', function (event) {
         const key = event.key.toLowerCase();

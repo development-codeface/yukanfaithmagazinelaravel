@@ -28,6 +28,8 @@ class ReadingHistoryService
                     'id' => $item->id, 'type' => $article ? 'article' : 'magazine', 'title' => $item->title,
                     'image_url' => ($path = $article ? ($item->article_featured_image_url ?: $item->featured_image_url) : $item->cover_image) ? asset($path) : null,
                     'last_read_at' => $history->last_read_at->toIso8601String(), 'can_read' => $canRead,
+                    'progress_percent' => $article ? $history->progress_percent : null,
+                    'reading_seconds' => $article ? ($history->reading_seconds ?? 0) : null,
                     'url' => $canRead ? ($article ? route('user.article', $item) : route('user.magazine.reader', $item)) : route('user.subscriptions'),
                 ];
             });

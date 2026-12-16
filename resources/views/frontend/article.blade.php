@@ -46,6 +46,7 @@
 
             {{-- ARTICLE BLOCKS --}}
             @if($canReadArticle)
+            <div data-reading-progress>
             @foreach($article->blocks as $block)
 
                 @php
@@ -92,6 +93,8 @@
             @if($article->blocks->isEmpty() && $article->content)
                 <div class="mb-4" style="line-height: 1.8;">{!! $article->content !!}</div>
             @endif
+            </div>
+            @include('partials.article-reading-progress')
             @else
                 @php
                     $articleHtml = $article->blocks->pluck('block_data')->map(function ($data) {

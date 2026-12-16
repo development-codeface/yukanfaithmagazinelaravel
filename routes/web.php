@@ -153,6 +153,7 @@ Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
     Route::post('/magazine-subscription/{enrollment}/cancel', [\App\Http\Controllers\MagazineRecurringController::class, 'cancel'])->name('magazine-subscription.cancel');
     Route::post('/article/{article}/purchase', [UserDashboardController::class, 'purchaseArticle'])->name('article.purchase');
     Route::get('/article/{article}', [UserDashboardController::class, 'article'])->name('article');
+    Route::post('/article/{article}/reading-progress', [\App\Http\Controllers\ReadingHistoryController::class, 'updateArticle'])->middleware('throttle:30,1')->name('article.reading-progress');
     Route::get('/magazine/{magazineIssue}/reader', [UserDashboardController::class, 'magazineReader'])->name('magazine.reader');
 });
 

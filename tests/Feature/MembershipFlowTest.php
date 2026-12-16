@@ -15,6 +15,24 @@ use Tests\TestCase;
 
 class MembershipFlowTest extends TestCase
 {
+    public function test_article_reading_progress_is_saved_per_user_and_never_moves_backwards(): void
+    {
+        (require database_path('migrations/2026_12_16_000002_add_progress_to_reading_histories_table.php'))->up();
+        $user = $this->user(); RegistrationTrial::grant($user);
+        $article = Article::create(['title' => 'Progress story', 'issue_id' => $this->issue()->id, 'status' => 'published']);
+        $this->actingAs($user)->get(route('user.article', $article))->assertOk();
+        $this->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 65, 'reading_seconds' => 15])->assertNoContent();
+        $this->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 30, 'reading_seconds' => 15])->assertNoContent();
+        $history = \App\Models\ReadingHistory::where('user_id', $user->id)->firstOrFail();
+        $this->assertSame(65, $history->progress_percent);
+        $this->assertSame(30, $history->reading_seconds);
+        $this->get(route('user.subscriptions'))->assertOk()->assertSee('65% read')->assertSee('Reading time: Less than a minute');
+        $this->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 101, 'reading_seconds' => 21])->assertUnprocessable();
+        $other = User::create(['name' => 'Other reader', 'email' => 'other-progress@example.com', 'password' => 'password']);
+        $this->actingAs($other)->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 100, 'reading_seconds' => 10])->assertForbidden();
+        $this->assertSame(65, $history->fresh()->progress_percent);
+    }
+
     public function test_founders_access_requires_verified_trial_or_paid_period(): void
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
