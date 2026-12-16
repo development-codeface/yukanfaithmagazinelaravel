@@ -34,6 +34,13 @@ class UserDashboardController extends Controller
         $foundersEnrollment = $request->user() && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
             ? \App\Models\RecurringEnrollment::where('user_id', $request->user()->id)->where('kind', 'founders')->whereIn('status', ['pending', 'trialing', 'active', 'past_due'])->latest()->first()
             : null;
+        $foundersSetting = \Illuminate\Support\Facades\Schema::hasTable('founders_circle_settings') ? \App\Models\FoundersCircleSetting::find(1) : null;
+        $magazineEnrollment = $request->user() && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
+            ? \App\Models\RecurringEnrollment::with('plan')->where('user_id', $request->user()->id)->where('kind', 'magazine')
+                ->where(fn ($q) => $q->whereIn('status', ['pending', 'trialing', 'active', 'past_due'])
+                    ->orWhere(fn ($canceled) => $canceled->where('status', 'canceled')->where('cancel_requested', true)->where('period_ends_at', '>', now())))
+                ->latest()->first()
+            : null;
         $plans = Plan::where('status', 1)->latest()->get();
         $plans = $plans->filter(fn ($plan) => $plan->offering_key !== null);
         $trialEnrollment = $request->user() ? \App\Models\TrialEnrollment::where('user_id', $request->user()->id)->first() : null;
@@ -55,7 +62,7 @@ class UserDashboardController extends Controller
         }
         $selectedMagazineCanRead = $selectedMagazine && $request->user()?->canReadMagazine($selectedMagazine);
 
-        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory', 'foundersEnrollment'));
+        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory', 'foundersEnrollment', 'magazineEnrollment', 'foundersSetting'));
     }
 
     public function subscribe(Request $request, Plan $plan)

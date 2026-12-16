@@ -11,8 +11,12 @@ class FoundersCircleController extends Controller
 {
     public function start(Request $request, FoundersCircleService $service)
     {
-        $data = $request->validate(['interval' => 'required|in:month,year', 'accept_recurring' => 'required|accepted']);
-        return redirect()->away($service->checkout($request->user(), $data['interval'])['url']);
+        $data = $request->validate(['interval' => 'required|in:month,year', 'accept_recurring' => 'required|accepted', 'monthly_amount_minor' => 'required|integer|min:1', 'annual_amount_minor' => 'required|integer|min:1']);
+        $settings = \App\Models\FoundersCircleSetting::find(1);
+        abort_unless($settings && $settings->is_active, 422, 'Founders Circle is currently unavailable.');
+        $field = $data['interval'] === 'month' ? 'monthly_amount_minor' : 'annual_amount_minor';
+        if ((int) $data[$field] !== $settings->$field) return back()->withInput()->with('error', 'The Founders Circle price has changed. Please review the current price before continuing.');
+        return redirect()->away($service->checkout($request->user(), $data['interval'], (int) $data[$field])['url']);
     }
 
     public function success(Request $request, TrialBillingService $stripe, FoundersCircleService $service)

@@ -44,6 +44,21 @@ Artisan::command('founders:sync', function () {
 
 Schedule::command('founders:sync')->everyMinute()->withoutOverlapping();
 
+Artisan::command('magazine-subscriptions:sync', function () {
+    if (!config('services.stripe.secret')) { $this->error('Stripe secret key is not configured.'); return 1; }
+    $failed = 0;
+    \App\Models\RecurringEnrollment::where('kind', 'magazine')
+        ->where(function ($q) { $q->whereNotNull('stripe_checkout_session_id')->orWhereNotNull('stripe_subscription_id'); })
+        ->eachById(function ($enrollment) use (&$failed) {
+            try { app(\App\Services\MagazineRecurringService::class)->reconcile($enrollment); }
+            catch (\Throwable $exception) { report($exception); $this->error('Unable to sync magazine enrollment '.$enrollment->id.'.'); $failed++; }
+        });
+    $this->info('Magazine subscription sync finished. Failures: '.$failed);
+    return $failed ? 1 : 0;
+})->purpose('Recover magazine subscription setups and verify recurring payments');
+
+Schedule::command('magazine-subscriptions:sync')->everyMinute()->withoutOverlapping();
+
 Artisan::command('upgrades:sync', function () {
     if (!config('services.stripe.secret')) { $this->error('Stripe secret key is not configured.'); return 1; }
     $failed = 0;

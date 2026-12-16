@@ -72,6 +72,8 @@ Route::group([
     Route::put('users/{user}/unblock', [UsersController::class, 'unblock'])->name('users.unblock');
 
      Route::resource('plans', PlanController::class);
+     Route::get('founders-circle', [\App\Http\Controllers\Admin\FoundersCircleSettingController::class, 'edit'])->name('founders-circle.edit');
+     Route::put('founders-circle', [\App\Http\Controllers\Admin\FoundersCircleSettingController::class, 'update'])->name('founders-circle.update');
      Route::get('plans/status/{id}', 
         [\App\Http\Controllers\Admin\PlanController::class, 'changeStatus']
     )->name('plans.status');
@@ -145,9 +147,10 @@ Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
     Route::get('/payment-history', [\App\Http\Controllers\PaymentHistoryController::class, 'index'])->name('payment-history');
     Route::get('/payment-history/{type}/{id}/receipt', [\App\Http\Controllers\PaymentHistoryController::class, 'receipt'])->whereNumber('id')->name('payment-history.receipt');
     Route::get('/dashboard', [UserDashboardController::class, 'index'])->name('dashboard');
-    Route::post('/subscribe/{plan}', [UserDashboardController::class, 'subscribe'])->name('subscribe');
-    Route::get('/subscribe/stripe/success', [UserDashboardController::class, 'stripeSuccess'])->name('subscribe.success');
+    Route::post('/subscribe/{plan}', [\App\Http\Controllers\MagazineRecurringController::class, 'start'])->name('subscribe');
+    Route::get('/subscribe/stripe/success', [\App\Http\Controllers\MagazineRecurringController::class, 'success'])->name('subscribe.success');
     Route::get('/subscribe/stripe/cancel', [UserDashboardController::class, 'stripeCancel'])->name('subscribe.cancel');
+    Route::post('/magazine-subscription/{enrollment}/cancel', [\App\Http\Controllers\MagazineRecurringController::class, 'cancel'])->name('magazine-subscription.cancel');
     Route::post('/article/{article}/purchase', [UserDashboardController::class, 'purchaseArticle'])->name('article.purchase');
     Route::get('/article/{article}', [UserDashboardController::class, 'article'])->name('article');
     Route::get('/magazine/{magazineIssue}/reader', [UserDashboardController::class, 'magazineReader'])->name('magazine.reader');

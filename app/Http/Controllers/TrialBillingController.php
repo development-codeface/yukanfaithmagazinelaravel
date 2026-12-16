@@ -59,6 +59,15 @@ class TrialBillingController extends Controller
         $event = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $object = $event['data']['object'] ?? [];
         $type = $event['type'] ?? '';
+        if ($type === 'checkout.session.completed' && isset($object['metadata']['magazine_enrollment_id'])) {
+            app(\App\Services\MagazineRecurringService::class)->confirm($billing->stripe('GET', 'checkout/sessions/'.$object['id']));
+            return response()->json(['received' => true]);
+        }
+        if (in_array($type, ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'], true)
+            && isset($object['metadata']['magazine_enrollment_id'])) {
+            app(\App\Services\MagazineRecurringService::class)->sync($billing->stripe('GET', 'subscriptions/'.$object['id']));
+            return response()->json(['received' => true]);
+        }
         if ($type === 'checkout.session.completed' && isset($object['metadata']['founders_enrollment_id'])) {
             app(\App\Services\FoundersCircleService::class)->confirm($billing->stripe('GET', 'checkout/sessions/'.$object['id']));
             return response()->json(['received' => true]);
@@ -73,6 +82,12 @@ class TrialBillingController extends Controller
             if (is_array($subscriptionId)) $subscriptionId = $subscriptionId['id'];
             if ($subscriptionId) {
                 $stripeSubscription = $billing->stripe('GET', 'subscriptions/'.$subscriptionId);
+                if (isset($stripeSubscription['metadata']['magazine_enrollment_id'])) {
+                    $magazine = app(\App\Services\MagazineRecurringService::class);
+                    if ($type === 'invoice.paid') $magazine->recordPaidInvoice($billing->stripe('GET', 'invoices/'.$object['id']), $stripeSubscription);
+                    else $magazine->sync($stripeSubscription);
+                    return response()->json(['received' => true]);
+                }
                 if (isset($stripeSubscription['metadata']['founders_enrollment_id'])) {
                     $founders = app(\App\Services\FoundersCircleService::class);
                     if ($type === 'invoice.paid') $founders->recordPaidInvoice($billing->stripe('GET', 'invoices/'.$object['id']), $stripeSubscription);

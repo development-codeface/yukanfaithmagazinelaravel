@@ -12,7 +12,7 @@ class PaymentHistoryTest extends TestCase
 {
     public function test_founders_receipt_and_payment_history_are_limited_to_the_owner(): void
     {
-        Schema::create('recurring_enrollments', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('user_id'); $t->string('kind'); });
+        Schema::create('recurring_enrollments', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('user_id'); $t->unsignedBigInteger('plan_id')->nullable(); $t->string('kind'); });
         Schema::create('recurring_payments', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('recurring_enrollment_id'); $t->string('stripe_invoice_id'); $t->unsignedBigInteger('amount_minor'); $t->string('currency'); $t->dateTime('paid_at'); });
         DB::table('recurring_enrollments')->insert([['id' => 1, 'user_id' => 7, 'kind' => 'founders'], ['id' => 2, 'user_id' => 8, 'kind' => 'founders']]);
         DB::table('recurring_payments')->insert([['id' => 1, 'recurring_enrollment_id' => 1, 'stripe_invoice_id' => 'in_own', 'amount_minor' => 1500, 'currency' => 'usd', 'paid_at' => '2026-12-21 00:00:00'], ['id' => 2, 'recurring_enrollment_id' => 2, 'stripe_invoice_id' => 'in_other', 'amount_minor' => 14900, 'currency' => 'usd', 'paid_at' => '2026-12-21 00:00:00']]);

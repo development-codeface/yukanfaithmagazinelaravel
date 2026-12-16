@@ -78,7 +78,7 @@
                         <img class="subscription-cover" src="{{ asset('uploads/articles/covers/1789611763_YukanFaith-Mag-Issue-Final-Nov-1-copy-scaled.jpg') }}" alt="YuKanFaith Magazine cover" loading="lazy">
                         <div class="subscription-benefits">
                             <h3>Shop with confidence</h3>
-                            <div class="subscription-benefit"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i><div><strong>Cancel Founders Circle renewal</strong><p>Cancel recurring Founders Circle support from your account.</p></div></div>
+                            <div class="subscription-benefit"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i><div><strong>Cancel renewal anytime</strong><p>Manage your subscription and recurring support from your account.</p></div></div>
                             <div class="subscription-benefit"><i class="fa-solid fa-handshake" aria-hidden="true"></i><div><strong>Direct from the publisher</strong><p>Secure checkout direct from YuKanFaith Magazine.</p></div></div>
                             <div class="subscription-benefit"><i class="fa-solid fa-truck" aria-hidden="true"></i><div><strong>U.S. delivery included</strong><p>Standard U.S. shipping is included with Print + Digital. International shipping is quoted separately.</p></div></div>
                         </div>
@@ -87,7 +87,7 @@
                     @if($paidPlans->isNotEmpty())
                     <div class="plan-selector" id="plan-selector">
                         <h3>Choose your subscription</h3>
-                        <p class="text-muted">Payment covers the selected period. It does not renew automatically.</p>
+                        <p class="text-muted">Start with seven days free. The trial is part of your first billing period: the full price is charged after seven days, then your subscription renews on the signup date each period until you cancel.</p>
                         <fieldset class="selector-format-fieldset">
                             <legend>Choose a format</legend>
                             <div class="selector-formats">
@@ -111,22 +111,25 @@
                     @else
                         <p class="pricing-empty">No subscription packages are available yet.</p>
                     @endif
+                    @if(($foundersSetting && $foundersSetting->is_active) || ($foundersEnrollment && $foundersEnrollment->stripe_schedule_id && !$foundersEnrollment->cancel_requested))
                     <section class="founders-intro" aria-labelledby="founders-title">
                         <p class="founders-eyebrow">Support our mission</p>
                         <h3 id="founders-title">Founders Circle</h3>
-                        <p>Help us continue publishing stories of bold faith. Magazine subscriptions are separate from Founders Circle support.</p>
-                        <p class="founders-price"><strong>$15</strong> / month <span>or</span> <strong>$149</strong> / year</p>
+                        <p>Help us continue publishing stories of bold faith. Founders Circle includes digital access to our magazines.</p>
+                        @if($foundersSetting && $foundersSetting->is_active)<p class="founders-price"><strong>USD {{ number_format($foundersSetting->monthly_amount_minor / 100, 2) }}</strong> / month <span>or</span> <strong>USD {{ number_format($foundersSetting->annual_amount_minor / 100, 2) }}</strong> / year</p>@endif
                         @auth
                             @if($foundersEnrollment && $foundersEnrollment->stripe_schedule_id && !$foundersEnrollment->cancel_requested)
-                                <p class="founders-note">Status: {{ ucfirst(str_replace('_', ' ', $foundersEnrollment->status)) }}. {{ $foundersEnrollment->status === 'trialing' ? 'First charge after ' . $foundersEnrollment->trial_ends_at?->format('d M Y') . '.' : '' }}</p>
+                                <p class="founders-note">Your agreed price: {{ strtoupper($foundersEnrollment->currency) }} {{ number_format($foundersEnrollment->amount_minor / 100, 2) }} / {{ $foundersEnrollment->interval }}. Status: {{ ucfirst(str_replace('_', ' ', $foundersEnrollment->status)) }}. {{ $foundersEnrollment->status === 'trialing' ? 'First charge after ' . $foundersEnrollment->trial_ends_at?->format('d M Y') . '.' : '' }}</p>
                                 <form method="POST" action="{{ route('user.founders.cancel', $foundersEnrollment) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel Founders Circle</button></form>
-                            @else
+                            @elseif($foundersSetting && $foundersSetting->is_active)
                                 <form method="POST" action="{{ route('user.founders.checkout') }}">
                                     @csrf
+                                    <input type="hidden" name="monthly_amount_minor" value="{{ $foundersSetting->monthly_amount_minor }}">
+                                    <input type="hidden" name="annual_amount_minor" value="{{ $foundersSetting->annual_amount_minor }}">
                                     <fieldset class="founders-periods">
                                         <legend>Support period</legend>
-                                        <label><input type="radio" name="interval" value="month" @checked(old('interval', 'month') === 'month') required> <span>$15 / month</span></label>
-                                        <label><input type="radio" name="interval" value="year" @checked(old('interval') === 'year')> <span>$149 / year</span></label>
+                                        <label><input type="radio" name="interval" value="month" @checked(old('interval', 'month') === 'month') required> <span>USD {{ number_format($foundersSetting->monthly_amount_minor / 100, 2) }} / month</span></label>
+                                        <label><input type="radio" name="interval" value="year" @checked(old('interval') === 'year')> <span>USD {{ number_format($foundersSetting->annual_amount_minor / 100, 2) }} / year</span></label>
                                     </fieldset>
                                     <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to a full charge after seven days and recurring charges on the signup date each period until I cancel.</label>
                                     <button class="btn btn-light" type="submit">Start Founders Circle trial</button>
@@ -137,15 +140,9 @@
                             <a class="btn btn-light" href="{{ route('login') }}">Sign in to join</a>
                         @endauth
                     </section>
+                    @endif
                     </div>
                     </div>
-                @if(!auth()->check() || !auth()->user()->hasPaidSubscription())
-                    <div class="trial-plans">
-                        @foreach($plans->filter(fn ($plan) => $plan->isTrial() && count($plan->prices())) as $plan)
-                            @include('user.trial-card')
-                        @endforeach
-                    </div>
-                @endif
             </section>
             @auth
                 </div>
@@ -158,7 +155,7 @@
         <form method="POST" id="delivery-form">
             @csrf
             <input type="hidden" name="delivery_type" id="delivery-type">
-            <input type="hidden" name="include_support" id="delivery-support" value="0">
+            <input type="hidden" name="accept_recurring_billing" id="delivery-recurring-consent" value="0">
             <h2 id="delivery-title">Print delivery address</h2>
             <p>Standard U.S. delivery is included. For international delivery, contact us for a shipping quote before ordering.</p>
             @foreach (\App\Support\PrintDelivery::FIELDS as $field)
@@ -213,7 +210,7 @@
         function openDeliveryDialog(form) {
             document.getElementById('delivery-form').action = form.action;
             document.getElementById('delivery-type').value = form.querySelector('[name="delivery_type"]').value;
-            document.getElementById('delivery-support').value = form.querySelector('[name="include_support"]')?.checked ?
+            document.getElementById('delivery-recurring-consent').value = form.querySelector('[name="accept_recurring_billing"]')?.checked ?
                 '1' : '0';
             document.getElementById('delivery-dialog').showModal();
             return false;

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\RecurringEnrollment;
 use App\Models\User;
 use App\Models\RecurringPayment;
+use App\Models\FoundersCircleSetting;
 use App\Support\RecurringBillingSchedule;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -13,20 +14,34 @@ class FoundersCircleService
 {
     public function __construct(private TrialBillingService $stripe) {}
 
-    public function checkout(User $user, string $interval): array
+    public function checkout(User $user, string $interval, int $consentedAmount): array
     {
         abort_unless(in_array($interval, ['month', 'year'], true), 422);
-        $enrollment = DB::transaction(function () use ($user, $interval) {
+        $settings = FoundersCircleSetting::find(1);
+        abort_unless($settings && $settings->is_active, 422, 'Founders Circle is currently unavailable.');
+        $amount = $interval === 'month' ? $settings->monthly_amount_minor : $settings->annual_amount_minor;
+        abort_unless($amount === $consentedAmount, 422, 'The Founders Circle price has changed. Please review it before continuing.');
+        $enrollment = DB::transaction(function () use ($user, $interval, $amount) {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $existing = RecurringEnrollment::where('user_id', $user->id)->where('kind', 'founders')
                 ->whereIn('status', ['pending', 'trialing', 'active', 'past_due'])->first();
             if ($existing) {
-                abort_unless($existing->status === 'pending' && $existing->interval === $interval && !$existing->cancel_requested, 422, 'You already have a Founders Circle enrollment.');
+                abort_unless($existing->status === 'pending' && !$existing->cancel_requested, 422, 'You already have a Founders Circle enrollment.');
+                if ($existing->interval !== $interval || $existing->amount_minor !== $amount) {
+                    abort_if($existing->starts_at, 422, 'Your previous payment setup is being completed. Please refresh the page.');
+                    if ($existing->stripe_checkout_session_id) {
+                        $session = $this->stripe->stripe('GET', 'checkout/sessions/'.$existing->stripe_checkout_session_id);
+                        abort_if(($session['status'] ?? '') === 'complete', 422, 'Your previous payment setup is complete. Please refresh the page.');
+                        if (($session['status'] ?? '') === 'open') $session = $this->stripe->stripe('POST', 'checkout/sessions/'.$existing->stripe_checkout_session_id.'/expire', [], 'founders-expire-'.$existing->id.'-'.$existing->checkout_attempt);
+                        abort_unless(($session['status'] ?? '') === 'expired', 422, 'Unable to close the previous checkout. Please try again.');
+                    }
+                    $existing->update(['interval' => $interval, 'amount_minor' => $amount, 'stripe_checkout_session_id' => null, 'checkout_attempt' => $existing->checkout_attempt + 1]);
+                }
                 return $existing;
             }
             return RecurringEnrollment::create([
                 'user_id' => $user->id, 'kind' => 'founders', 'interval' => $interval,
-                'amount_minor' => $interval === 'month' ? 1500 : 14900, 'currency' => 'usd', 'status' => 'pending',
+                'amount_minor' => $amount, 'currency' => 'usd', 'status' => 'pending',
             ]);
         });
 
@@ -70,7 +85,7 @@ class FoundersCircleService
             if (!$enrollment->starts_at) {
                 $start = CarbonImmutable::now('UTC');
                 $dates = RecurringBillingSchedule::forStart($start, $enrollment->interval);
-                $enrollment->update(['starts_at' => $start, 'trial_ends_at' => $dates['trial_end'], 'period_ends_at' => $dates['first_renewal']]);
+                $enrollment->update(['starts_at' => $start, 'trial_ends_at' => $dates['trial_end'], 'period_ends_at' => $dates['trial_end']]);
             }
         });
         return DB::transaction(function () use ($session) {
@@ -93,16 +108,17 @@ class FoundersCircleService
             ], 'founders-price-'.$enrollment->id);
             $item = [['price' => $price['id'], 'quantity' => 1]];
             $metadata = ['founders_enrollment_id' => (string) $enrollment->id, 'user_id' => (string) $enrollment->user_id];
+            $start = CarbonImmutable::instance($enrollment->starts_at)->utc();
+            $firstRenewal = RecurringBillingSchedule::forStart($start, $enrollment->interval)['first_renewal'];
             $phases = [
                 ['items' => $item, 'end_date' => $enrollment->trial_ends_at->timestamp, 'trial_end' => $enrollment->trial_ends_at->timestamp, 'metadata' => $metadata],
-                ['items' => $item, 'end_date' => $enrollment->period_ends_at->timestamp, 'billing_cycle_anchor' => 'phase_start', 'proration_behavior' => 'none', 'metadata' => $metadata],
+                ['items' => $item, 'end_date' => $firstRenewal->timestamp, 'billing_cycle_anchor' => 'phase_start', 'proration_behavior' => 'none', 'metadata' => $metadata],
             ];
-            $start = CarbonImmutable::instance($enrollment->starts_at)->utc();
-            if ($enrollment->interval === 'month' && $start->day !== $enrollment->period_ends_at->copy()->utc()->day) {
+            if ($enrollment->interval === 'month' && $start->day !== $firstRenewal->day) {
                 // The first renewal fell in a short month. Bridge to the original
                 // day in the next month before resuming monthly billing.
                 $nextRenewal = $start->addMonthsNoOverflow(2);
-                $days = (int) (($nextRenewal->timestamp - $enrollment->period_ends_at->timestamp) / 86400);
+                $days = (int) (($nextRenewal->timestamp - $firstRenewal->timestamp) / 86400);
                 $bridge = $this->stripe->stripe('POST', 'prices', [
                     'currency' => $enrollment->currency, 'unit_amount' => $enrollment->amount_minor,
                     'recurring' => ['interval' => 'day', 'interval_count' => $days],
@@ -154,8 +170,8 @@ class FoundersCircleService
             abort_unless($enrollment->kind === 'founders' && (int) ($subscription['metadata']['user_id'] ?? 0) === (int) $enrollment->user_id
                 && $enrollment->stripe_subscription_id === ($subscription['id'] ?? null), 422);
             if ($enrollment->cancel_requested) return $enrollment;
-            $updates = ['status' => $subscription['status']];
-            if (!empty($subscription['current_period_end'])) $updates['period_ends_at'] = CarbonImmutable::createFromTimestampUTC($subscription['current_period_end']);
+            $updates = [];
+            if (in_array($subscription['status'] ?? '', ['trialing', 'past_due', 'canceled', 'unpaid', 'incomplete_expired'], true)) $updates['status'] = $subscription['status'];
             if (!empty($subscription['cancel_at_period_end'])) $updates['cancel_requested'] = true;
             $enrollment->update($updates);
             return $enrollment->fresh();
@@ -190,9 +206,24 @@ class FoundersCircleService
         $invoiceSubscription = is_array($invoice['subscription'] ?? null) ? $invoice['subscription']['id'] : ($invoice['subscription'] ?? null);
         abort_unless($invoiceSubscription === $enrollment->stripe_subscription_id && strtolower($invoice['currency'] ?? '') === $enrollment->currency
             && (int) $invoice['amount_paid'] === $enrollment->amount_minor && str_starts_with($invoice['id'] ?? '', 'in_'), 422, 'Unexpected Founders Circle invoice.');
-        RecurringPayment::firstOrCreate(['stripe_invoice_id' => $invoice['id']], [
-            'recurring_enrollment_id' => $enrollment->id, 'amount_minor' => $invoice['amount_paid'],
-            'currency' => $enrollment->currency, 'paid_at' => CarbonImmutable::createFromTimestampUTC($invoice['status_transitions']['paid_at'] ?? time()),
-        ]);
+        $lineStart = null;
+        foreach ($invoice['lines']['data'] ?? [] as $line) {
+            if (($line['type'] ?? null) === 'subscription' || ($line['parent']['type'] ?? null) === 'subscription_item_details') { $lineStart = $line['period']['start'] ?? null; if ($lineStart) break; }
+        }
+        $cycleStart = CarbonImmutable::createFromTimestampUTC($lineStart ?? $invoice['created'] ?? $invoice['status_transitions']['paid_at'] ?? time());
+        $start = CarbonImmutable::instance($enrollment->starts_at)->utc();
+        $step = 1;
+        do { $end = $enrollment->interval === 'month' ? $start->addMonthsNoOverflow($step++) : $start->addYearsNoOverflow($step++); }
+        while ($end->lessThanOrEqualTo($cycleStart->addSeconds($lineStart ? 0 : 60)));
+        DB::transaction(function () use ($enrollment, $invoice, $subscription, $end) {
+            $locked = RecurringEnrollment::lockForUpdate()->findOrFail($enrollment->id);
+            RecurringPayment::firstOrCreate(['stripe_invoice_id' => $invoice['id']], [
+                'recurring_enrollment_id' => $locked->id, 'amount_minor' => $invoice['amount_paid'],
+                'currency' => $locked->currency, 'paid_at' => CarbonImmutable::createFromTimestampUTC($invoice['status_transitions']['paid_at'] ?? time()),
+            ]);
+            if (!$locked->period_ends_at || $end->greaterThan($locked->period_ends_at)) $locked->period_ends_at = $end;
+            if (!$locked->cancel_requested && ($subscription['status'] ?? '') === 'active' && !in_array($locked->status, ['canceled', 'unpaid', 'incomplete_expired'], true)) $locked->status = 'active';
+            $locked->save();
+        });
     }
 }

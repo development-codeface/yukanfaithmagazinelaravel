@@ -119,14 +119,45 @@ class User extends Authenticatable
             });
     }
 
+    /** Magazine access granted by a verified recurring trial or paid period. */
+    public function activeMagazineEnrollments()
+    {
+        return $this->hasMany(RecurringEnrollment::class)->where('kind', 'magazine')
+            ->whereNotNull('stripe_subscription_id')
+            ->where(function ($query) {
+                $query->where(function ($trial) {
+                    $trial->where('status', 'trialing')->where('cancel_requested', false)
+                        ->where('trial_ends_at', '>', now());
+                })->orWhere(function ($paid) {
+                    $paid->whereIn('status', ['active', 'past_due'])
+                        ->where('period_ends_at', '>', now());
+                })->orWhere(function ($canceled) {
+                    $canceled->where('status', 'canceled')->where('cancel_requested', true)
+                        ->where('period_ends_at', '>', now());
+                });
+            });
+    }
+
     public function hasActiveSubscription(): bool
     {
-        return $this->activeSubscription()->exists();
+        return $this->activeSubscription()->exists() || (\Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments') && ($this->activeMagazineEnrollments()->exists() || $this->activeFoundersEnrollments()->exists()));
+    }
+
+    public function activeFoundersEnrollments()
+    {
+        return $this->hasMany(RecurringEnrollment::class)->where('kind', 'founders')
+            ->whereNotNull('stripe_subscription_id')->where('cancel_requested', false)
+            ->where(function ($query) {
+                $query->where(fn ($trial) => $trial->where('status', 'trialing')->where('trial_ends_at', '>', now()))
+                    ->orWhere(fn ($paid) => $paid->whereIn('status', ['active', 'past_due'])->where('period_ends_at', '>', now())
+                        ->whereExists(fn ($payments) => $payments->selectRaw('1')->from('recurring_payments')->whereColumn('recurring_payments.recurring_enrollment_id', 'recurring_enrollments.id')));
+            });
     }
 
     public function hasPaidSubscription(): bool
     {
-        return $this->subscriptions()->nonTrial()->where('payment_status', 1)->where('amount_paid', '>', 0)->exists();
+        return $this->subscriptions()->nonTrial()->where('payment_status', 1)->where('amount_paid', '>', 0)->exists()
+            || (\Illuminate\Support\Facades\Schema::hasTable('recurring_payments') && RecurringPayment::whereHas('enrollment', fn ($q) => $q->where('user_id', $this->id)->where('kind', 'magazine'))->exists());
     }
 
     public function hasCurrentPackage(int $planId, string $type): bool
@@ -135,7 +166,7 @@ class User extends Authenticatable
             ->where('delivery_type', $type)->where('status', 'active')->where('payment_status', 1)
             ->where('start_date', '<=', now())
             ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', now()))
-            ->exists();
+            ->exists() || (\Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments') && $this->activeMagazineEnrollments()->where('plan_id', $planId)->where('delivery_type', $type)->exists());
     }
 
     public function hasActiveDigitalSubscription(): bool
@@ -143,7 +174,7 @@ class User extends Authenticatable
         return $this->subscriptions()->where('status', 'active')->where('payment_status', 1)
             ->where('start_date', '<=', now())
             ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', now()))
-            ->where('delivery_type', '!=', 'print')->exists();
+            ->where('delivery_type', '!=', 'print')->exists() || (\Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments') && ($this->activeMagazineEnrollments()->whereIn('delivery_type', ['digital', 'both'])->exists() || $this->activeFoundersEnrollments()->exists()));
     }
 
     public function hasPurchasedArticle(Article|int $article): bool

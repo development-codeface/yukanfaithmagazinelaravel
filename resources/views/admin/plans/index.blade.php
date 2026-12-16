@@ -21,6 +21,7 @@
                     {{-- <i class="fi fi-br-plus-small mr_5"></i> --}}
                     Add Plan
                 </a>
+                <a class="btn btn-primary" href="{{ route('admin.founders-circle.edit') }}">Founders Circle settings</a>
             </div>
         </div>
     </div>
