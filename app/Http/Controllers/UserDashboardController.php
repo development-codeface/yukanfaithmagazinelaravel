@@ -32,7 +32,10 @@ class UserDashboardController extends Controller
             : collect();
         $subscription = $request->user()?->activeSubscription()->with('plan')->first();
         $foundersEnrollment = $request->user() && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
-            ? \App\Models\RecurringEnrollment::where('user_id', $request->user()->id)->where('kind', 'founders')->whereIn('status', ['pending', 'trialing', 'active', 'past_due'])->latest()->first()
+            ? \App\Models\RecurringEnrollment::where('user_id', $request->user()->id)->where('kind', 'founders')
+                ->where(fn ($q) => $q->where(fn ($active) => $active->whereIn('status', ['pending', 'trialing', 'active', 'past_due', 'unpaid', 'incomplete'])->where('cancel_requested', false))
+                    ->orWhere(fn ($canceled) => $canceled->where('cancel_requested', true)->where('period_ends_at', '>', now())))
+                ->latest()->first()
             : null;
         $foundersSetting = \Illuminate\Support\Facades\Schema::hasTable('founders_circle_settings') ? \App\Models\FoundersCircleSetting::find(1) : null;
         $magazineEnrollment = $request->user() && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')

@@ -140,8 +140,65 @@ class MembershipFlowTest extends TestCase
     public function test_founders_checkout_is_visible_even_when_no_magazine_plans_exist(): void
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
-        $this->actingAs($this->user())->get(route('user.subscriptions'))->assertOk()->assertSee('No subscription packages are available yet.')
-            ->assertSee('Start Founders Circle trial')->assertDontSee('Founders Circle checkout is not available yet.');
+        $this->actingAs($this->user())->get(route('user.subscriptions'))->assertOk()->assertSee('value="founders"', false)
+            ->assertSee('Founders Circle')->assertSee('USD 15.00 / month')->assertSee('USD 149.00 / year')
+            ->assertSee('Start 7-day trial')->assertDontSee('No subscription packages are available yet.');
+    }
+
+    public function test_founders_plan_cannot_overlap_an_existing_magazine_subscription(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user(); $plan = $this->plan();
+        \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $plan->id, 'kind' => 'magazine', 'interval' => 'month', 'delivery_type' => 'digital', 'amount_minor' => 10000, 'currency' => 'usd', 'status' => 'trialing', 'starts_at' => now(), 'trial_ends_at' => now()->addDays(7), 'period_ends_at' => now()->addDays(7), 'stripe_subscription_id' => 'sub_existing']);
+        \Illuminate\Support\Facades\Http::fake();
+        $this->actingAs($user)->post(route('user.founders.checkout'), ['interval' => 'month', 'accept_recurring' => '1', 'monthly_amount_minor' => 1500, 'annual_amount_minor' => 14900])->assertUnprocessable();
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+    }
+
+    public function test_founders_is_a_plan_choice_alongside_digital_and_print(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $this->plan()->update(['offering_key' => '82d067e9-531e-4ad3-ab10-66c167f13ac2']);
+        $this->actingAs($this->user())->get(route('user.subscriptions'))->assertOk()
+            ->assertSee('value="digital"', false)->assertSee('value="both"', false)->assertSee('value="founders"', false)
+            ->assertSee('USD 15.00 / month')->assertSee('USD 149.00 / year')->assertSee('name="accept_recurring"', false);
+    }
+
+    public function test_founders_paid_cancellation_preserves_digital_access_until_paid_period_ends(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $e = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month', 'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'active', 'starts_at' => now()->subDays(8), 'trial_ends_at' => now()->subDay(), 'period_ends_at' => now()->addDays(20), 'stripe_schedule_id' => 'sub_sched_paid', 'stripe_subscription_id' => 'sub_paid']);
+        \App\Models\RecurringPayment::create(['recurring_enrollment_id' => $e->id, 'stripe_invoice_id' => 'in_paid', 'amount_minor' => 1500, 'currency' => 'usd', 'paid_at' => now()]);
+        \Illuminate\Support\Facades\Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_paid')) return \Illuminate\Support\Facades\Http::response(['status' => 'active']);
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_paid/release')) return \Illuminate\Support\Facades\Http::response(['status' => 'released']);
+            if (str_ends_with($request->url(), '/subscriptions/sub_paid')) return \Illuminate\Support\Facades\Http::response(['status' => 'active']);
+            throw new \RuntimeException('Unexpected Stripe request');
+        });
+        $this->actingAs($user)->post(route('user.founders.cancel', $e))->assertRedirect(route('user.subscriptions'));
+        $this->assertTrue($e->fresh()->cancel_requested);
+        $this->assertTrue($user->hasActiveDigitalSubscription());
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->method() === 'POST' && str_ends_with($r->url(), '/subscriptions/sub_paid') && $r['cancel_at'] === $e->fresh()->period_ends_at->timestamp);
+        $this->travel(21)->days();
+        $this->assertFalse($user->hasActiveDigitalSubscription());
+    }
+
+    public function test_founders_trial_cancellation_keeps_access_for_trial_and_stops_other_plan_checkout(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user(); $plan = $this->plan();
+        $e = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month', 'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'trialing', 'starts_at' => now(), 'trial_ends_at' => now()->addDays(7), 'period_ends_at' => now()->addDays(7), 'stripe_schedule_id' => 'sub_sched_trial', 'stripe_subscription_id' => 'sub_trial']);
+        \Illuminate\Support\Facades\Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_trial')) return \Illuminate\Support\Facades\Http::response(['status' => 'active']);
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_trial/cancel')) return \Illuminate\Support\Facades\Http::response(['status' => 'canceled']);
+            throw new \RuntimeException('Unexpected Stripe request');
+        });
+        $this->actingAs($user)->post(route('user.founders.cancel', $e))->assertRedirect(route('user.subscriptions'));
+        $this->assertTrue($user->hasActiveDigitalSubscription());
+        $this->post(route('user.subscribe', $plan), ['delivery_type' => 'digital', 'accept_recurring_billing' => '1'])->assertUnprocessable();
+        $this->travel(8)->days();
+        $this->assertFalse($user->hasActiveDigitalSubscription());
     }
 
     public function test_founders_monthly_schedule_returns_to_31st_after_february(): void

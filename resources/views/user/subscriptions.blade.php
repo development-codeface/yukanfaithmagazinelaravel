@@ -72,6 +72,7 @@
                 @php
                     $paidPlans = $plans->filter(fn ($plan) => !$plan->isTrial() && count($plan->prices()));
                     $availableFormats = collect(['digital', 'both'])->filter(fn ($type) => $paidPlans->contains(fn ($plan) => array_key_exists($type, $plan->prices())));
+                    $foundersAvailable = $foundersSetting && $foundersSetting->is_active;
                 @endphp
                     <div class="subscription-layout">
                     <aside class="subscription-aside" aria-label="About YuKanFaith Magazine subscriptions">
@@ -84,12 +85,12 @@
                         </div>
                     </aside>
                     <div class="subscription-main">
-                    @if($paidPlans->isNotEmpty())
+                    @if($paidPlans->isNotEmpty() || $foundersAvailable)
                     <div class="plan-selector" id="plan-selector">
                         <h3>Choose your subscription</h3>
                         <p class="text-muted">Start with seven days free. The trial is part of your first billing period: the full price is charged after seven days, then your subscription renews on the signup date each period until you cancel.</p>
                         <fieldset class="selector-format-fieldset">
-                            <legend>Choose a format</legend>
+                            <legend>Choose a plan</legend>
                             <div class="selector-formats">
                             @foreach($availableFormats as $type)
                                 <label class="selector-format">
@@ -97,6 +98,12 @@
                                     <span><strong>{{ $type === 'digital' ? 'Digital' : 'Print + Digital' }}</strong><small>{{ $type === 'digital' ? 'Digital access' : 'Digital access and print delivery' }}</small></span>
                                 </label>
                             @endforeach
+                            @if($foundersAvailable)
+                                <label class="selector-format">
+                                    <input type="radio" name="plan_format" value="founders" @checked($availableFormats->isEmpty())>
+                                    <span><strong>Founders Circle</strong><small>Digital access and support for our mission</small></span>
+                                </label>
+                            @endif
                             </div>
                         </fieldset>
                         @foreach($availableFormats as $type)
@@ -107,39 +114,51 @@
                                 @endforeach
                             </div>
                         @endforeach
+                        @if($foundersAvailable)
+                            <div class="selector-periods" data-plan-format="founders">
+                                <h4>Choose a subscription period</h4>
+                                @foreach(['month' => 'Monthly', 'year' => 'Annual'] as $interval => $periodLabel)
+                                    @php
+                                        $amount = $interval === 'month' ? $foundersSetting->monthly_amount_minor : $foundersSetting->annual_amount_minor;
+                                        $foundersCurrent = $foundersEnrollment && $foundersEnrollment->stripe_schedule_id && (!$foundersEnrollment->cancel_requested || $foundersEnrollment->period_ends_at?->isFuture());
+                                        $magazineInProgress = $magazineEnrollment && in_array($magazineEnrollment->status, ['pending', 'trialing', 'active', 'past_due', 'canceled']);
+                                    @endphp
+                                    <article class="selector-choice" id="founders-{{ $interval }}">
+                                        <label class="selector-choice-label">
+                                            <input type="radio" name="plan_period_founders" value="{{ $interval }}" @checked($loop->first)>
+                                            <span class="selector-choice-name">{{ $periodLabel }}<small>Founders Circle</small></span>
+                                            <span class="selector-choice-price">USD {{ number_format($amount / 100, 2) }} / {{ $interval }}</span>
+                                        </label>
+                                        <div class="selector-details">
+                                            <p>Includes digital magazine access and supports our mission.</p>
+                                            @auth
+                                                @if($foundersCurrent)
+                                                    <p>Your agreed price: {{ strtoupper($foundersEnrollment->currency) }} {{ number_format($foundersEnrollment->amount_minor / 100, 2) }} / {{ $foundersEnrollment->interval }}.</p>
+                                                    @if($foundersEnrollment->cancel_requested)<p>Your renewal is canceled. You can choose another plan when your current access ends.</p>@elseif($foundersEnrollment->interval === $interval)<button class="btn btn-dark" type="button" disabled>Current package</button>@else<p>Cancel your current Founders Circle subscription before choosing another period.</p>@endif
+                                                @elseif($magazineInProgress || $subscription)
+                                                    <p>Cancel your current subscription and wait until its access period ends before choosing another plan.</p>
+                                                @else
+                                                    <form method="POST" action="{{ route('user.founders.checkout') }}">
+                                                        @csrf
+                                                        <input type="hidden" name="interval" value="{{ $interval }}">
+                                                        <input type="hidden" name="monthly_amount_minor" value="{{ $foundersSetting->monthly_amount_minor }}">
+                                                        <input type="hidden" name="annual_amount_minor" value="{{ $foundersSetting->annual_amount_minor }}">
+                                                        <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to be charged USD {{ number_format($amount / 100, 2) }} after the seven-day trial, then every {{ $interval }} from my signup date until I cancel. The trial is included in the first billing period.</label>
+                                                        <button class="btn btn-dark" type="submit">Start 7-day trial</button>
+                                                    </form>
+                                                @endif
+                                            @else
+                                                <p>Seven days free, then USD {{ number_format($amount / 100, 2) }} per {{ $interval }}. Cancel anytime.</p>
+                                                <a class="btn btn-dark" href="{{ route('login') }}">Sign in to choose Founders Circle</a>
+                                            @endauth
+                                        </div>
+                                    </article>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
                     @else
                         <p class="pricing-empty">No subscription packages are available yet.</p>
-                    @endif
-                    @if(($foundersSetting && $foundersSetting->is_active) || ($foundersEnrollment && $foundersEnrollment->stripe_schedule_id && !$foundersEnrollment->cancel_requested))
-                    <section class="founders-intro" aria-labelledby="founders-title">
-                        <p class="founders-eyebrow">Support our mission</p>
-                        <h3 id="founders-title">Founders Circle</h3>
-                        <p>Help us continue publishing stories of bold faith. Founders Circle includes digital access to our magazines.</p>
-                        @if($foundersSetting && $foundersSetting->is_active)<p class="founders-price"><strong>USD {{ number_format($foundersSetting->monthly_amount_minor / 100, 2) }}</strong> / month <span>or</span> <strong>USD {{ number_format($foundersSetting->annual_amount_minor / 100, 2) }}</strong> / year</p>@endif
-                        @auth
-                            @if($foundersEnrollment && $foundersEnrollment->stripe_schedule_id && !$foundersEnrollment->cancel_requested)
-                                <p class="founders-note">Your agreed price: {{ strtoupper($foundersEnrollment->currency) }} {{ number_format($foundersEnrollment->amount_minor / 100, 2) }} / {{ $foundersEnrollment->interval }}. Status: {{ ucfirst(str_replace('_', ' ', $foundersEnrollment->status)) }}. {{ $foundersEnrollment->status === 'trialing' ? 'First charge after ' . $foundersEnrollment->trial_ends_at?->format('d M Y') . '.' : '' }}</p>
-                                <form method="POST" action="{{ route('user.founders.cancel', $foundersEnrollment) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel Founders Circle</button></form>
-                            @elseif($foundersSetting && $foundersSetting->is_active)
-                                <form method="POST" action="{{ route('user.founders.checkout') }}">
-                                    @csrf
-                                    <input type="hidden" name="monthly_amount_minor" value="{{ $foundersSetting->monthly_amount_minor }}">
-                                    <input type="hidden" name="annual_amount_minor" value="{{ $foundersSetting->annual_amount_minor }}">
-                                    <fieldset class="founders-periods">
-                                        <legend>Support period</legend>
-                                        <label><input type="radio" name="interval" value="month" @checked(old('interval', 'month') === 'month') required> <span>USD {{ number_format($foundersSetting->monthly_amount_minor / 100, 2) }} / month</span></label>
-                                        <label><input type="radio" name="interval" value="year" @checked(old('interval') === 'year')> <span>USD {{ number_format($foundersSetting->annual_amount_minor / 100, 2) }} / year</span></label>
-                                    </fieldset>
-                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to a full charge after seven days and recurring charges on the signup date each period until I cancel.</label>
-                                    <button class="btn btn-light" type="submit">Start Founders Circle trial</button>
-                                </form>
-                            @endif
-                        @else
-                            <p class="founders-note">Seven days free, then recurring support. Cancel any time.</p>
-                            <a class="btn btn-light" href="{{ route('login') }}">Sign in to join</a>
-                        @endauth
-                    </section>
                     @endif
                     </div>
                     </div>
@@ -245,6 +264,10 @@
         if (planSelector) {
             const formats = [...planSelector.querySelectorAll('[name="plan_format"]')];
             const panels = [...planSelector.querySelectorAll('[data-plan-format]')];
+            if (location.hash.startsWith('#founders-')) {
+                const foundersFormat = formats.find(input => input.value === 'founders');
+                if (foundersFormat) foundersFormat.checked = true;
+            }
             const updateFormat = () => panels.forEach(panel => {
                 panel.hidden = panel.dataset.planFormat !== formats.find(input => input.checked)?.value;
             });
@@ -637,7 +660,7 @@ letter-spacing: .5px;
         .plan-selector h3 { color: #18243b; font-size: 25px; font-weight: 700; margin: 0 0 24px; }
         .selector-format-fieldset { border: 0; padding: 0; margin: 0 0 30px; min-width: 0; }
         .selector-format-fieldset legend { float: none; width: auto; font-size: 15px; font-weight: 600; margin-bottom: 10px; }
-        .selector-formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .selector-formats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
         .selector-format, .selector-choice { border: 1px solid #d9dfe4; border-radius: 10px; background: #fff; }
         .selector-format { display: flex; align-items: flex-start; gap: 12px; padding: 20px; cursor: pointer; margin: 0; }
         .selector-format:has(input:checked), .selector-choice.is-selected { border-color: #d87931; background: #fff8f2; }

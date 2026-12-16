@@ -146,11 +146,12 @@ class User extends Authenticatable
     public function activeFoundersEnrollments()
     {
         return $this->hasMany(RecurringEnrollment::class)->where('kind', 'founders')
-            ->whereNotNull('stripe_subscription_id')->where('cancel_requested', false)
+            ->whereNotNull('stripe_subscription_id')
             ->where(function ($query) {
-                $query->where(fn ($trial) => $trial->where('status', 'trialing')->where('trial_ends_at', '>', now()))
+                $query->where(fn ($trial) => $trial->where('status', 'trialing')->where('cancel_requested', false)->where('trial_ends_at', '>', now()))
                     ->orWhere(fn ($paid) => $paid->whereIn('status', ['active', 'past_due'])->where('period_ends_at', '>', now())
-                        ->whereExists(fn ($payments) => $payments->selectRaw('1')->from('recurring_payments')->whereColumn('recurring_payments.recurring_enrollment_id', 'recurring_enrollments.id')));
+                        ->whereExists(fn ($payments) => $payments->selectRaw('1')->from('recurring_payments')->whereColumn('recurring_payments.recurring_enrollment_id', 'recurring_enrollments.id')))
+                    ->orWhere(fn ($canceled) => $canceled->where('status', 'canceled')->where('cancel_requested', true)->where('period_ends_at', '>', now()));
             });
     }
 

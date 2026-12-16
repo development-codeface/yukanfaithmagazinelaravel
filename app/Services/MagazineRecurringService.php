@@ -30,6 +30,11 @@ class MagazineRecurringService
 
         $enrollment = DB::transaction(function () use ($user, $plan, $address, $interval, $type, $amount) {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            abort_if(RecurringEnrollment::where('user_id', $user->id)->where('kind', 'founders')
+                ->where(fn ($query) => $query->whereIn('status', ['pending', 'trialing', 'active', 'past_due', 'unpaid', 'incomplete'])
+                    ->orWhere(fn ($canceled) => $canceled->where('status', 'canceled')->where('cancel_requested', true)->where('period_ends_at', '>', now())))
+                ->exists(), 422,
+                'Cancel your Founders Circle subscription or checkout before choosing another plan.');
             $existing = RecurringEnrollment::where('user_id', $user->id)->where('kind', 'magazine')
                 ->where(function ($query) {
                     $query->whereIn('status', ['pending', 'trialing', 'active', 'past_due', 'unpaid', 'incomplete'])
