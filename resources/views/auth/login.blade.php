@@ -148,7 +148,7 @@
                 position: absolute;
                 left: clamp(28px, 6vw, 80px);
                 right: clamp(28px, 8vw, 96px);
-                bottom: 150px;
+                bottom: 185px;
                 color: #fff;
                 max-width: 640px;
             }

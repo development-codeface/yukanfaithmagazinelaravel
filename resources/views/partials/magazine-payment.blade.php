@@ -38,13 +38,17 @@
 </dialog>
 <style>
 #magazine-payment-dialog { width:min(760px,calc(100vw - 24px)); max-width:none; max-height:90dvh; padding:0; border:0; border-radius:14px; overflow:auto; overscroll-behavior:contain; box-shadow:0 20px 70px #0004; }
-#magazine-address-dialog { width:min(540px,95vw); max-height:90vh; overflow:auto; border:0; border-radius:12px; padding:24px; }
+#magazine-address-dialog { width:min(540px,95vw); max-height:90vh; overflow:auto; border:0; border-radius:0px; padding:24px; }
 #magazine-payment-dialog::backdrop,#magazine-address-dialog::backdrop { background:#0009; }
 .magazine-payment-header { position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 20px; background:#fff; border-bottom:1px solid #eee; }
 .magazine-payment-header h2 { margin:0; font-size:20px; }
 .magazine-payment-close { border:0; background:none; font-size:32px; line-height:1; padding:6px; }
 .magazine-payment-body { padding:16px; }
 body:has(#magazine-payment-dialog[open]),body:has(#magazine-address-dialog[open]) { overflow:hidden; }
+
+.magazine-address-form .btn{
+margin-top: 16px;
+}
 </style>
 <script src="https://js.stripe.com/v3/"></script>
 <script>

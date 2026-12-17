@@ -34,16 +34,19 @@
                 @if ($selectedMagazine)
                     <section class="selected-magazine" aria-labelledby="selected-title">
                         <div>
-                            <p class="pricing-eyebrow">Your selected magazine</p>
-                            <h2 id="selected-title">{{ $selectedMagazine->title }}</h2>
+                            {{-- <p class="pricing-eyebrow">Your selected magazine</p> --}}
+
                             @if ($selectedMagazine->cover_image)
                                 <img src="{{ asset($selectedMagazine->cover_image) }}" alt="" class="library-cover">
                             @endif
-                            <p>{{ $selectedMagazine->issue_date?->format('F Y') }}</p>
+
                         </div>
                         <div class="selected-magazine-action">
-                            @if ($selectedMagazineCanRead)
+<h2 id="selected-title">{{ $selectedMagazine->title }}</h2>
                                 <p>Already included in your library</p>
+<p>{{ $selectedMagazine->issue_date?->format('F Y') }}</p>
+                            @if ($selectedMagazineCanRead)
+
                                 <a class="btn btn-dark" href="{{ route('user.magazine.reader', $selectedMagazine) }}"
                                     target="_blank" rel="noopener noreferrer">Read
                                     Magazine</a>
@@ -59,12 +62,14 @@
                             @elseif($selectedMagazine->prices() && auth()->guest())
                                 <a class="btn btn-dark" href="{{ route('login') }}">Sign in</a>
                             @endif
-                        </div>
-                        @unless ($selectedMagazineCanRead)
+
+@unless ($selectedMagazineCanRead)
                             <p class="coverage-note">Digital packages include all magazines while active. Print-only purchases
                                 do
                                 not include online access.</p>
                         @endunless
+                        </div>
+
                     </section>
                 @endif
 
@@ -781,12 +786,12 @@ color:#213f61;
 
         .selected-magazine {
             display: grid;
-            grid-template-columns: 1fr auto;
+            grid-template-columns: 450px auto;
             gap: 16px 32px;
             border: 1px solid #d9cbc5;
-            background: #fcf8f5;
-            border-radius: 12px;
-            padding: 28px;
+            background: #ffffff;
+            border-radius: 0px;
+            padding: 0px;
             margin-bottom: 48px;
         }
 
@@ -802,6 +807,22 @@ color:#213f61;
             align-self: center;
         }
 
+        .selected-magazine-action .btn{
+    border-radius: 0px;
+    text-transform: uppercase;
+    padding: 11px 16px;
+    margin-top: 15px;
+    letter-spacing: 1px;
+    background: #213f61;
+    color: #ffffff;
+    border-color: #213f61;
+        }
+
+.selected-magazine-action .btn:hover{
+background: #e89145;
+color: #ffffff;
+border-color: #e89145;
+}
         .single-price {
             font-size: 28px;
             font-weight: 750;
@@ -811,6 +832,7 @@ color:#213f61;
             grid-column: 1/-1;
             font-size: 13px;
             color: #706762;
+margin-top: 20px;
             border-top: 1px solid #e5dbd4;
             padding-top: 16px;
         }
@@ -827,7 +849,7 @@ color:#213f61;
 
         .format-tabs a {
             padding: 10px 24px;
-            border-radius: 28px;
+            border-radius: 0px;
             color: #5d534d;
             text-decoration: none;
             font-weight: 600;
@@ -1627,7 +1649,7 @@ color: #ffffff !important;
         }
 
         .library-cover {
-            margin-bottom: 10px;
+            margin-bottom: 0px;
             width: 100%;
             max-width: 240px;
             aspect-ratio: 4 / 4;
@@ -1677,6 +1699,155 @@ color: #ffffff !important;
             color: #706762;
             margin-bottom: 0px;
             /* flex: 1; */
+        }
+
+        /* Purchased magazine rows */
+        #panel-purchases {
+            color: #202b42;
+        }
+
+        .purchased-heading {
+            margin: 26px 0 20px;
+        }
+
+        .purchased-heading h2 {
+            margin: 0 0 4px;
+            color: #213f61;
+            font-size: 25px;
+            font-weight: 700;
+            text-transform: lowercase;
+        }
+
+        .purchased-heading p {
+            margin: 0;
+            color: #5e6e82;
+            font-size: 14px;
+        }
+
+        .purchased-list {
+            display: grid;
+            gap: 18px;
+        }
+
+        .purchased-card {
+            display: grid;
+            grid-template-columns: minmax(180px, 276px) minmax(0, 1fr);
+            gap: 20px;
+            padding: 10px;
+            border: 1px solid #dce1e6;
+            background: #fff;
+            box-shadow: 0 5px 16px rgba(26, 42, 58, .08);
+        }
+
+        .purchased-cover {
+            display: block;
+            width: 100%;
+            height: 356px;
+            object-fit: cover;
+            background: #f2f3f5;
+        }
+
+        .purchased-cover--empty {
+            display: grid;
+            place-items: center;
+            color: #213f61;
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .purchased-card-content {
+            display: flex;
+            min-width: 0;
+            flex-direction: column;
+            align-items: flex-start;
+            padding: 25px 20px 16px 0;
+        }
+
+        .purchased-format {
+            display: inline-block;
+            margin-bottom: 12px;
+            padding: 4px 10px;
+            border: 1px solid #e0e6eb;
+            border-radius: 20px;
+            color: #385676;
+            background: #f6f8fa;
+            font-size: 10px;
+            line-height: 1.2;
+            text-transform: uppercase;
+        }
+
+        .purchased-card-content h3 {
+            margin: 0 0 5px;
+            color: #19243c;
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+
+        .purchased-meta,
+        .purchased-description,
+        .purchased-delivery {
+            color: #303a4b;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .purchased-meta { margin: 0 0 16px; }
+        .purchased-meta span { padding: 0 4px; }
+
+        .purchased-description {
+            width: 100%;
+            margin: 0;
+            padding-top: 12px;
+            border-top: 1px solid #e3e6e9;
+        }
+
+        .purchased-delivery {
+            margin: 12px 0 0;
+            color: #5e6e82;
+        }
+
+        .purchased-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            width: 100%;
+            margin-top: auto;
+            padding-top: 18px;
+        }
+
+        .purchased-button {
+            display: inline-flex;
+            min-height: 36px;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 16px;
+            border: 1px solid #213f61;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .purchased-button--primary { color: #fff; background: #213f61; }
+        .purchased-button--secondary { color: #4b5159; border-color: #d8dde2; background: #fff; }
+        .purchased-button:hover { color: #fff; border-color: #e89145; background: #e89145; }
+        .purchased-access-note { margin-right: auto; align-self: center; color: #6d7783; font-size: 12px; }
+        .purchased-empty { padding: 24px 0; }
+
+        @media(max-width:700px) {
+            .purchased-card { grid-template-columns: minmax(95px, 34%) minmax(0, 1fr); gap: 14px; }
+            .purchased-cover { height: 230px; }
+            .purchased-card-content { padding: 10px 8px 8px 0; }
+            .purchased-card-content h3 { font-size: 16px; }
+            .purchased-meta { margin-bottom: 10px; }
+            .purchased-actions { justify-content: flex-start; flex-wrap: wrap; }
+        }
+
+        @media(max-width:420px) {
+            .purchased-card { grid-template-columns: 1fr; }
+            .purchased-cover { height: auto; max-height: 390px; aspect-ratio: 3 / 4; }
+            .purchased-card-content { padding: 6px 8px 8px; }
         }
 
         #delivery-dialog {
