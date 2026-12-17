@@ -16,7 +16,7 @@
                         <p class="small">{{ $entry['progress_percent'] >= 100 ? 'Completed' : $entry['progress_percent'].'% read' }}</p>
                         <div class="library-progress-track" role="progressbar" aria-label="{{ $entry['title'] }} reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $entry['progress_percent'] }}"><span style="width: {{ $entry['progress_percent'] }}%"></span></div>
                     </div>
-                    @if($entry['reading_seconds'] > 0)<p class="text-muted small">Reading time: {{ $entry['reading_seconds'] < 60 ? 'Less than a minute' : floor($entry['reading_seconds'] / 60).' min' }}</p>@endif
+                    <!-- @if($entry['reading_seconds'] > 0)<p class="text-muted small">Reading time: {{ $entry['reading_seconds'] < 60 ? 'Less than a minute' : floor($entry['reading_seconds'] / 60).' min' }}</p>@endif -->
                 @elseif($entry['type'] === 'magazine')
                     <p class="text-muted small">Progress unavailable in the magazine reader.</p>
                 @endif

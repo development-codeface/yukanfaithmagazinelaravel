@@ -2,9 +2,19 @@
     $current = auth()->user()?->hasCurrentPackage($plan->id, $type);
     $durationLabel = $plan->duration . ' ' . \Illuminate\Support\Str::plural(rtrim($plan->duration_type, 's'), (int) $plan->duration);
     $pricePeriodLabel = (int) $plan->duration === 1 ? rtrim($plan->duration_type, 's') : $durationLabel;
-    $recurringActive = isset($magazineEnrollment) && $magazineEnrollment->stripe_schedule_id && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled']);
+    $recurringActive = isset($magazineEnrollment) && (($magazineEnrollment->stripe_subscription_id && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled']))
+        || ($magazineEnrollment->status === 'prepaid' && $magazineEnrollment->starts_at?->lte(now()) && $magazineEnrollment->period_ends_at?->isFuture()));
     $otherCheckoutPending = isset($magazineEnrollment) && $magazineEnrollment->status === 'pending' && ((int) $magazineEnrollment->plan_id !== (int) $plan->id || $magazineEnrollment->delivery_type !== $type);
     $foundersInProgress = isset($foundersEnrollment) && (!$foundersEnrollment->cancel_requested || $foundersEnrollment->period_ends_at?->isFuture());
+    $targetInterval = ((int) $plan->duration === 1 && $plan->duration_type === 'months') ? 'month' : (((int) $plan->duration === 1 && $plan->duration_type === 'years') ? 'year' : null);
+    $canUpgradeTrial = $recurringActive && $magazineEnrollment->status === 'trialing' && !$magazineEnrollment->cancel_requested
+        && $magazineEnrollment->stripe_schedule_id && $magazineEnrollment->starts_at && $magazineEnrollment->trial_ends_at?->isFuture() && $targetInterval
+        && !\App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->where('amount_minor', '>', 0)->exists()
+        && $magazineEnrollment->interval === 'month'
+        && (($magazineEnrollment->delivery_type === 'digital'
+                && ($targetInterval === 'year' || ($targetInterval === 'month' && $type === 'both' && (int) round((float) $price * 100) > $magazineEnrollment->amount_minor)))
+            || ($magazineEnrollment->delivery_type === 'both' && $type === 'both' && $targetInterval === 'year'));
+    $needsTrialDeliveryAddress = $type === 'both' && (($magazineEnrollment?->delivery_type ?? null) !== 'both' || !$magazineEnrollment?->delivery_address);
 @endphp
 <article class="selector-choice" id="package-{{ $plan->id }}-{{ $type }}">
     <label class="selector-choice-label">
@@ -17,8 +27,40 @@
         @auth
             @if($current)
                 <button class="btn btn-dark" type="button" disabled>Current package</button>
+            @elseif($canUpgradeTrial)
+                <p>Your trial will continue until {{ $magazineEnrollment->trial_ends_at->format('d M Y') }}. The new plan price will be charged when the trial ends.</p>
+                <form method="POST" action="{{ route('user.recurring-upgrade.trial', $magazineEnrollment) }}" @if($needsTrialDeliveryAddress) onsubmit="return openDeliveryDialog(this)" @endif>
+                    @csrf
+                    <input type="hidden" name="plan_id" value="{{ $plan->id }}">
+                    <input type="hidden" name="delivery_type" value="{{ $type }}">
+                    <input type="hidden" name="expected_amount_minor" value="{{ (int) round((float) $price * 100) }}">
+                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> I agree to be charged {{ strtoupper($magazineEnrollment->currency) }} {{ number_format((float) $price, 2) }} when my current trial ends, then every {{ $durationLabel }} until I cancel.</label>
+                    <button class="btn btn-dark" type="submit">Upgrade plan</button>
+                </form>
             @elseif($foundersInProgress)
                 <p>{{ $foundersEnrollment->cancel_requested ? 'You can choose another plan when your current access ends.' : 'Cancel your Founders Circle subscription or pending checkout before choosing another plan.' }}</p>
+            @elseif(($prepaidMagazineChange ?? null) && $type === 'both' && (int) $prepaidMagazineChange->target_plan_id === (int) $plan->id)
+                @if($prepaidMagazineChange->status === 'pending')
+                    <p>Your annual Print + Digital checkout is pending. Your annual plan will begin on {{ $prepaidMagazineChange->starts_at->format('d M Y') }} after your current paid period ends.</p>
+                    <form method="POST" action="{{ route('user.magazine.prepaid.start', $magazineEnrollment) }}" @if(empty($magazineEnrollment->delivery_address)) onsubmit="return openDeliveryDialog(this)" @endif>
+                        @csrf
+                        <input type="hidden" name="target_plan_id" value="{{ $plan->id }}">
+                        <input type="hidden" name="consented_amount" value="{{ $prepaidMagazineChange->amount_minor }}">
+                        <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($prepaidMagazineChange->amount_minor / 100, 2) }} now for one year starting {{ $prepaidMagazineChange->starts_at->format('d M Y') }}, and to annual renewal until I cancel.</label>
+                        <button class="btn btn-dark" type="submit">Continue annual checkout</button>
+                    </form>
+                @else
+                    <p>Your annual Print + Digital payment is {{ $prepaidMagazineChange->status === 'paid' ? 'being finalized' : 'scheduled' }}. Your annual plan begins {{ $prepaidMagazineChange->starts_at->format('d M Y') }}.</p>
+                @endif
+            @elseif(($canPrepayAnnualMagazine ?? false) && $type === 'both' && $targetInterval === 'year' && $plan->offering_key && $plan->offering_key === $magazineEnrollment->plan?->offering_key)
+                <p>Pay the full annual price now. Your annual plan begins on {{ $magazineEnrollment->period_ends_at->format('d M Y') }} after your current monthly period ends.</p>
+                <form method="POST" action="{{ route('user.magazine.prepaid.start', $magazineEnrollment) }}" @if(empty($magazineEnrollment->delivery_address)) onsubmit="return openDeliveryDialog(this)" @endif>
+                    @csrf
+                    <input type="hidden" name="target_plan_id" value="{{ $plan->id }}">
+                    <input type="hidden" name="consented_amount" value="{{ (int) round((float) $price * 100) }}">
+                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format((float) $price, 2) }} now for one year starting {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, and to annual renewal until I cancel.</label>
+                    <button class="btn btn-dark" type="submit">Upgrade to annual</button>
+                </form>
             @elseif($recurringActive)
                 <p>{{ $magazineEnrollment->cancel_requested ? 'You can choose another plan when your current subscription ends.' : 'Cancel your current subscription renewal and wait until the current period ends before choosing another plan.' }}</p>
             @elseif($otherCheckoutPending)
@@ -27,8 +69,8 @@
                 <form method="POST" action="{{ route('user.subscribe', $plan) }}" @if($type === 'both') onsubmit="return openDeliveryDialog(this)" @endif>
                     @csrf
                     <input type="hidden" name="delivery_type" value="{{ $type }}">
-                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> I agree to be charged {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} after the seven-day trial, then every {{ $durationLabel }} from my signup date until I cancel. The trial is included in the first billing period.</label>
-                    <button class="btn btn-dark" type="submit">Start 7-day trial</button>
+                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> I agree to be charged {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} {{ $trialEligible ? 'after the seven-day trial' : 'now' }}, then every {{ $durationLabel }} from my signup date until I cancel. @if($trialEligible) The trial is included in the first billing period. @endif</label>
+                    <button class="btn btn-dark" type="submit">{{ $trialEligible ? 'Start 7-day trial' : 'Subscribe now' }}</button>
                 </form>
             @endif
         @else

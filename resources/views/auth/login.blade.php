@@ -148,7 +148,7 @@
                 position: absolute;
                 left: clamp(28px, 6vw, 80px);
                 right: clamp(28px, 8vw, 96px);
-                bottom: 185px;
+                bottom: 150px;
                 color: #fff;
                 max-width: 640px;
             }
@@ -188,9 +188,9 @@
     /* max-width: 560px; */
     color: #fff;
     font-size: clamp(34px, 5vw, 64px);
-    line-height: 1.05;
-    font-weight: 700;
-    letter-spacing: -1px;
+    line-height: 1.1;
+    font-weight: 600;
+    letter-spacing: -1.3px;
             }
 
             .reader-login-panel {

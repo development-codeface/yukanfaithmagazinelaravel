@@ -1,6 +1,36 @@
 @extends('layouts.frontend')
 @section('title', 'Subscriptions & Magazines')
 @section('content')
+    @php
+        $canChangeTrialToFounders = isset($magazineEnrollment) && !$foundersEnrollment && !$subscription
+            && $foundersSetting?->is_active && \Illuminate\Support\Facades\Schema::hasTable('founders_trial_changes')
+            && $magazineEnrollment->status === 'trialing' && !$magazineEnrollment->cancel_requested
+            && $magazineEnrollment->interval === 'month' && in_array($magazineEnrollment->delivery_type, ['digital', 'both'], true)
+            && strtolower($magazineEnrollment->currency) === 'usd' && $magazineEnrollment->starts_at
+            && $magazineEnrollment->stripe_schedule_id && $magazineEnrollment->stripe_subscription_id
+            && $magazineEnrollment->trial_ends_at?->isFuture()
+            && !\App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->exists();
+        $hasTrialUpgradeTargets = isset($magazineEnrollment) && $magazineEnrollment->status === 'trialing'
+            && !$magazineEnrollment->cancel_requested && $magazineEnrollment->stripe_schedule_id
+            && $magazineEnrollment->stripe_subscription_id && $magazineEnrollment->starts_at
+            && $magazineEnrollment->trial_ends_at?->isFuture() && $magazineEnrollment->interval === 'month'
+            && !\App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->where('amount_minor', '>', 0)->exists()
+            && in_array($magazineEnrollment->delivery_type, ['digital', 'both'], true)
+            && $plans->contains(function ($plan) use ($magazineEnrollment) {
+                if ($plan->isTrial() || (int) $plan->status !== 1 || (int) $plan->duration !== 1 || !in_array($plan->duration_type, ['months', 'years'])) {
+                    return false;
+                }
+                foreach ($plan->prices() as $type => $price) {
+                    if (($magazineEnrollment->delivery_type === 'digital' && in_array($type, ['digital', 'both'], true)
+                            && ($plan->duration_type === 'years' || ($type === 'both' && (int) round((float) $price * 100) > $magazineEnrollment->amount_minor)))
+                        || ($magazineEnrollment->delivery_type === 'both' && $type === 'both' && $plan->duration_type === 'years')) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+        $hasTrialUpgradeTargets = $hasTrialUpgradeTargets || $canChangeTrialToFounders;
+    @endphp
     <div class="pricing-page">
         <div class="container">
             @if (session('success'))
@@ -124,9 +154,14 @@
                             @if ($paidPlans->isNotEmpty() || $foundersAvailable)
                                 <div class="plan-selector" id="plan-selector">
                                     <h3>Choose your subscription</h3>
-                                    <p class="text-muted">Start with seven days free. The trial is part of your first
-                                        billing period: the full price is charged after seven days, then your subscription
-                                        renews on the signup date each period until you cancel.</p>
+                                    @if ($trialEligible)
+                                        <p class="text-muted">Start with seven days free. The trial is part of your first
+                                            billing period: the full price is charged after seven days, then your subscription
+                                            renews on the signup date each period until you cancel.</p>
+                                    @else
+                                        <p class="text-muted">Your seven-day trial is available once. New subscriptions
+                                            are charged when they start and renew each period until you cancel.</p>
+                                    @endif
                                     <fieldset class="selector-format-fieldset">
                                         <legend>Choose a plan</legend>
                                         <div class="selector-formats">
@@ -180,6 +215,7 @@
                                                             'active',
                                                             'past_due',
                                                             'canceled',
+                                                            'prepaid',
                                                         ]);
                                                 @endphp
                                                 <article class="selector-choice" id="founders-{{ $interval }}">
@@ -188,14 +224,26 @@
                                                             value="{{ $interval }}" @checked($loop->first)>
                                                         <span class="selector-choice-name">{{ $periodLabel }}<small>Founders
                                                                 Circle</small></span>
-                                                        <span class="selector-choice-price">USD
-                                                            {{ number_format($amount / 100, 2) }} /
-                                                            {{ $interval }}</span>
+                                                        <span class="selector-choice-price">USD {{ number_format($amount / 100, 2) }} / {{ $interval }}</span>
                                                     </label>
                                                     <div class="selector-details">
                                                         <p>Includes digital magazine access and supports our mission.</p>
                                                         @auth
-                                                            @if ($foundersCurrent)
+                                                            @if ($scheduledFoundersChange)
+                                                                <p>@if($scheduledFoundersChange->status === 'canceling') Cancellation of your scheduled Founders Circle change is pending. @else A Founders Circle change is {{ $scheduledFoundersChange->status === 'scheduled' ? 'scheduled' : 'being processed' }} for {{ $scheduledFoundersChange->starts_at?->format('d M Y') }}. @endif Your current access continues until then.</p>
+                                                            @elseif($prepaidFoundersChange)
+                                                                @if($prepaidFoundersChange->status === 'pending' && $interval === 'year')
+                                                                    <p>Your annual Founders Circle checkout is pending. It will start on {{ $prepaidFoundersChange->starts_at->format('d M Y') }} after your current plan ends.</p>
+                                                                    <form method="POST" action="{{ route('user.founders.prepaid.start', $magazineEnrollment) }}">
+                                                                        @csrf
+                                                                        <input type="hidden" name="consented_amount" value="{{ $prepaidFoundersChange->amount_minor }}">
+                                                                        <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($prepaidFoundersChange->amount_minor / 100, 2) }} now for one year starting {{ $prepaidFoundersChange->starts_at->format('d M Y') }}, and to annual renewal until I cancel.</label>
+                                                                        <button class="btn btn-dark" type="submit">Continue annual checkout</button>
+                                                                    </form>
+                                                                @else
+                                                                    <p>Your Founders Circle annual change is {{ $prepaidFoundersChange->status === 'pending' ? 'awaiting payment' : ($prepaidFoundersChange->status === 'paid' ? 'being finalized' : 'scheduled') }} to start on {{ $prepaidFoundersChange->starts_at->format('d M Y') }}.</p>
+                                                                @endif
+                                                            @elseif ($foundersCurrent)
                                                                 <p>Your agreed price:
                                                                     {{ strtoupper($foundersEnrollment->currency) }}
                                                                     {{ number_format($foundersEnrollment->amount_minor / 100, 2) }}
@@ -208,6 +256,33 @@
                                                                     package</button>@else<p>Cancel your current Founders
                                                                         Circle subscription before choosing another period.</p>
                                                                 @endif
+                                                            @elseif($canChangeTrialToFounders && $amount > 0)
+                                                                <p>Your trial still ends on {{ $magazineEnrollment->trial_ends_at->format('d M Y') }}. Founders Circle replaces your current trial plan and includes digital access.</p>
+                                                                <form method="POST" action="{{ route('user.founders.trial-change', $magazineEnrollment) }}">
+                                                                    @csrf
+                                                                    <input type="hidden" name="interval" value="{{ $interval }}">
+                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to be charged USD {{ number_format($amount / 100, 2) }} when my trial ends, then every {{ $interval }} until I cancel.</label>
+                                                                    <button class="btn btn-dark" type="submit">Change trial to Founders Circle</button>
+                                                                </form>
+                                                            @elseif($interval === 'month' && $canScheduleFoundersChange)
+                                                                <p>Your current plan continues until {{ $magazineEnrollment->period_ends_at->format('d M Y') }}. Its renewal will be canceled and Founders Circle begins then, subject to successful payment.</p>
+                                                                <form method="POST" action="{{ route('user.membership.founders-upgrade') }}">
+                                                                    @csrf
+                                                                    <input type="hidden" name="enrollment_id" value="{{ $magazineEnrollment->id }}">
+                                                                    <input type="hidden" name="interval" value="month">
+                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="consent" value="1" required> I agree to be charged USD {{ number_format($amount / 100, 2) }} when Founders Circle starts on {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, then every month until I cancel.</label>
+                                                                    <button class="btn btn-dark" type="submit">Schedule Founders Circle</button>
+                                                                </form>
+                                                            @elseif($interval === 'year' && $canScheduleFoundersChange && \Illuminate\Support\Facades\Schema::hasTable('prepaid_founders_changes') && $magazineEnrollment->period_ends_at->gt(now()->addMinutes(35)))
+                                                                <p>Pay for the first year now. Founders Circle begins {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, after your current access period ends. Your current plan's renewal will be canceled.</p>
+                                                                <form method="POST" action="{{ route('user.founders.prepaid.start', $magazineEnrollment) }}">
+                                                                    @csrf
+                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now for one year starting {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, and to annual renewal until I cancel.</label>
+                                                                    <button class="btn btn-dark" type="submit">Continue to annual payment</button>
+                                                                </form>
                                                             @elseif($magazineInProgress || $subscription)
                                                                 <p>Cancel your current subscription and wait until its access
                                                                     period ends before choosing another plan.</p>
@@ -224,12 +299,10 @@
                                                                     <label class="d-block mb-3"><input type="checkbox"
                                                                             name="accept_recurring" value="1" required> I
                                                                         agree to be charged USD
-                                                                        {{ number_format($amount / 100, 2) }} after the
-                                                                        seven-day trial, then every {{ $interval }} from my
-                                                                        signup date until I cancel. The trial is included in the
-                                                                        first billing period.</label>
-                                                                    <button class="btn btn-dark" type="submit">Start 7-day
-                                                                        trial</button>
+                                                                        {{ number_format($amount / 100, 2) }} {{ $trialEligible ? 'after the seven-day trial' : 'now' }}, then every {{ $interval }} from my
+                                                                        signup date until I cancel. @if($trialEligible) The trial is included in the
+                                                                        first billing period. @endif</label>
+                                                                    <button class="btn btn-dark" type="submit">{{ $trialEligible ? 'Start 7-day trial' : 'Subscribe now' }}</button>
                                                                 </form>
                                                             @endif
                                                         @else
@@ -262,6 +335,11 @@
             @csrf
             <input type="hidden" name="delivery_type" id="delivery-type">
             <input type="hidden" name="accept_recurring_billing" id="delivery-recurring-consent" value="0">
+            <input type="hidden" name="plan_id" id="delivery-plan-id" value="">
+            <input type="hidden" name="expected_amount_minor" id="delivery-expected-amount" value="">
+            <input type="hidden" name="target_plan_id" id="delivery-target-plan-id" value="">
+            <input type="hidden" name="consented_amount" id="delivery-consented-amount" value="">
+            <input type="hidden" name="accept_recurring" id="delivery-annual-consent" value="0">
             <h2 id="delivery-title">Print delivery address</h2>
             <p>Standard U.S. delivery is included. For international delivery, contact us for a shipping quote before
                 ordering.</p>
@@ -274,7 +352,7 @@
                         autocomplete="{{ ['name' => 'shipping name', 'phone' => 'shipping tel', 'line1' => 'shipping address-line1', 'line2' => 'shipping address-line2', 'city' => 'shipping address-level2', 'state' => 'shipping address-level1', 'postal_code' => 'shipping postal-code', 'country' => 'shipping country-name'][$field] }}">
                 </label>
             @endforeach
-            <button class="btn btn-dark" type="submit">Continue to checkout</button>
+            <button class="btn btn-dark" type="submit" id="delivery-submit">Continue to checkout</button>
             <button class="btn btn-outline-secondary" type="button"
                 onclick="document.getElementById('delivery-dialog').close()">Cancel</button>
         </form>
@@ -318,7 +396,13 @@
 
         function openDeliveryDialog(form) {
             document.getElementById('delivery-form').action = form.action;
-            document.getElementById('delivery-type').value = form.querySelector('[name="delivery_type"]').value;
+            document.getElementById('delivery-type').value = form.querySelector('[name="delivery_type"]')?.value || 'both';
+            document.getElementById('delivery-plan-id').value = form.querySelector('[name="plan_id"]')?.value || '';
+            document.getElementById('delivery-expected-amount').value = form.querySelector('[name="expected_amount_minor"]')?.value || '';
+            document.getElementById('delivery-target-plan-id').value = form.querySelector('[name="target_plan_id"]')?.value || '';
+            document.getElementById('delivery-consented-amount').value = form.querySelector('[name="consented_amount"]')?.value || '';
+            document.getElementById('delivery-annual-consent').value = form.querySelector('[name="accept_recurring"]')?.checked ? '1' : '0';
+            document.getElementById('delivery-submit').textContent = form.querySelector('[name="expected_amount_minor"], [name="consented_amount"]') ? 'Confirm upgrade' : 'Continue to checkout';
             document.getElementById('delivery-recurring-consent').value = form.querySelector(
                     '[name="accept_recurring_billing"]')?.checked ?
                 '1' : '0';
@@ -359,6 +443,11 @@
                 const foundersFormat = formats.find(input => input.value === 'founders');
                 if (foundersFormat) foundersFormat.checked = true;
             }
+            if (location.hash.startsWith('#package-')) {
+                const target = document.getElementById(location.hash.slice(1));
+                const format = formats.find(input => input.value === target?.closest('[data-plan-format]')?.dataset.planFormat);
+                if (format) format.checked = true;
+            }
             const updateFormat = () => panels.forEach(panel => {
                 panel.hidden = panel.dataset.planFormat !== formats.find(input => input.checked)?.value;
             });
@@ -377,6 +466,31 @@
                 updateChoice();
             });
             updateFormat();
+            document.querySelectorAll('a[href="#founders-month"], a[href="#founders-year"]').forEach(link => {
+                link.addEventListener('click', () => {
+                    const format = formats.find(input => input.value === 'founders');
+                    const choice = document.querySelector(link.getAttribute('href') + ' input[type="radio"]');
+                    if (format && choice) {
+                        format.checked = true;
+                        format.dispatchEvent(new Event('change'));
+                        choice.checked = true;
+                        choice.dispatchEvent(new Event('change'));
+                    }
+                });
+            });
+            document.querySelectorAll('a[href^="#package-"]').forEach(link => {
+                link.addEventListener('click', () => {
+                    const target = document.getElementById(link.getAttribute('href').slice(1));
+                    const format = formats.find(input => input.value === target?.closest('[data-plan-format]')?.dataset.planFormat);
+                    const choice = target?.querySelector('input[type="radio"]');
+                    if (format && choice) {
+                        format.checked = true;
+                        format.dispatchEvent(new Event('change'));
+                        choice.checked = true;
+                        choice.dispatchEvent(new Event('change'));
+                    }
+                });
+            });
         }
     </script>
 @endsection
@@ -395,9 +509,10 @@
             border-bottom: 3px solid transparent;
             background: transparent;
             color: #536477;
-            font-weight: 600;
+            font-weight: 500;
             padding: 14px 21px;
             cursor: pointer;
+            letter-spacing: 0.2px;
         }
 
         .dashboard-tabs button[aria-selected="true"] {
@@ -422,8 +537,8 @@
         .subscription-dashboard-heading h1 {
             margin: 0 0 3px;
             font-size: 30px;
-            font-weight: 700;
-            letter-spacing: -.5px;
+            font-weight: 600;
+            letter-spacing: 0px;
         }
 
         .subscription-dashboard-heading p {
@@ -522,6 +637,12 @@
             margin-top: 2px;
             color: #fff;
             font-size: 15px;
+        }
+
+        .current-plan-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
         }
 
         .current-plan-bottom .btn {

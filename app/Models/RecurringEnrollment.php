@@ -17,6 +17,19 @@ class RecurringEnrollment extends Model
         'starts_at' => 'datetime', 'trial_ends_at' => 'datetime', 'period_ends_at' => 'datetime', 'cancel_requested' => 'boolean',
     ];
 
+    public function scopeBlockingNewCheckout($query)
+    {
+        return $query->where(function ($query) {
+            $query->where(fn ($active) => $active->where('cancel_requested', false)
+                ->where(fn ($states) => $states->whereIn('status', ['pending', 'trialing', 'active', 'past_due', 'unpaid', 'incomplete'])
+                    ->orWhere(fn ($prepaid) => $prepaid->where('status', 'prepaid')->where('period_ends_at', '>', now()))))
+                ->orWhere(fn ($canceled) => $canceled->where('cancel_requested', true)
+                    ->where(fn ($period) => $period->where('trial_ends_at', '>', now())->orWhere('period_ends_at', '>', now())
+                        ->orWhere(fn ($unknown) => $unknown->whereNotNull('stripe_subscription_id')->whereNull('period_ends_at')
+                            ->whereIn('status', ['trialing', 'active', 'past_due', 'unpaid', 'incomplete']))));
+        });
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

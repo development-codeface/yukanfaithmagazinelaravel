@@ -59,12 +59,28 @@ class TrialBillingController extends Controller
         $event = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $object = $event['data']['object'] ?? [];
         $type = $event['type'] ?? '';
+        if ($type === 'checkout.session.completed' && ($object['metadata']['purchase_type'] ?? '') === 'prepaid_magazine_change') {
+            app(\App\Services\PrepaidMagazineChangeService::class)->confirm($billing->stripe('GET', 'checkout/sessions/'.$object['id']));
+            return response()->json(['received' => true]);
+        }
+        if ($type === 'checkout.session.completed' && ($object['metadata']['purchase_type'] ?? '') === 'prepaid_founders_change') {
+            app(\App\Services\PrepaidFoundersChangeService::class)->confirm($billing->stripe('GET', 'checkout/sessions/'.$object['id']));
+            return response()->json(['received' => true]);
+        }
         if ($type === 'checkout.session.completed' && isset($object['metadata']['magazine_enrollment_id'])) {
+            $enrollment = \App\Models\RecurringEnrollment::find($object['metadata']['magazine_enrollment_id']);
+            if ($enrollment && $enrollment->kind === 'founders'
+                && $enrollment->stripe_checkout_session_id === ($object['id'] ?? null)
+                && (int) ($object['metadata']['user_id'] ?? 0) === (int) $enrollment->user_id
+                && \Illuminate\Support\Facades\Schema::hasTable('founders_trial_changes')
+                && \App\Models\FoundersTrialChange::where('recurring_enrollment_id', $enrollment->id)->where('status', 'completed')->exists()) {
+                return response()->json(['received' => true]);
+            }
             app(\App\Services\MagazineRecurringService::class)->confirm($billing->stripe('GET', 'checkout/sessions/'.$object['id']));
             return response()->json(['received' => true]);
         }
         if (in_array($type, ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'], true)
-            && isset($object['metadata']['magazine_enrollment_id'])) {
+            && !empty($object['metadata']['magazine_enrollment_id'])) {
             app(\App\Services\MagazineRecurringService::class)->sync($billing->stripe('GET', 'subscriptions/'.$object['id']));
             return response()->json(['received' => true]);
         }
@@ -82,7 +98,7 @@ class TrialBillingController extends Controller
             if (is_array($subscriptionId)) $subscriptionId = $subscriptionId['id'];
             if ($subscriptionId) {
                 $stripeSubscription = $billing->stripe('GET', 'subscriptions/'.$subscriptionId);
-                if (isset($stripeSubscription['metadata']['magazine_enrollment_id'])) {
+                if (!empty($stripeSubscription['metadata']['magazine_enrollment_id'])) {
                     $magazine = app(\App\Services\MagazineRecurringService::class);
                     if ($type === 'invoice.paid') $magazine->recordPaidInvoice($billing->stripe('GET', 'invoices/'.$object['id']), $stripeSubscription);
                     else $magazine->sync($stripeSubscription);

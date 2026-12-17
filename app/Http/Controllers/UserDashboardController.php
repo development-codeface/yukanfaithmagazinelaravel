@@ -33,30 +33,71 @@ class UserDashboardController extends Controller
         $subscription = $request->user()?->activeSubscription()->with('plan')->first();
         $foundersEnrollment = $request->user() && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
             ? \App\Models\RecurringEnrollment::where('user_id', $request->user()->id)->where('kind', 'founders')
-                ->where(fn ($q) => $q->where(fn ($active) => $active->whereIn('status', ['pending', 'trialing', 'active', 'past_due', 'unpaid', 'incomplete'])->where('cancel_requested', false))
-                    ->orWhere(fn ($canceled) => $canceled->where('cancel_requested', true)->where('period_ends_at', '>', now())))
+                ->blockingNewCheckout()
                 ->latest()->first()
             : null;
         $foundersSetting = \Illuminate\Support\Facades\Schema::hasTable('founders_circle_settings') ? \App\Models\FoundersCircleSetting::find(1) : null;
         $magazineEnrollment = $request->user() && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
             ? \App\Models\RecurringEnrollment::with('plan')->where('user_id', $request->user()->id)->where('kind', 'magazine')
-                ->where(fn ($q) => $q->whereIn('status', ['pending', 'trialing', 'active', 'past_due'])
-                    ->orWhere(fn ($canceled) => $canceled->where('status', 'canceled')->where('cancel_requested', true)->where('period_ends_at', '>', now())))
+                ->blockingNewCheckout()
+                ->orderByRaw('CASE WHEN starts_at IS NOT NULL AND starts_at > ? THEN 1 ELSE 0 END', [now()])
                 ->latest()->first()
             : null;
-        $paymentMethod = null;
-        if ($request->user()?->stripe_customer_id && config('services.stripe.secret')) {
+        $scheduledFoundersChange = $magazineEnrollment && \Illuminate\Support\Facades\Schema::hasTable('scheduled_membership_changes')
+            ? \App\Models\ScheduledMembershipChange::with('target')->where('source_enrollment_id', $magazineEnrollment->id)
+                ->whereIn('status', ['pending', 'scheduled', 'canceling'])->latest()->first()
+            : null;
+        $prepaidFoundersChange = $magazineEnrollment && \Illuminate\Support\Facades\Schema::hasTable('prepaid_founders_changes')
+            ? \App\Models\PrepaidFoundersChange::where('source_enrollment_id', $magazineEnrollment->id)
+                ->whereIn('status', ['pending', 'paid', 'scheduled'])->latest()->first()
+            : null;
+        $prepaidFoundersTarget = $prepaidFoundersChange?->target_enrollment_id
+            ? \App\Models\RecurringEnrollment::find($prepaidFoundersChange->target_enrollment_id) : null;
+        $prepaidMagazineChange = $magazineEnrollment && \Illuminate\Support\Facades\Schema::hasTable('prepaid_magazine_changes')
+            ? \App\Models\PrepaidMagazineChange::where('source_enrollment_id', $magazineEnrollment->id)
+                ->whereIn('status', ['pending', 'paid', 'scheduled'])->latest()->first()
+            : null;
+        $prepaidMagazineTarget = $prepaidMagazineChange?->target_enrollment_id
+            ? \App\Models\RecurringEnrollment::find($prepaidMagazineChange->target_enrollment_id) : null;
+        $canPrepayAnnualMagazine = $magazineEnrollment && !$foundersEnrollment && !$subscription
+            && !$scheduledFoundersChange && !$prepaidFoundersChange && !$prepaidMagazineChange
+            && \Illuminate\Support\Facades\Schema::hasTable('prepaid_magazine_changes')
+            && $magazineEnrollment->interval === 'month' && $magazineEnrollment->delivery_type === 'both'
+            && strtolower($magazineEnrollment->currency) === 'usd'
+            && in_array($magazineEnrollment->status, ['active', 'past_due', 'canceled'], true)
+            && $magazineEnrollment->stripe_subscription_id && $magazineEnrollment->period_ends_at?->gt(now()->addMinutes(35))
+            && \App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->where('amount_minor', '>', 0)->exists();
+        $canScheduleFoundersChange = $magazineEnrollment && !$foundersEnrollment && !$subscription && !$scheduledFoundersChange && !$prepaidFoundersChange && !$prepaidMagazineChange && $foundersSetting?->is_active
+            && \Illuminate\Support\Facades\Schema::hasTable('scheduled_membership_changes')
+            && $magazineEnrollment->interval === 'month'
+            && strtolower($magazineEnrollment->currency) === 'usd'
+            && in_array($magazineEnrollment->status, ['active', 'past_due', 'canceled'], true)
+            && $magazineEnrollment->stripe_subscription_id && $magazineEnrollment->period_ends_at?->isFuture()
+            && \App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->exists();
+        $savedCards = [];
+        $savedCardsUnavailable = $request->user() && !config('services.stripe.secret');
+        $trialEligible = !$request->user() || !\Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
+            || !app(\App\Services\ReturningSubscriberCheckout::class)->hasUsedTrial($request->user());
+        if ($request->user() && config('services.stripe.secret')) {
             try {
-                $customer = app(\App\Services\TrialBillingService::class)->stripe('GET', 'customers/'.$request->user()->stripe_customer_id, [
-                    'expand' => ['invoice_settings.default_payment_method'],
-                ]);
-                $paymentMethod = $customer['invoice_settings']['default_payment_method'] ?? null;
+                $cardEnrollment = $magazineEnrollment ?? $foundersEnrollment;
+                if (!$cardEnrollment && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')) {
+                    $cardEnrollment = \App\Models\RecurringEnrollment::where('user_id', $request->user()->id)
+                        ->whereNotNull('stripe_subscription_id')->latest()->first();
+                }
+                $savedCards = app(\App\Services\SavedPaymentMethodsService::class)->forUser($request->user(), $cardEnrollment);
             } catch (\Throwable $exception) {
                 report($exception);
+                $savedCardsUnavailable = true;
             }
         }
         $plans = Plan::where('status', 1)->latest()->get();
         $plans = $plans->filter(fn ($plan) => $plan->offering_key !== null);
+        $annualMagazineUpgradePlan = $canPrepayAnnualMagazine ? $plans->first(fn ($plan) =>
+            $plan->offering_key === $magazineEnrollment->plan?->offering_key
+            && (int) $plan->duration === 1 && $plan->duration_type === 'years'
+            && isset($plan->prices()['both'])) : null;
+        $canPrepayAnnualMagazine = $canPrepayAnnualMagazine && $annualMagazineUpgradePlan !== null;
         $trialEnrollment = $request->user() ? \App\Models\TrialEnrollment::where('user_id', $request->user()->id)->first() : null;
         $trialAnnualPaid = $trialEnrollment && Subscription::where('user_id', $request->user()->id)
             ->where('transaction_id', 'like', 'trialinvoice_'.$trialEnrollment->id.'_%')
@@ -76,7 +117,7 @@ class UserDashboardController extends Controller
         }
         $selectedMagazineCanRead = $selectedMagazine && $request->user()?->canReadMagazine($selectedMagazine);
 
-        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory', 'foundersEnrollment', 'magazineEnrollment', 'foundersSetting', 'paymentMethod'));
+        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory', 'foundersEnrollment', 'magazineEnrollment', 'foundersSetting', 'savedCards', 'savedCardsUnavailable', 'trialEligible', 'scheduledFoundersChange', 'prepaidFoundersChange', 'prepaidFoundersTarget', 'canScheduleFoundersChange', 'prepaidMagazineChange', 'prepaidMagazineTarget', 'canPrepayAnnualMagazine', 'annualMagazineUpgradePlan'));
     }
 
     public function subscribe(Request $request, Plan $plan)

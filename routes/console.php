@@ -33,7 +33,7 @@ Artisan::command('founders:sync', function () {
     if (!config('services.stripe.secret')) { $this->error('Stripe secret key is not configured.'); return 1; }
     $failed = 0;
     \App\Models\RecurringEnrollment::where('kind', 'founders')
-        ->where(function ($q) { $q->whereNotNull('stripe_checkout_session_id')->orWhereNotNull('stripe_subscription_id'); })
+        ->where(function ($q) { $q->whereNotNull('stripe_checkout_session_id')->orWhereNotNull('stripe_subscription_id')->orWhereNotNull('stripe_schedule_id'); })
         ->eachById(function ($enrollment) use (&$failed) {
             try { app(\App\Services\FoundersCircleService::class)->reconcile($enrollment); }
             catch (\Throwable $exception) { report($exception); $this->error('Unable to sync Founders Circle enrollment '.$enrollment->id.'.'); $failed++; }
@@ -44,11 +44,68 @@ Artisan::command('founders:sync', function () {
 
 Schedule::command('founders:sync')->everyMinute()->withoutOverlapping();
 
+Artisan::command('founders-prepaid:sync', function () {
+    if (!config('services.stripe.secret')) return 1;
+    $failed = 0;
+    \App\Models\PrepaidFoundersChange::where(function ($query) {
+        $query->where('status', 'paid')->orWhere(fn ($pending) => $pending->where('status', 'pending')->whereNotNull('checkout_session_id'));
+    })->eachById(function ($change) use (&$failed) {
+        try {
+            $service = app(\App\Services\PrepaidFoundersChangeService::class);
+            if ($change->status === 'paid') $service->process($change);
+            else {
+                $session = app(\App\Services\TrialBillingService::class)->stripe('GET', 'checkout/sessions/'.$change->checkout_session_id);
+                if (($session['status'] ?? '') === 'complete') $service->confirm($session);
+            }
+        }
+        catch (\Throwable $exception) { report($exception); $failed++; }
+    });
+    return $failed ? 1 : 0;
+})->purpose('Recover prepaid Founders Circle changes');
+
+Schedule::command('founders-prepaid:sync')->everyMinute()->withoutOverlapping();
+
+Artisan::command('magazine-prepaid:sync', function () {
+    if (!config('services.stripe.secret')) return 1;
+    $failed = 0;
+    \App\Models\PrepaidMagazineChange::where(function ($query) {
+        $query->where('status', 'paid')->orWhere(fn ($pending) => $pending->where('status', 'pending')->whereNotNull('checkout_session_id'));
+    })->eachById(function ($change) use (&$failed) {
+        try {
+            $service = app(\App\Services\PrepaidMagazineChangeService::class);
+            if ($change->status === 'paid') $service->process($change);
+            else {
+                $session = app(\App\Services\TrialBillingService::class)->stripe('GET', 'checkout/sessions/'.$change->checkout_session_id);
+                if (($session['status'] ?? '') === 'complete') $service->confirm($session);
+            }
+        } catch (\Throwable $exception) { report($exception); $failed++; }
+    });
+    return $failed ? 1 : 0;
+})->purpose('Recover prepaid annual magazine changes');
+
+Schedule::command('magazine-prepaid:sync')->everyMinute()->withoutOverlapping();
+
+Artisan::command('scheduled-founders:sync', function () {
+    if (!config('services.stripe.secret')) return 1;
+    $failed = 0;
+    \App\Models\ScheduledMembershipChange::whereIn('status', ['pending', 'canceling'])->eachById(function ($change) use (&$failed) {
+        try {
+            $service = app(\App\Services\ScheduledFoundersUpgradeService::class);
+            if ($change->status === 'canceling') $service->finishCancellation($change);
+            else $service->process($change);
+        }
+        catch (\Throwable $exception) { report($exception); $failed++; }
+    });
+    return $failed ? 1 : 0;
+})->purpose('Recover interrupted scheduled Founders Circle changes');
+
+Schedule::command('scheduled-founders:sync')->everyMinute()->withoutOverlapping();
+
 Artisan::command('magazine-subscriptions:sync', function () {
     if (!config('services.stripe.secret')) { $this->error('Stripe secret key is not configured.'); return 1; }
     $failed = 0;
     \App\Models\RecurringEnrollment::where('kind', 'magazine')
-        ->where(function ($q) { $q->whereNotNull('stripe_checkout_session_id')->orWhereNotNull('stripe_subscription_id'); })
+        ->where(function ($q) { $q->whereNotNull('stripe_checkout_session_id')->orWhereNotNull('stripe_subscription_id')->orWhereNotNull('stripe_schedule_id'); })
         ->eachById(function ($enrollment) use (&$failed) {
             try { app(\App\Services\MagazineRecurringService::class)->reconcile($enrollment); }
             catch (\Throwable $exception) { report($exception); $this->error('Unable to sync magazine enrollment '.$enrollment->id.'.'); $failed++; }
@@ -58,6 +115,30 @@ Artisan::command('magazine-subscriptions:sync', function () {
 })->purpose('Recover magazine subscription setups and verify recurring payments');
 
 Schedule::command('magazine-subscriptions:sync')->everyMinute()->withoutOverlapping();
+
+Artisan::command('recurring-trial-changes:sync', function () {
+    if (!config('services.stripe.secret')) return 1;
+    $failed = 0;
+    \App\Models\RecurringTrialChange::where('status', 'pending')->eachById(function ($change) use (&$failed) {
+        try { app(\App\Services\RecurringTrialUpgradeService::class)->process($change); }
+        catch (\Throwable $exception) { report($exception); $failed++; }
+    });
+    return $failed ? 1 : 0;
+})->purpose('Recover interrupted trial plan changes');
+
+Schedule::command('recurring-trial-changes:sync')->everyMinute()->withoutOverlapping();
+
+Artisan::command('founders-trial-changes:sync', function () {
+    if (!config('services.stripe.secret')) return 1;
+    $failed = 0;
+    \App\Models\FoundersTrialChange::where('status', 'pending')->eachById(function ($change) use (&$failed) {
+        try { app(\App\Services\FoundersTrialChangeService::class)->process($change); }
+        catch (\Throwable $exception) { report($exception); $failed++; }
+    });
+    return $failed ? 1 : 0;
+})->purpose('Recover interrupted Founders Circle trial changes');
+
+Schedule::command('founders-trial-changes:sync')->everyMinute()->withoutOverlapping();
 
 Artisan::command('upgrades:sync', function () {
     if (!config('services.stripe.secret')) { $this->error('Stripe secret key is not configured.'); return 1; }

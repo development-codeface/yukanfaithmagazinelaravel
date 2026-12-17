@@ -25,7 +25,9 @@ class FoundersCircleController extends Controller
         $session = $stripe->stripe('GET', 'checkout/sessions/'.$data['session_id']);
         abort_unless((int) ($session['metadata']['user_id'] ?? 0) === (int) $request->user()->id, 403);
         $service->confirm($session);
-        return redirect()->route('user.subscriptions')->with('success', 'Founders Circle payment setup is complete. Your seven-day trial has started.');
+        return redirect()->route('user.subscriptions')->with('success', ($session['mode'] ?? '') === 'subscription'
+            ? 'Payment complete. Your Founders Circle subscription is active.'
+            : 'Founders Circle payment setup is complete. Your seven-day trial has started.');
     }
 
     public function cancel(Request $request, RecurringEnrollment $enrollment, FoundersCircleService $service)

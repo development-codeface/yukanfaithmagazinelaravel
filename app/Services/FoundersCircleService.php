@@ -24,13 +24,10 @@ class FoundersCircleService
         $enrollment = DB::transaction(function () use ($user, $interval, $amount) {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             abort_if($user->activeSubscription()->exists() || RecurringEnrollment::where('user_id', $user->id)->where('kind', 'magazine')
-                ->where(fn ($query) => $query->whereIn('status', ['pending', 'trialing', 'active', 'past_due', 'unpaid', 'incomplete'])
-                    ->orWhere(fn ($canceled) => $canceled->where('status', 'canceled')->where('cancel_requested', true)->where('period_ends_at', '>', now())))
+                ->blockingNewCheckout()
                 ->exists(), 422, 'Cancel your current magazine subscription or checkout before choosing Founders Circle.');
             $existing = RecurringEnrollment::where('user_id', $user->id)->where('kind', 'founders')
-                ->where(fn ($query) => $query->whereIn('status', ['pending', 'trialing', 'active', 'past_due', 'unpaid', 'incomplete'])
-                    ->orWhere(fn ($canceled) => $canceled->where('status', 'canceled')->where('cancel_requested', true)->where('period_ends_at', '>', now())))
-                ->first();
+                ->blockingNewCheckout()->first();
             if ($existing) {
                 abort_unless($existing->status === 'pending' && !$existing->cancel_requested, 422, 'You already have a Founders Circle enrollment.');
                 if ($existing->interval !== $interval || $existing->amount_minor !== $amount) {
@@ -67,6 +64,10 @@ class FoundersCircleService
             });
         }
 
+        if (app(ReturningSubscriberCheckout::class)->hasUsedTrial($user, $enrollment->id)) {
+            return app(ReturningSubscriberCheckout::class)->checkout($enrollment, $user, 'founders_enrollment_id',
+                route('user.founders.success').'?session_id={CHECKOUT_SESSION_ID}', route('user.subscriptions').'#founders-month');
+        }
         $customer = $this->stripe->stripe('POST', 'customers', [
             'email' => $user->email, 'name' => $user->name,
             'metadata' => ['founders_enrollment_id' => (string) $enrollment->id, 'user_id' => (string) $user->id],
@@ -83,6 +84,9 @@ class FoundersCircleService
 
     public function confirm(array $session): RecurringEnrollment
     {
+        if (($session['mode'] ?? '') === 'subscription') {
+            return app(ReturningSubscriberCheckout::class)->confirm($session, 'founders_enrollment_id', 'founders');
+        }
         abort_unless(($session['mode'] ?? null) === 'setup' && ($session['status'] ?? null) === 'complete', 422, 'Payment setup is incomplete.');
         DB::transaction(function () use ($session) {
             $enrollment = RecurringEnrollment::lockForUpdate()->findOrFail($session['metadata']['founders_enrollment_id'] ?? null);
@@ -151,7 +155,20 @@ class FoundersCircleService
         DB::transaction(function () use ($enrollment) {
             $enrollment = RecurringEnrollment::lockForUpdate()->findOrFail($enrollment->id);
             if ($enrollment->cancel_requested) return;
-            if ($enrollment->kind === 'founders' && $enrollment->status === 'pending' && !$enrollment->stripe_schedule_id) {
+            if ($enrollment->kind === 'founders' && $enrollment->status === 'prepaid' && $enrollment->period_ends_at?->isFuture()) {
+                if ($enrollment->stripe_schedule_id) {
+                    $schedule = $this->stripe->stripe('GET', 'subscription_schedules/'.$enrollment->stripe_schedule_id);
+                    abort_unless(($schedule['id'] ?? '') === $enrollment->stripe_schedule_id, 422);
+                    if (($schedule['status'] ?? '') === 'not_started') {
+                        $this->stripe->stripe('POST', 'subscription_schedules/'.$enrollment->stripe_schedule_id.'/cancel',
+                            ['invoice_now' => 'false', 'prorate' => 'false'], 'founders-prepaid-cancel-'.$enrollment->id);
+                    } else abort_unless(($schedule['status'] ?? '') === 'canceled', 422, 'Refresh your account before canceling renewal.');
+                }
+                $enrollment->update(['cancel_requested' => true]);
+                return;
+            }
+            if ($enrollment->kind === 'founders' && $enrollment->status === 'pending' && !$enrollment->stripe_subscription_id) {
+                abort_if($enrollment->stripe_schedule_id, 422, 'Cancel the scheduled plan change from your account.');
                 if ($enrollment->stripe_checkout_session_id) {
                     $session = $this->stripe->stripe('GET', 'checkout/sessions/'.$enrollment->stripe_checkout_session_id);
                     abort_if(($session['status'] ?? '') === 'complete', 422, 'Payment setup is complete. Refresh before canceling.');
@@ -161,9 +178,15 @@ class FoundersCircleService
                 $enrollment->update(['status' => 'canceled', 'cancel_requested' => true]);
                 return;
             }
-            abort_unless($enrollment->kind === 'founders' && $enrollment->stripe_schedule_id && $enrollment->stripe_subscription_id, 422);
+            abort_unless($enrollment->kind === 'founders' && $enrollment->stripe_subscription_id, 422);
+            if (!$enrollment->stripe_schedule_id) {
+                $this->stripe->stripe('POST', 'subscriptions/'.$enrollment->stripe_subscription_id,
+                    ['cancel_at_period_end' => 'true'], 'founders-cancel-paid-'.$enrollment->id);
+                $enrollment->update(['cancel_requested' => true]);
+                return;
+            }
             $schedule = $this->stripe->stripe('GET', 'subscription_schedules/'.$enrollment->stripe_schedule_id);
-            if ($enrollment->trial_ends_at && !$enrollment->trial_ends_at->isFuture()) {
+            if (!$enrollment->trial_ends_at || !$enrollment->trial_ends_at->isFuture()) {
                 if (in_array($schedule['status'] ?? '', ['active', 'not_started'], true)) {
                     $this->stripe->stripe('POST', 'subscription_schedules/'.$enrollment->stripe_schedule_id.'/release', [], 'founders-release-'.$enrollment->id);
                 } else abort_unless(in_array($schedule['status'] ?? '', ['released', 'completed'], true), 422);
@@ -200,6 +223,19 @@ class FoundersCircleService
         if (!$id) return null;
         return DB::transaction(function () use ($id, $subscription) {
             $enrollment = RecurringEnrollment::lockForUpdate()->findOrFail($id);
+            // A future schedule has no subscription ID until Stripe starts it.
+            // Bind it only after verifying the schedule belongs to this enrollment.
+            if (!$enrollment->stripe_subscription_id && $enrollment->stripe_schedule_id) {
+                $schedule = $this->stripe->stripe('GET', 'subscription_schedules/'.$enrollment->stripe_schedule_id);
+                $scheduledSubscription = $schedule['subscription'] ?? $schedule['released_subscription'] ?? null;
+                if (is_array($scheduledSubscription)) $scheduledSubscription = $scheduledSubscription['id'] ?? null;
+                abort_unless(($schedule['id'] ?? '') === $enrollment->stripe_schedule_id
+                    && $scheduledSubscription === ($subscription['id'] ?? null)
+                    && (int) ($schedule['metadata']['founders_enrollment_id'] ?? 0) === (int) $enrollment->id
+                    && (int) ($schedule['metadata']['user_id'] ?? 0) === (int) $enrollment->user_id, 422);
+                $enrollment->stripe_subscription_id = $subscription['id'];
+                $enrollment->save();
+            }
             abort_unless($enrollment->kind === 'founders' && (int) ($subscription['metadata']['user_id'] ?? 0) === (int) $enrollment->user_id
                 && $enrollment->stripe_subscription_id === ($subscription['id'] ?? null), 422);
             if ($enrollment->cancel_requested) {
@@ -219,6 +255,12 @@ class FoundersCircleService
         if (!$enrollment->stripe_subscription_id && $enrollment->stripe_checkout_session_id) {
             $session = $this->stripe->stripe('GET', 'checkout/sessions/'.$enrollment->stripe_checkout_session_id);
             if (($session['status'] ?? '') === 'complete') $enrollment = $this->confirm($session);
+        }
+        if (!$enrollment->stripe_subscription_id && $enrollment->stripe_schedule_id) {
+            $schedule = $this->stripe->stripe('GET', 'subscription_schedules/'.$enrollment->stripe_schedule_id);
+            $id = $schedule['subscription'] ?? $schedule['released_subscription'] ?? null;
+            if (is_array($id)) $id = $id['id'] ?? null;
+            if ($id) $enrollment = $this->sync($this->stripe->stripe('GET', 'subscriptions/'.$id));
         }
         if (!$enrollment->stripe_subscription_id) return;
         $subscription = $this->stripe->stripe('GET', 'subscriptions/'.$enrollment->stripe_subscription_id);
@@ -258,8 +300,9 @@ class FoundersCircleService
                 'currency' => $locked->currency, 'paid_at' => CarbonImmutable::createFromTimestampUTC($invoice['status_transitions']['paid_at'] ?? time()),
             ]);
             if (!$locked->period_ends_at || $end->greaterThan($locked->period_ends_at)) $locked->period_ends_at = $end;
-            if (!$locked->cancel_requested && ($subscription['status'] ?? '') === 'active' && !in_array($locked->status, ['canceled', 'unpaid', 'incomplete_expired'], true)) $locked->status = 'active';
+            if (!$locked->cancel_requested && ($subscription['status'] ?? '') === 'active' && !in_array($locked->status, ['canceled', 'incomplete_expired'], true)) $locked->status = 'active';
             $locked->save();
+            \App\Models\ScheduledMembershipChange::where('target_enrollment_id', $locked->id)->where('status', 'scheduled')->update(['status' => 'completed']);
         });
     }
 }
