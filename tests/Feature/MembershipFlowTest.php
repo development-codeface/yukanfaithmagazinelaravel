@@ -90,7 +90,7 @@ class MembershipFlowTest extends TestCase
         $this->assertSame(2, substr_count($html, route('user.founders.trial-change', $source)));
         $this->assertStringContainsString('name="consented_amount" value="1500"', $html);
         $this->assertStringContainsString('name="consented_amount" value="14900"', $html);
-        $this->assertStringContainsString('Your trial still ends on', $html);
+        $this->assertStringContainsString('Pay the full Founders Circle price now', $html);
         $source->update(['interval' => 'year']);
         $html = $this->get(route('user.subscriptions'))->assertOk()->getContent();
         $this->assertStringNotContainsString(route('user.founders.trial-change', $source), $html);
@@ -328,34 +328,53 @@ class MembershipFlowTest extends TestCase
         $this->assertFalse($user->activeMagazineEnrollments()->whereKey($enrollment->id)->exists());
     }
 
-    public function test_digital_monthly_trial_can_upgrade_to_print_monthly_but_annual_trial_cannot_upgrade(): void
+    private function fakePaidTrialCheckout($start, $trialEnd): void
+    {
+        \Illuminate\Support\Facades\Http::fake(function ($request) use ($start, $trialEnd) {
+            $url = $request->url();
+            if (str_ends_with($url, '/subscriptions/sub_upgrade')) {
+                return \Illuminate\Support\Facades\Http::response(['id' => 'sub_upgrade', 'customer' => 'cus_123', 'status' => 'trialing']);
+            }
+            if (str_ends_with($url, '/subscription_schedules/sub_sched_upgrade')) {
+                if ($request->method() === 'POST') return \Illuminate\Support\Facades\Http::response(['id' => 'sub_sched_upgrade', 'status' => 'active', 'end_behavior' => $request['end_behavior']]);
+                return \Illuminate\Support\Facades\Http::response(['id' => 'sub_sched_upgrade', 'status' => 'active', 'subscription' => 'sub_upgrade',
+                    'current_phase' => ['start_date' => $start->timestamp, 'end_date' => $trialEnd->timestamp],
+                    'phases' => [['start_date' => $start->timestamp, 'end_date' => $trialEnd->timestamp, 'trial_end' => $trialEnd->timestamp, 'items' => [['price' => 'price_old']]]]]);
+            }
+            if (str_ends_with($url, '/checkout/sessions')) return \Illuminate\Support\Facades\Http::response(['id' => 'cs_new', 'url' => 'https://checkout.stripe.test/session']);
+            return \Illuminate\Support\Facades\Http::response([], 500);
+        });
+    }
+
+    public function test_digital_monthly_trial_starts_paid_checkout_for_print_monthly(): void
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
         (require database_path('migrations/2026_12_17_000001_create_recurring_trial_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_17_000004_create_founders_trial_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
         $user = $this->user(); $current = $this->plan();
         $target = Plan::create(['name' => 'Monthly Print', 'duration' => 1, 'duration_type' => 'months', 'price' => 200, 'both_price' => 200, 'status' => 1]);
         $start = now()->subDays(2); $end = $start->copy()->addDays(7);
         $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $current->id, 'kind' => 'magazine',
             'interval' => 'month', 'delivery_type' => 'digital', 'amount_minor' => 10000, 'currency' => 'usd', 'status' => 'trialing',
             'stripe_subscription_id' => 'sub_upgrade', 'stripe_schedule_id' => 'sub_sched_upgrade', 'starts_at' => $start, 'trial_ends_at' => $end]);
-        \Illuminate\Support\Facades\Http::fake(function ($request) use ($start, $end) {
-            if (str_ends_with($request->url(), '/prices')) return \Illuminate\Support\Facades\Http::response(['id' => 'price_new']);
-            if ($request->method() === 'GET') return \Illuminate\Support\Facades\Http::response(['id' => 'sub_sched_upgrade', 'status' => 'active', 'subscription' => 'sub_upgrade',
-                'current_phase' => ['start_date' => $start->timestamp, 'end_date' => $end->timestamp], 'phases' => [['start_date' => $start->timestamp, 'items' => [['price' => 'price_old']]]]]);
-            return \Illuminate\Support\Facades\Http::response(['id' => 'sub_sched_upgrade']);
-        });
+        $this->fakePaidTrialCheckout($start, $end);
         $body = ['plan_id' => $target->id, 'delivery_type' => 'both', 'delivery_address' => $this->address(), 'expected_amount_minor' => 20000, 'accept_recurring_billing' => 1];
-        $this->actingAs($user)->post(route('user.recurring-upgrade.trial', $enrollment), $body)->assertRedirect(route('user.subscriptions'));
-        $this->assertSame('both', $enrollment->fresh()->delivery_type);
+        $this->actingAs($user)->post(route('user.recurring-upgrade.trial', $enrollment), $body)->assertRedirect('https://checkout.stripe.test/session');
+        $this->assertSame('digital', $enrollment->fresh()->delivery_type);
         $this->assertSame('month', $enrollment->fresh()->interval);
+        $this->assertSame('pending', \App\Models\PaidTrialUpgrade::firstOrFail()->status);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => str_ends_with($request->url(), '/checkout/sessions') && $request['mode'] === 'payment' && $request['line_items'][0]['price_data']['unit_amount'] === 20000);
         $enrollment->update(['interval' => 'year', 'delivery_type' => 'digital', 'amount_minor' => 10000]);
         $this->post(route('user.recurring-upgrade.trial', $enrollment), $body)->assertStatus(422);
     }
 
-    public function test_trial_upgrade_updates_schedule_and_keeps_original_trial_end(): void
+    public function test_trial_upgrade_guards_old_schedule_and_anchors_annual_renewal_to_original_start(): void
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
         (require database_path('migrations/2026_12_17_000001_create_recurring_trial_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_17_000004_create_founders_trial_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
         $user = $this->user(); $current = $this->plan();
         $target = Plan::create(['name' => 'Annual Print', 'duration' => 1, 'duration_type' => 'years', 'price' => 500, 'both_price' => 500, 'status' => 1]);
         $start = now()->subDays(2); $trialEnd = $start->copy()->addDays(7);
@@ -363,56 +382,50 @@ class MembershipFlowTest extends TestCase
             'interval' => 'month', 'delivery_type' => 'digital', 'amount_minor' => 10000, 'currency' => 'usd', 'status' => 'trialing',
             'stripe_subscription_id' => 'sub_upgrade', 'stripe_schedule_id' => 'sub_sched_upgrade', 'starts_at' => $start,
             'trial_ends_at' => $trialEnd, 'period_ends_at' => $trialEnd]);
-        \Illuminate\Support\Facades\Http::fake(function ($request) use ($trialEnd, $start) {
-            if (str_ends_with($request->url(), '/prices')) return \Illuminate\Support\Facades\Http::response(['id' => 'price_new']);
-            if ($request->method() === 'GET') return \Illuminate\Support\Facades\Http::response(['id' => 'sub_sched_upgrade', 'status' => 'active',
-                'subscription' => 'sub_upgrade', 'current_phase' => ['start_date' => $start->timestamp + 2, 'end_date' => $trialEnd->timestamp],
-                'phases' => [['start_date' => $start->timestamp + 2, 'items' => [['price' => 'price_old']]]]]);
-            return \Illuminate\Support\Facades\Http::response(['id' => 'sub_sched_upgrade']);
-        });
+        $this->fakePaidTrialCheckout($start, $trialEnd);
         $this->actingAs($user)->post(route('user.recurring-upgrade.trial', $enrollment), [
             'plan_id' => $target->id, 'delivery_type' => 'both', 'delivery_address' => $this->address(),
             'expected_amount_minor' => 50000, 'accept_recurring_billing' => 1,
-        ])->assertRedirect(route('user.subscriptions'))->assertSessionHas('success');
-        \Illuminate\Support\Facades\Http::assertSent(function ($request) use ($start, $trialEnd) {
+        ])->assertRedirect('https://checkout.stripe.test/session');
+        \Illuminate\Support\Facades\Http::assertSent(function ($request) use ($trialEnd) {
             if ($request->method() !== 'POST' || !str_ends_with($request->url(), '/subscription_schedules/sub_sched_upgrade')) return false;
-            $phases = $request['phases'];
-            return $request['proration_behavior'] === 'none' && $phases[0]['start_date'] === $start->timestamp + 2
-                && $phases[0]['trial_end'] === $trialEnd->timestamp && $phases[1]['end_date'] === $start->copy()->addYearNoOverflow()->timestamp;
+            return $request['end_behavior'] === 'cancel' && count($request['phases']) === 1
+                && $request['phases'][0]['trial_end'] === $trialEnd->timestamp;
         });
-        $this->assertSame('year', $enrollment->fresh()->interval);
-        $this->assertSame(50000, $enrollment->fresh()->amount_minor);
+        $this->assertSame('month', $enrollment->fresh()->interval);
+        $this->assertSame(10000, $enrollment->fresh()->amount_minor);
         $this->assertSame($trialEnd->timestamp, $enrollment->fresh()->trial_ends_at->timestamp);
-        $this->assertSame('completed', \App\Models\RecurringTrialChange::firstOrFail()->status);
+        $change = \App\Models\PaidTrialUpgrade::firstOrFail();
+        $this->assertSame('pending', $change->status);
+        $this->assertSame(50000, (int) $change->amount_minor);
+        $this->assertSame($start->copy()->addYearNoOverflow()->timestamp, $change->ends_at->timestamp);
     }
 
-    public function test_print_monthly_trial_changes_to_print_annual_without_an_immediate_charge(): void
+    public function test_print_monthly_trial_reuses_address_for_paid_annual_checkout(): void
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
         (require database_path('migrations/2026_12_17_000001_create_recurring_trial_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_17_000004_create_founders_trial_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
         $user = $this->user(); $current = $this->plan();
         $target = Plan::create(['name' => 'Annual Print', 'duration' => 1, 'duration_type' => 'years', 'price' => 145, 'both_price' => 145, 'status' => 1]);
         $start = now()->subDays(2); $trialEnd = $start->copy()->addDays(7);
         $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $current->id, 'kind' => 'magazine',
             'interval' => 'month', 'delivery_type' => 'both', 'delivery_address' => $this->address(), 'amount_minor' => 2417, 'currency' => 'usd', 'status' => 'trialing',
             'stripe_subscription_id' => 'sub_upgrade', 'stripe_schedule_id' => 'sub_sched_upgrade', 'starts_at' => $start, 'trial_ends_at' => $trialEnd]);
-        \Illuminate\Support\Facades\Http::fake(function ($request) use ($start, $trialEnd) {
-            if (str_ends_with($request->url(), '/prices')) return \Illuminate\Support\Facades\Http::response(['id' => 'price_new']);
-            if ($request->method() === 'GET') return \Illuminate\Support\Facades\Http::response(['id' => 'sub_sched_upgrade', 'status' => 'active', 'subscription' => 'sub_upgrade',
-                'current_phase' => ['start_date' => $start->timestamp, 'end_date' => $trialEnd->timestamp], 'phases' => [['start_date' => $start->timestamp, 'items' => [['price' => 'price_old']]]]]);
-            return \Illuminate\Support\Facades\Http::response(['id' => 'sub_sched_upgrade']);
-        });
+        $this->fakePaidTrialCheckout($start, $trialEnd);
         $body = ['plan_id' => $target->id, 'delivery_type' => 'both', 'expected_amount_minor' => 14500, 'accept_recurring_billing' => 1];
-        $this->actingAs($user)->post(route('user.recurring-upgrade.trial', $enrollment), $body)->assertRedirect(route('user.subscriptions'));
+        $this->actingAs($user)->post(route('user.recurring-upgrade.trial', $enrollment), $body)->assertRedirect('https://checkout.stripe.test/session');
         $updated = $enrollment->fresh();
-        $this->assertSame('year', $updated->interval);
-        $this->assertSame(14500, $updated->amount_minor);
+        $this->assertSame('month', $updated->interval);
+        $this->assertSame(2417, $updated->amount_minor);
         $this->assertEquals($this->address(), $updated->delivery_address);
         $this->assertSame($trialEnd->timestamp, $updated->trial_ends_at->timestamp);
-        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => $request->method() === 'POST'
-            && str_ends_with($request->url(), '/subscription_schedules/sub_sched_upgrade')
-            && $request['phases'][0]['trial_end'] === $trialEnd->timestamp);
-        \Illuminate\Support\Facades\Http::assertNotSent(fn ($request) => str_contains($request->url(), '/payment_intents'));
+        $change = \App\Models\PaidTrialUpgrade::firstOrFail();
+        $this->assertEquals($this->address(), $change->delivery_address);
+        $this->assertSame('year', $change->interval);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => str_ends_with($request->url(), '/checkout/sessions')
+            && $request['mode'] === 'payment' && $request['line_items'][0]['price_data']['unit_amount'] === 14500);
     }
 
     public function test_print_trial_upgrade_rejects_a_previously_charged_enrollment(): void
@@ -484,7 +497,7 @@ class MembershipFlowTest extends TestCase
             ->assertSee(route('user.recurring-upgrade.trial', $enrollment), false)
             ->assertSee('name="plan_id" value="'.$annual->id.'"', false)
             ->assertSee('name="expected_amount_minor" value="20000"', false)
-            ->assertSee('when my current trial ends')->assertSee('Current package');
+            ->assertSee('Pay the full new plan price now')->assertSee('Current package');
         $enrollment->update(['cancel_requested' => true]);
         $this->get(route('user.subscriptions'))->assertOk()->assertDontSee('Upgrade Plan')
             ->assertDontSee(route('user.recurring-upgrade.trial', $enrollment), false);
@@ -509,7 +522,98 @@ class MembershipFlowTest extends TestCase
         $this->actingAs($user)->get(route('user.subscriptions'))->assertOk()->assertSee('Upgrade Plan')
             ->assertSee(route('user.recurring-upgrade.trial', $enrollment), false)
             ->assertSee('name="plan_id" value="'.$annual->id.'"', false)
-            ->assertSee('when my current trial ends');
+            ->assertSee('Pay the full new plan price now');
+    }
+
+    public function test_annual_digital_trial_can_review_annual_print_upgrade(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $plan = $this->plan();
+        $plan->update(['offering_key' => 'annual-digital', 'duration' => 1, 'duration_type' => 'years', 'digital_price' => 49]);
+        $target = Plan::create(['name' => 'Annual Print', 'offering_key' => 'annual-print', 'duration' => 1,
+            'duration_type' => 'years', 'price' => 145, 'both_price' => 145, 'status' => 1]);
+        $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $plan->id,
+            'kind' => 'magazine', 'interval' => 'year', 'delivery_type' => 'digital', 'amount_minor' => 4900,
+            'currency' => 'usd', 'status' => 'trialing', 'starts_at' => now()->subDay(), 'trial_ends_at' => now()->addDays(6),
+            'period_ends_at' => now()->addDays(6), 'stripe_subscription_id' => 'sub_annual_trial', 'stripe_schedule_id' => 'sub_sched_annual_trial']);
+        config(['services.stripe.secret' => null]);
+        $this->actingAs($user)->get(route('user.subscriptions'))->assertOk()->assertSee('Upgrade Plan')
+            ->assertSee(route('user.recurring-upgrade.trial', $enrollment), false)
+            ->assertSee('name="plan_id" value="'.$target->id.'"', false)
+            ->assertSee('Pay the full new plan price now')->assertSee('I agree to pay USD 145.00 now')
+            ->assertSee('automatic renewal on '.$enrollment->starts_at->copy()->addYearNoOverflow()->format('d M Y'))
+            ->assertSee('onsubmit="return openDeliveryDialog(this)"', false);
+    }
+
+    public function test_paid_annual_digital_shows_print_upgrade_review_and_delivery_dialog(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        (require database_path('migrations/2026_12_18_000001_create_annual_magazine_upgrades_table.php'))->up();
+        $user = $this->user();
+        $plan = $this->plan();
+        $plan->update(['offering_key' => 'annual-digital', 'duration' => 1, 'duration_type' => 'years', 'digital_price' => 49]);
+        $target = Plan::create(['name' => 'Annual Print', 'offering_key' => 'annual-print', 'duration' => 1,
+            'duration_type' => 'years', 'price' => 145, 'both_price' => 145, 'status' => 1]);
+        $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $plan->id,
+            'kind' => 'magazine', 'interval' => 'year', 'delivery_type' => 'digital', 'amount_minor' => 4900,
+            'currency' => 'usd', 'status' => 'active', 'starts_at' => now()->subMonth(), 'trial_ends_at' => now()->subWeeks(3),
+            'period_ends_at' => now()->addMonths(11), 'stripe_subscription_id' => 'sub_annual_paid']);
+        \App\Models\RecurringPayment::create(['recurring_enrollment_id' => $enrollment->id, 'stripe_invoice_id' => 'in_annual_ui',
+            'amount_minor' => 4900, 'currency' => 'usd', 'paid_at' => now()->subWeeks(3)]);
+        config(['services.stripe.secret' => null]);
+        $this->actingAs($user)->get(route('user.subscriptions'))->assertOk()->assertSee('Upgrade Plan')
+            ->assertSee(route('user.magazine.annual-upgrade.prepare', $enrollment), false)
+            ->assertSee('name="target_plan_id" value="'.$target->id.'"', false)
+            ->assertSee('name="consented_amount" value="14500"', false)
+            ->assertSee('The prorated difference for your remaining period will be shown before payment')
+            ->assertSee('onsubmit="return openDeliveryDialog(this)"', false)
+            ->assertSee('Print delivery address');
+        $upgrade = \App\Models\AnnualMagazineUpgrade::create(['user_id' => $user->id, 'enrollment_id' => $enrollment->id,
+            'plan_id' => $target->id, 'delivery_address' => $this->address(), 'amount_minor' => 8800,
+            'target_amount_minor' => 14500, 'currency' => 'usd', 'period_end' => $enrollment->period_ends_at, 'status' => 'pending']);
+        $this->get(route('user.subscriptions'))->assertOk()->assertSee('awaiting confirmation or payment')
+            ->assertSee('USD 88.00')->assertSee(route('user.magazine.annual-upgrade.cancel', $upgrade), false);
+        $upgrade->update(['status' => 'paid']);
+        $this->get(route('user.subscriptions'))->assertOk()->assertSee('upgrade payment was received')
+            ->assertDontSee(route('user.magazine.annual-upgrade.cancel', $upgrade), false);
+        $upgrade->update(['status' => 'canceled']);
+        $enrollment->update(['cancel_requested' => true]);
+        $this->get(route('user.subscriptions'))->assertOk()
+            ->assertDontSee(route('user.magazine.annual-upgrade.prepare', $enrollment), false);
+    }
+
+    public function test_trial_upgrade_dashboard_allows_resume_or_abandon_and_shows_paid_processing(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
+        $user = $this->user();
+        $plan = $this->plan();
+        $plan->update(['offering_key' => 'monthly-digital']);
+        $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $plan->id,
+            'kind' => 'magazine', 'interval' => 'month', 'delivery_type' => 'digital', 'amount_minor' => 499,
+            'currency' => 'usd', 'status' => 'trialing', 'starts_at' => now()->subDay(), 'trial_ends_at' => now()->addDays(6),
+            'period_ends_at' => now()->addDays(6), 'stripe_subscription_id' => 'sub_trial_pending', 'stripe_schedule_id' => 'sched_trial_pending']);
+        $change = \App\Models\PaidTrialUpgrade::create(['user_id' => $user->id, 'source_enrollment_id' => $enrollment->id,
+            'kind' => 'founders', 'interval' => 'month', 'amount_minor' => 1500, 'currency' => 'usd',
+            'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth(), 'trial_ends_at' => now()->addDays(6),
+            'original_phases' => [], 'customer_id' => 'cus_trial_ui', 'status' => 'pending']);
+        config(['services.stripe.secret' => null]);
+        $this->actingAs($user)->get(route('user.subscriptions'))->assertOk()
+            ->assertSee('Your upgrade checkout is pending for USD 15.00 / month')
+            ->assertSee(route('user.paid-trial.resume', $change), false)
+            ->assertSee(route('user.paid-trial.abandon', $change), false)
+            ->assertDontSee(route('user.magazine-subscription.cancel', $enrollment), false);
+        $change->update(['status' => 'paid']);
+        $this->get(route('user.subscriptions'))->assertOk()->assertSee('Your upgrade payment was received')
+            ->assertDontSee(route('user.paid-trial.abandon', $change), false);
+        $target = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month',
+            'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'active', 'starts_at' => now()->subDay(),
+            'period_ends_at' => now()->addMonth(), 'stripe_subscription_id' => 'sub_founders_target']);
+        $enrollment->update(['status' => 'canceled', 'cancel_requested' => true, 'period_ends_at' => now()->subSecond()]);
+        $change->update(['target_enrollment_id' => $target->id]);
+        $this->get(route('user.subscriptions'))->assertOk()->assertSee('Your upgrade payment was received')
+            ->assertDontSee(route('user.founders.cancel', $target), false);
     }
 
     public function test_saved_cards_use_the_customer_on_the_owned_recurring_subscription(): void
@@ -535,8 +639,7 @@ class MembershipFlowTest extends TestCase
         $this->assertArrayNotHasKey('id', $cards[0]);
         $enrollment->update(['period_ends_at' => now()->addDays(20)]);
         $this->actingAs($user)->get(route('user.subscriptions'))->assertOk()
-            ->assertSee('Saved cards')->assertSee('ending in 4242')->assertSee('Subscription card')
-            ->assertDontSee('ending in 9999');
+            ->assertDontSee('Saved cards')->assertDontSee('ending in 4242')->assertDontSee('ending in 9999');
     }
 
     public function test_saved_cards_reject_another_users_subscription(): void
@@ -611,7 +714,7 @@ class MembershipFlowTest extends TestCase
         $this->actingAs($user)->post(route('user.subscribe', $plan), $body)->assertSessionHasErrors('plan');
         \Illuminate\Support\Facades\Http::assertNothingSent();
         $this->travel(2)->days();
-        $this->get(route('user.subscriptions'))->assertOk()->assertSee('Subscribe now')->assertDontSee('You can choose another plan when your current subscription ends.');
+        $this->get(route('user.subscriptions'))->assertOk()->assertSee('Get monthly')->assertDontSee('You can choose another plan when your current subscription ends.');
         $this->post(route('user.subscribe', $plan), $body)->assertRedirect('https://checkout.stripe.com/new');
         $this->assertSame(2, \App\Models\RecurringEnrollment::where('user_id', $user->id)->count());
         $this->assertSame('active', $old->fresh()->status);

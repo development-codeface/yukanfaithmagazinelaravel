@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\PaidTrialUpgrade;
+use App\Services\PaidTrialUpgradeService;
+use App\Services\TrialBillingService;
+use Illuminate\Http\Request;
+
+class PaidTrialUpgradeController extends Controller
+{
+    public function resume(Request $request, PaidTrialUpgrade $change, PaidTrialUpgradeService $service)
+    {
+        abort_unless((int) $change->user_id === (int) $request->user()->id, 403);
+        return redirect()->away($service->checkout($change)['url']);
+    }
+
+    public function abandon(Request $request, PaidTrialUpgrade $change, PaidTrialUpgradeService $service)
+    {
+        $service->abandon($request->user(), $change);
+        return redirect()->route('user.subscriptions')->with('success', 'The upgrade checkout was canceled and your original trial continues.');
+    }
+
+    public function canceled()
+    {
+        return redirect()->route('user.subscriptions')->with('error', 'The upgrade checkout is still pending. You can resume or cancel it from your account.');
+    }
+
+    public function success(Request $request, TrialBillingService $stripe, PaidTrialUpgradeService $service)
+    {
+        $data = $request->validate(['session_id' => 'required|string']);
+        $change = PaidTrialUpgrade::where('checkout_session_id', $data['session_id'])->firstOrFail();
+        abort_unless((int) $change->user_id === (int) $request->user()->id, 403);
+        $session = $stripe->stripe('GET', 'checkout/sessions/'.$data['session_id']);
+        $service->confirm($session);
+        return redirect()->route('user.subscriptions')->with('success', 'Payment received. Your upgraded plan is active.');
+    }
+}

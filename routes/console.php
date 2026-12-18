@@ -85,6 +85,31 @@ Artisan::command('magazine-prepaid:sync', function () {
 
 Schedule::command('magazine-prepaid:sync')->everyMinute()->withoutOverlapping();
 
+Artisan::command('annual-magazine-upgrades:sync', function () {
+    if (!config('services.stripe.secret') || !\Illuminate\Support\Facades\Schema::hasTable('annual_magazine_upgrades')) return 1;
+    $failed = 0;
+    \App\Models\AnnualMagazineUpgrade::where(function ($q) {
+        $q->where('status', 'paid')->orWhere(fn ($p) => $p->where('status', 'pending')->where(function ($p) {
+            $p->whereNotNull('checkout_session_id')->orWhereNotNull('checkout_expires_at');
+        }));
+    })->eachById(function ($change) use (&$failed) {
+        try {
+            $service = app(\App\Services\AnnualMagazineUpgradeService::class);
+            if ($change->status === 'paid') $service->process($change);
+            else {
+                $session = $change->checkout_session_id
+                    ? app(\App\Services\TrialBillingService::class)->stripe('GET', 'checkout/sessions/'.$change->checkout_session_id)
+                    : $service->checkout(\App\Models\User::findOrFail($change->user_id), $change);
+                if (($session['status'] ?? '') === 'complete') $service->confirm($session);
+                elseif (($session['status'] ?? '') === 'expired') $change->update(['status' => 'expired']);
+            }
+        } catch (\Throwable $exception) { report($exception); $failed++; }
+    });
+    return $failed ? 1 : 0;
+})->purpose('Recover annual magazine upgrades');
+
+Schedule::command('annual-magazine-upgrades:sync')->everyMinute()->withoutOverlapping();
+
 Artisan::command('scheduled-founders:sync', function () {
     if (!config('services.stripe.secret')) return 1;
     $failed = 0;
@@ -139,6 +164,24 @@ Artisan::command('founders-trial-changes:sync', function () {
 })->purpose('Recover interrupted Founders Circle trial changes');
 
 Schedule::command('founders-trial-changes:sync')->everyMinute()->withoutOverlapping();
+
+Artisan::command('paid-trial-upgrades:sync', function () {
+    if (!config('services.stripe.secret') || !\Illuminate\Support\Facades\Schema::hasTable('paid_trial_upgrades')) return 1;
+    $failed = 0;
+    \App\Models\PaidTrialUpgrade::whereIn('status', ['guarding', 'pending', 'paid'])->eachById(function ($change) use (&$failed) {
+        try {
+            $service = app(\App\Services\PaidTrialUpgradeService::class);
+            if ($change->status === 'paid') { $service->process($change); return; }
+            if (!$change->checkout_session_id) { $service->checkout($change); $change->refresh(); }
+            $session = app(\App\Services\TrialBillingService::class)->stripe('GET', 'checkout/sessions/'.$change->checkout_session_id);
+            if (($session['status'] ?? '') === 'complete') $service->confirm($session);
+            elseif (($session['status'] ?? '') === 'expired') $service->abandon(\App\Models\User::findOrFail($change->user_id), $change);
+        } catch (\Throwable $exception) { report($exception); $failed++; }
+    });
+    return $failed ? 1 : 0;
+})->purpose('Recover immediate paid trial upgrades');
+
+Schedule::command('paid-trial-upgrades:sync')->everyMinute()->withoutOverlapping();
 
 Artisan::command('upgrades:sync', function () {
     if (!config('services.stripe.secret')) { $this->error('Stripe secret key is not configured.'); return 1; }

@@ -1,8 +1,8 @@
 # Subscription plans and upgrades
 
-This guide describes the **current web application code** for Digital, Print + Digital and Founders Circle subscriptions. It is intended for the client, administrators, support staff and developers. It describes the code in this workspace as of 17 December 2026; the live site may behave differently until the relevant files and database migrations are deployed.
+This guide describes the **current web application code** for Digital, Print + Digital and Founders Circle subscriptions. It is intended for the client, administrators, support staff and developers. It describes the code in this workspace as of 18 December 2026; the live site may behave differently until the relevant files and database migrations are deployed.
 
-**Important:** Some upgrades requested previously are not yet available for paid recurring Digital subscriptions. The tables below distinguish available changes from changes that still need implementation. Older, separate subscription records can follow different rules.
+The tables below describe the recurring web flows. Older, separate subscription records can follow different rules. The December 18 upgrade changes require deployment and the new database migrations before they are available.
 
 ## 1. Plans available
 
@@ -66,19 +66,20 @@ If an annual trial starts on **15 December 2026**, the full annual price is due 
 
 The application checks whether the account has previously used a verified recurring or applicable older trial. After a trial has been used, a new subscription is generally charged immediately instead of receiving another seven-day trial. Switching the selected plan during a trial does not start a new trial.
 
-## 4. Plans changed during an unpaid monthly trial
+## 4. Plans changed during an unpaid trial
 
-The change replaces the upcoming trial charge. The original trial end date remains the same; the selected new price is due at the end of that trial. The user must consent to the new recurring price. A Print + Digital selection needs a valid delivery address; the existing address is reused when available.
+For an eligible upgrade, the member agrees to the new recurring price and pays its **full price immediately** through checkout. Once payment is verified, the original trial is canceled and the new plan starts immediately. Its first billing period is measured from the original trial start, and the next renewal is due at the end of that period. A Print + Digital selection requires a valid delivery address. No second trial is provided.
 
 | Current trial | Available change | What happens |
 | --- | --- | --- |
-| Monthly Digital | Annual Digital | Annual price is charged when the original trial ends. |
-| Monthly Digital | Annual Print + Digital | Annual price is charged when the original trial ends; print address is required. |
-| Monthly Digital | Monthly Print + Digital | Available when the new monthly price is higher; the new price is charged when the original trial ends. |
-| Monthly Print + Digital | Annual Print + Digital | Annual price is charged when the original trial ends; the saved print address is retained. |
-| Monthly Digital or Monthly Print + Digital | Monthly or annual Founders Circle | The selected Founders price is charged when the original trial ends. Founders gives digital access, not print. |
+| Monthly Digital | Annual Digital | Pay the full annual price immediately. |
+| Monthly Digital | Annual Print + Digital | Pay the full annual price immediately; a print address is required. |
+| Monthly Digital | Monthly Print + Digital | Pay the full monthly price immediately; the new monthly price must be higher. |
+| Monthly Print + Digital | Annual Print + Digital | Pay the full annual price immediately; the saved print address can be retained. |
+| Monthly Digital or Monthly Print + Digital | Monthly or annual Founders Circle | Pay the selected Founders price immediately. Founders gives digital access, not print. |
+| Annual Digital | Annual Print + Digital | Pay the full annual price immediately; a print address is required. |
 
-These options require an eligible, uncanceled trial and the relevant target plan to be active. The current recurring interface does not offer upgrades from annual trials or from a Founders Circle trial to another plan.
+These options require an eligible, uncanceled trial and an active target plan. Upgrades from a Founders Circle trial are not currently offered. A trial upgrade cannot be initiated in the final 95 minutes of the trial because the old billing schedule must be protected while checkout completes. If checkout is abandoned, the dashboard allows the member to resume it or cancel the pending change and restore the original trial. A completed payment can appear as processing while Stripe changes are reconciled. If Stripe or the scheduler remains unavailable until the trial expires, staff may need to reconcile the original subscription in Stripe.
 
 ## 5. Changes after the monthly plan has been paid
 
@@ -91,10 +92,11 @@ The application shows only eligible changes. It checks the account, existing sub
 | Monthly Digital or Monthly Print + Digital | Annual Founders Circle | **Available.** Pay the full annual amount now. Founders starts after the current paid monthly period ends. |
 | Monthly Digital | Annual Digital | **Not currently offered** in the recurring plan interface. |
 | Monthly Digital | Monthly or annual Print + Digital | **Not currently offered** after payment in the recurring plan interface. These choices may be available during an eligible trial as described above. |
-| Any annual recurring plan | Another recurring plan | **No upgrade option currently offered.** Cancel renewal and wait for paid access to end before selecting another plan. |
+| Annual Digital | Annual Print + Digital | **Available.** Review and pay the prorated price difference for the remaining paid period. The upgrade takes effect after payment and processing, retaining the existing renewal date. A delivery address is required. |
+| Other annual recurring plans | Another recurring plan | **No upgrade option currently offered.** Cancel renewal and wait for paid access to end before selecting another plan. |
 | Founders Circle, monthly or annual | Another recurring plan | **No upgrade option currently offered.** Cancel renewal and wait for paid access to end before selecting another plan. |
 
-The unavailable paid Digital changes are gaps in the current implementation, not promises that the app can already process them. The older legacy subscription upgrade code is a separate flow and should not be assumed to provide these recurring upgrades.
+The unavailable paid monthly Digital changes are gaps in the current implementation. The older legacy subscription upgrade code is a separate flow and should not be assumed to provide these recurring upgrades.
 
 ### Example: paid Print + Digital monthly to annual
 
@@ -139,7 +141,7 @@ After access ends, the member can choose another active plan. A returning accoun
 
 ## 8. What the user can see
 
-On **My Account → My Subscription**, the member can see the current plan, trial or access/renewal date, cancellation controls and eligible plan changes. Pending and scheduled changes are shown when applicable. The page also displays available saved-card information and a link to payment history.
+On **My Account → My Subscription**, the member can see the current plan, trial or access/renewal date, cancellation controls and eligible plan changes. Pending and scheduled changes are shown when applicable. The page also links to payment history.
 
 **My Library** contains reading history. Purchased Magazines is a separate dashboard tab. The standalone purchase of a printed issue is a separate flow from recurring subscriptions and does not itself provide digital subscription access.
 
@@ -147,7 +149,7 @@ On **My Account → My Subscription**, the member can see the current plan, tria
 
 This section is for the person deploying and operating the application.
 
-1. Deploy the application files and run `php artisan migrate`. The recurring upgrade tables include the migrations dated 17 December 2026. The prepaid date columns use `DATETIME` for compatibility with the MySQL configuration previously reported.
+1. Deploy the application files and run `php artisan migrate`. The recurring upgrade tables include the migrations dated 17 and 18 December 2026. The prepaid date columns use `DATETIME` for compatibility with the MySQL configuration previously reported.
 2. Configure Stripe using the application's environment settings: `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_CURRENCY` and `STRIPE_SUBSCRIPTION_WEBHOOK_SECRET`. Use credentials and a webhook secret from the same Stripe environment; do not place secrets in this document.
 3. Configure Stripe to deliver the application's subscription events to `POST /stripe/subscriptions/webhook`. The controller handles checkout completion, subscription updates, invoice payment and failure events among others. Check the code and Stripe dashboard when setting up the endpoint.
 4. Run Laravel's scheduler every minute, typically by invoking `php artisan schedule:run` from the server scheduler. The scheduled jobs reconcile recurring subscriptions and interrupted upgrade operations.
@@ -160,8 +162,8 @@ The existing admin Subscription List controller reads the older `subscriptions` 
 - Plan setup: `app/Http/Controllers/Admin/PlanController.php` and `app/Http/Controllers/Admin/FoundersCircleSettingController.php`.
 - Trial and billing dates: `app/Support/RecurringBillingSchedule.php` and `app/Services/ReturningSubscriberCheckout.php`.
 - Recurring plans: `app/Services/MagazineRecurringService.php` and `app/Services/FoundersCircleService.php`.
-- Trial changes: `app/Services/RecurringTrialUpgradeService.php` and `app/Services/FoundersTrialChangeService.php`.
-- Paid changes: `app/Services/PrepaidMagazineChangeService.php`, `app/Services/ScheduledFoundersUpgradeService.php` and `app/Services/PrepaidFoundersChangeService.php`.
+- Trial changes: `app/Services/PaidTrialUpgradeService.php`.
+- Paid changes: `app/Services/AnnualMagazineUpgradeService.php`, `app/Services/PrepaidMagazineChangeService.php`, `app/Services/ScheduledFoundersUpgradeService.php` and `app/Services/PrepaidFoundersChangeService.php`.
 - Access and display: `app/Models/User.php`, `app/Http/Controllers/UserDashboardController.php` and `resources/views/partials/account-summary.blade.php`.
 - Webhook and recovery: `app/Http/Controllers/TrialBillingController.php` and `routes/console.php`.
 

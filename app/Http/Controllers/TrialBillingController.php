@@ -59,6 +59,14 @@ class TrialBillingController extends Controller
         $event = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $object = $event['data']['object'] ?? [];
         $type = $event['type'] ?? '';
+        if ($type === 'checkout.session.completed' && ($object['metadata']['purchase_type'] ?? '') === 'paid_trial_upgrade') {
+            app(\App\Services\PaidTrialUpgradeService::class)->confirm($billing->stripe('GET', 'checkout/sessions/'.$object['id']));
+            return response()->json(['received' => true]);
+        }
+        if ($type === 'checkout.session.completed' && ($object['metadata']['purchase_type'] ?? '') === 'annual_magazine_upgrade') {
+            app(\App\Services\AnnualMagazineUpgradeService::class)->confirm($billing->stripe('GET', 'checkout/sessions/'.$object['id']));
+            return response()->json(['received' => true]);
+        }
         if ($type === 'checkout.session.completed' && ($object['metadata']['purchase_type'] ?? '') === 'prepaid_magazine_change') {
             app(\App\Services\PrepaidMagazineChangeService::class)->confirm($billing->stripe('GET', 'checkout/sessions/'.$object['id']));
             return response()->json(['received' => true]);

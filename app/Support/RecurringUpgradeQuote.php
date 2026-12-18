@@ -29,7 +29,9 @@ class RecurringUpgradeQuote
         }
 
         if ($trialing) {
-            return ['mode' => 'trial_change', 'amount_due_now' => 0, 'next_amount' => $targetAmount, 'effective_at' => $now];
+            return ['mode' => 'trial_change', 'amount_due_now' => $targetAmount, 'next_amount' => $targetAmount,
+                'effective_at' => $now, 'period_start' => $periodStart,
+                'period_end' => $targetInterval === 'month' ? $periodStart->addMonthNoOverflow() : $periodStart->addYearNoOverflow()];
         }
         if ($currentInterval === 'month' && $targetInterval === 'year') {
             return ['mode' => 'scheduled', 'amount_due_now' => $targetAmount, 'next_amount' => $targetAmount, 'effective_at' => $periodEnd];

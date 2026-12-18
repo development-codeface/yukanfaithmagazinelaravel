@@ -41,7 +41,7 @@
         <h1>{{ $quote['to_type'] === 'print' ? 'Switch to Print' : 'Upgrade to Digital + Print' }}</h1>
         <p>{{ $quote['plan_name'] }} &middot; Current format: {{ ucfirst($quote['from_type']) }}</p>
     </header>
-    @if($errors->any())<div class="alert alert-danger" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
+    @include('partials.subscription-alerts')
     <div class="upgrade-grid">
         <section class="upgrade-card" aria-labelledby="upgrade-summary-heading">
             <h2 id="upgrade-summary-heading">Payment summary</h2>
@@ -57,7 +57,7 @@
         <section class="upgrade-card" aria-labelledby="delivery-heading">
             <h2 id="delivery-heading">Print delivery address</h2>
             <p class="intro">Tell us where to deliver your magazine.</p>
-            <form method="POST" action="{{ route('user.upgrades.checkout', $subscription) }}" onsubmit="return confirm('Do you want to continue with this upgrade? Please review the price and billing details.')">
+            <form method="POST" action="{{ route('user.upgrades.checkout', $subscription) }}" data-confirm-upgrade>
                 @csrf
                 <input type="hidden" name="target" value="{{ $quote['to_type'] }}">
                 @if(!$pending && (float) $subscription->plan->support_amount > 0)

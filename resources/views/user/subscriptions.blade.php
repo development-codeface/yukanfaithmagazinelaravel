@@ -2,7 +2,7 @@
 @section('title', 'Subscriptions & Magazines')
 @section('content')
     @php
-        $canChangeTrialToFounders = isset($magazineEnrollment) && !$foundersEnrollment && !$subscription
+        $canChangeTrialToFounders = isset($magazineEnrollment) && !$paidTrialUpgrade && !$foundersEnrollment && !$subscription
             && $foundersSetting?->is_active && \Illuminate\Support\Facades\Schema::hasTable('founders_trial_changes')
             && $magazineEnrollment->status === 'trialing' && !$magazineEnrollment->cancel_requested
             && $magazineEnrollment->interval === 'month' && in_array($magazineEnrollment->delivery_type, ['digital', 'both'], true)
@@ -10,10 +10,10 @@
             && $magazineEnrollment->stripe_schedule_id && $magazineEnrollment->stripe_subscription_id
             && $magazineEnrollment->trial_ends_at?->isFuture()
             && !\App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->exists();
-        $hasTrialUpgradeTargets = isset($magazineEnrollment) && $magazineEnrollment->status === 'trialing'
+        $hasTrialUpgradeTargets = isset($magazineEnrollment) && !$paidTrialUpgrade && $magazineEnrollment->status === 'trialing'
             && !$magazineEnrollment->cancel_requested && $magazineEnrollment->stripe_schedule_id
             && $magazineEnrollment->stripe_subscription_id && $magazineEnrollment->starts_at
-            && $magazineEnrollment->trial_ends_at?->isFuture() && $magazineEnrollment->interval === 'month'
+            && $magazineEnrollment->trial_ends_at?->isFuture()
             && !\App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->where('amount_minor', '>', 0)->exists()
             && in_array($magazineEnrollment->delivery_type, ['digital', 'both'], true)
             && $plans->contains(function ($plan) use ($magazineEnrollment) {
@@ -21,9 +21,11 @@
                     return false;
                 }
                 foreach ($plan->prices() as $type => $price) {
-                    if (($magazineEnrollment->delivery_type === 'digital' && in_array($type, ['digital', 'both'], true)
+                    if (($magazineEnrollment->interval === 'month' && $magazineEnrollment->delivery_type === 'digital' && in_array($type, ['digital', 'both'], true)
                             && ($plan->duration_type === 'years' || ($type === 'both' && (int) round((float) $price * 100) > $magazineEnrollment->amount_minor)))
-                        || ($magazineEnrollment->delivery_type === 'both' && $type === 'both' && $plan->duration_type === 'years')) {
+                        || ($magazineEnrollment->interval === 'month' && $magazineEnrollment->delivery_type === 'both' && $type === 'both' && $plan->duration_type === 'years')
+                        || ($magazineEnrollment->interval === 'year' && $magazineEnrollment->delivery_type === 'digital'
+                            && $type === 'both' && $plan->duration_type === 'years' && (int) round((float) $price * 100) > $magazineEnrollment->amount_minor)) {
                         return true;
                     }
                 }
@@ -33,19 +35,7 @@
     @endphp
     <div class="pricing-page">
         <div class="container">
-            @if (session('success'))
-                <div class="alert alert-success">{{ session('success') }}</div>
-            @endif
-            @if (session('error'))
-                <div class="alert alert-danger">{{ session('error') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="alert alert-danger" role="alert">
-                    @foreach ($errors->all() as $error)
-                        <p class="mb-1">{{ $error }}</p>
-                    @endforeach
-                </div>
-            @endif
+            @include('partials.subscription-alerts')
             @auth
                 <nav class="dashboard-tabs" role="tablist" aria-label="Account sections">
                     <button type="button" role="tab" id="tab-subscription" aria-controls="panel-subscription"
@@ -229,7 +219,11 @@
                                                     <div class="selector-details">
                                                         <div class="plan-rich-description"><ul><li>Includes digital magazine access and supports our mission.</li></ul></div>
                                                         @auth
-                                                            @if ($scheduledFoundersChange)
+                                                            @if($paidTrialUpgrade)
+                                                                <p>Your trial upgrade is being processed. Review its status above before choosing another plan.</p>
+                                                            @elseif($annualMagazineUpgrade)
+                                                                <p>Complete or cancel your annual upgrade before choosing another plan.</p>
+                                                            @elseif ($scheduledFoundersChange)
                                                                 <p>@if($scheduledFoundersChange->status === 'canceling') Cancellation of your scheduled Founders Circle change is pending. @else A Founders Circle change is {{ $scheduledFoundersChange->status === 'scheduled' ? 'scheduled' : 'being processed' }} for {{ $scheduledFoundersChange->starts_at?->format('d M Y') }}. @endif Your current access continues until then.</p>
                                                             @elseif($prepaidFoundersChange)
                                                                 @if($prepaidFoundersChange->status === 'pending' && $interval === 'year')
@@ -257,13 +251,16 @@
                                                                         Circle subscription before choosing another period.</p>
                                                                 @endif
                                                             @elseif($canChangeTrialToFounders && $amount > 0)
-                                                                <p>Your trial still ends on {{ $magazineEnrollment->trial_ends_at->format('d M Y') }}. Founders Circle replaces your current trial plan and includes digital access.</p>
+                                                                @php
+                                                                    $foundersTrialRenewal = \App\Support\RecurringBillingSchedule::forStart(\Carbon\CarbonImmutable::instance($magazineEnrollment->starts_at), $interval)['first_renewal'];
+                                                                @endphp
+                                                                <p>Pay the full Founders Circle price now. Your trial ends and Founders Circle becomes active after payment. Its first billing period begins on {{ $magazineEnrollment->starts_at->format('d M Y') }}.</p>
                                                                 <form method="POST" action="{{ route('user.founders.trial-change', $magazineEnrollment) }}">
                                                                     @csrf
                                                                     <input type="hidden" name="interval" value="{{ $interval }}">
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to be charged USD {{ number_format($amount / 100, 2) }} when my trial ends, then every {{ $interval }} until I cancel.</label>
-                                                                    <button class="btn btn-dark" type="submit">Change trial to Founders Circle</button>
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic renewal on {{ $foundersTrialRenewal->format('d M Y') }}, then every {{ $interval }} until I cancel.</label>
+                                                                    <button class="btn btn-dark" type="submit">Upgrade</button>
                                                                 </form>
                                                             @elseif($interval === 'month' && $canScheduleFoundersChange)
                                                                 <p>Your current plan continues until {{ $magazineEnrollment->period_ends_at->format('d M Y') }}. Its renewal will be canceled and Founders Circle begins then, subject to successful payment.</p>
@@ -357,14 +354,6 @@
         </form>
     </dialog>
     <script>
-        document.addEventListener('submit', function (event) {
-            const form = event.target;
-            if (!(form instanceof HTMLFormElement) || form.id === 'delivery-form') return;
-            const path = new URL(form.action, location.href).pathname;
-            const cancel = /cancel/.test(path);
-            const upgrade = /upgrade|trial-change|\/prepaid(?:\/|$)/.test(path);
-            if ((cancel || upgrade) && !window.confirm(cancel ? 'Do you want to cancel this plan or scheduled change? Check the dates shown on your account.' : 'Do you want to continue with this plan change? Please review the price and billing dates shown.')) { event.preventDefault(); event.stopImmediatePropagation(); }
-        }, true);
         (() => {
             const tablist = document.querySelector('.dashboard-tabs');
             if (!tablist) return;

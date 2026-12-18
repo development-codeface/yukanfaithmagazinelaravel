@@ -177,6 +177,18 @@ class MagazineRecurringService
         DB::transaction(function () use ($enrollment) {
             $enrollment = RecurringEnrollment::lockForUpdate()->findOrFail($enrollment->id);
             if ($enrollment->cancel_requested) return;
+            if (\Illuminate\Support\Facades\Schema::hasTable('paid_trial_upgrades')) {
+                $change = \App\Models\PaidTrialUpgrade::where('source_enrollment_id', $enrollment->id)->whereIn('status', ['guarding', 'pending', 'paid'])->first();
+                if ($change) {
+                    abort_if($change->status === 'paid', 422, 'Your paid upgrade is being processed. Cancel the new plan after it is active.');
+                    app(PaidTrialUpgradeService::class)->abandon($enrollment->user, $change);
+                }
+            }
+            if (\Illuminate\Support\Facades\Schema::hasTable('annual_magazine_upgrades')) {
+                $upgrade = \App\Models\AnnualMagazineUpgrade::where('enrollment_id', $enrollment->id)->whereIn('status', ['pending', 'paid'])->first();
+                if ($upgrade && $upgrade->status === 'pending') app(AnnualMagazineUpgradeService::class)->cancelPending($enrollment->user, $upgrade);
+                elseif ($upgrade) abort(422, 'Your upgrade payment is being processed. Please try canceling after the upgrade completes.');
+            }
             if (\Illuminate\Support\Facades\Schema::hasTable('prepaid_magazine_changes')) {
                 $pending = \App\Models\PrepaidMagazineChange::where('source_enrollment_id', $enrollment->id)->where('status', 'pending')->first();
                 if ($pending) app(PrepaidMagazineChangeService::class)->cancelPending($enrollment->user, $pending);
@@ -333,6 +345,11 @@ class MagazineRecurringService
         if (!$enrollment || ($invoice['status'] ?? null) !== 'paid' || (int) ($invoice['amount_paid'] ?? 0) === 0) return;
         $invoiceSubscription = $invoice['subscription'] ?? $invoice['parent']['subscription_details']['subscription'] ?? null;
         if (is_array($invoiceSubscription)) $invoiceSubscription = $invoiceSubscription['id'];
+        // Historical invoices keep their original price after a plan upgrade.
+        // Already recorded invoices have been verified when first processed.
+        if (RecurringPayment::where('stripe_invoice_id', $invoice['id'] ?? '')->where('recurring_enrollment_id', $enrollment->id)
+            ->where('amount_minor', (int) $invoice['amount_paid'])->where('currency', strtolower($invoice['currency'] ?? ''))->exists()
+            && $invoiceSubscription === $enrollment->stripe_subscription_id) return;
         abort_unless($invoiceSubscription === $enrollment->stripe_subscription_id && strtolower($invoice['currency'] ?? '') === $enrollment->currency
             && (int) $invoice['amount_paid'] === $enrollment->amount_minor && str_starts_with($invoice['id'] ?? '', 'in_'), 422, 'Unexpected magazine invoice.');
         $lineStart = null;

@@ -59,6 +59,12 @@ class UserDashboardController extends Controller
             : null;
         $prepaidMagazineTarget = $prepaidMagazineChange?->target_enrollment_id
             ? \App\Models\RecurringEnrollment::find($prepaidMagazineChange->target_enrollment_id) : null;
+        $annualMagazineUpgrade = $magazineEnrollment && \Illuminate\Support\Facades\Schema::hasTable('annual_magazine_upgrades')
+            ? \App\Models\AnnualMagazineUpgrade::where('enrollment_id', $magazineEnrollment->id)
+                ->whereIn('status', ['pending', 'paid'])->latest()->first() : null;
+        $paidTrialUpgrade = $request->user() && \Illuminate\Support\Facades\Schema::hasTable('paid_trial_upgrades')
+            ? \App\Models\PaidTrialUpgrade::where('user_id', $request->user()->id)
+                ->whereIn('status', ['guarding', 'pending', 'paid'])->latest()->first() : null;
         $canPrepayAnnualMagazine = $magazineEnrollment && !$foundersEnrollment && !$subscription
             && !$scheduledFoundersChange && !$prepaidFoundersChange && !$prepaidMagazineChange
             && \Illuminate\Support\Facades\Schema::hasTable('prepaid_magazine_changes')
@@ -85,6 +91,19 @@ class UserDashboardController extends Controller
             && (int) $plan->duration === 1 && $plan->duration_type === 'years'
             && isset($plan->prices()['both'])) : null;
         $canPrepayAnnualMagazine = $canPrepayAnnualMagazine && $annualMagazineUpgradePlan !== null;
+        $annualPrintUpgradePlans = collect();
+        if ($magazineEnrollment && !$foundersEnrollment && !$subscription && !$scheduledFoundersChange && !$prepaidFoundersChange && !$prepaidMagazineChange
+            && \Illuminate\Support\Facades\Schema::hasTable('annual_magazine_upgrades')
+            && $magazineEnrollment->interval === 'year' && $magazineEnrollment->delivery_type === 'digital'
+            && $magazineEnrollment->status === 'active' && !$magazineEnrollment->cancel_requested
+            && strtolower($magazineEnrollment->currency) === 'usd' && $magazineEnrollment->stripe_subscription_id
+            && $magazineEnrollment->starts_at && $magazineEnrollment->period_ends_at?->isFuture()
+            && (!$annualMagazineUpgrade || $annualMagazineUpgrade->status === 'pending') && !$paidTrialUpgrade
+            && \App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->where('amount_minor', '>', 0)->exists()) {
+            $annualPrintUpgradePlans = $plans->filter(fn ($plan) => !$plan->isTrial() && (int) $plan->duration === 1
+                && $plan->duration_type === 'years' && isset($plan->prices()['both'])
+                && (int) round((float) $plan->prices()['both'] * 100) > $magazineEnrollment->amount_minor);
+        }
         $trialEnrollment = $request->user() ? \App\Models\TrialEnrollment::where('user_id', $request->user()->id)->first() : null;
         $trialAnnualPaid = $trialEnrollment && Subscription::where('user_id', $request->user()->id)
             ->where('transaction_id', 'like', 'trialinvoice_'.$trialEnrollment->id.'_%')
@@ -104,7 +123,7 @@ class UserDashboardController extends Controller
         }
         $selectedMagazineCanRead = $selectedMagazine && $request->user()?->canReadMagazine($selectedMagazine);
 
-        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory', 'foundersEnrollment', 'magazineEnrollment', 'foundersSetting', 'savedCards', 'savedCardsUnavailable', 'trialEligible', 'scheduledFoundersChange', 'prepaidFoundersChange', 'prepaidFoundersTarget', 'canScheduleFoundersChange', 'prepaidMagazineChange', 'prepaidMagazineTarget', 'canPrepayAnnualMagazine', 'annualMagazineUpgradePlan'));
+        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory', 'foundersEnrollment', 'magazineEnrollment', 'foundersSetting', 'savedCards', 'savedCardsUnavailable', 'trialEligible', 'scheduledFoundersChange', 'prepaidFoundersChange', 'prepaidFoundersTarget', 'canScheduleFoundersChange', 'prepaidMagazineChange', 'prepaidMagazineTarget', 'canPrepayAnnualMagazine', 'annualMagazineUpgradePlan', 'annualPrintUpgradePlans', 'annualMagazineUpgrade', 'paidTrialUpgrade'));
     }
 
     public function subscribe(Request $request, Plan $plan)

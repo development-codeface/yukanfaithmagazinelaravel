@@ -150,6 +150,10 @@ Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
     Route::post('/magazine-subscription/{enrollment}/prepaid', [\App\Http\Controllers\PrepaidMagazineChangeController::class, 'start'])->name('magazine.prepaid.start');
     Route::get('/magazine-subscription/prepaid/success', [\App\Http\Controllers\PrepaidMagazineChangeController::class, 'success'])->name('magazine.prepaid.success');
     Route::post('/magazine-subscription/prepaid/{change}/cancel', [\App\Http\Controllers\PrepaidMagazineChangeController::class, 'cancelPending'])->name('magazine.prepaid.cancel');
+    Route::post('/magazine-subscription/{enrollment}/annual-upgrade', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'prepare'])->name('magazine.annual-upgrade.prepare');
+    Route::post('/magazine-subscription/annual-upgrade/{upgrade}/checkout', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'checkout'])->name('magazine.annual-upgrade.checkout');
+    Route::post('/magazine-subscription/annual-upgrade/{upgrade}/cancel', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'cancelPending'])->name('magazine.annual-upgrade.cancel');
+    Route::get('/magazine-subscription/annual-upgrade/success', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'success'])->name('magazine.annual-upgrade.success');
     Route::post('/founders-circle/{enrollment}/cancel', [\App\Http\Controllers\FoundersCircleController::class, 'cancel'])->name('founders.cancel');
     Route::post('/membership/founders-upgrade', [\App\Http\Controllers\ScheduledFoundersUpgradeController::class, 'store'])->name('membership.founders-upgrade');
     Route::post('/membership/founders-upgrade/{change}/cancel', [\App\Http\Controllers\ScheduledFoundersUpgradeController::class, 'cancel'])->name('membership.founders-upgrade.cancel');
@@ -161,6 +165,10 @@ Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
     Route::get('/subscribe/stripe/cancel', [UserDashboardController::class, 'stripeCancel'])->name('subscribe.cancel');
     Route::post('/magazine-subscription/{enrollment}/cancel', [\App\Http\Controllers\MagazineRecurringController::class, 'cancel'])->name('magazine-subscription.cancel');
     Route::post('/magazine-subscription/{enrollment}/trial-upgrade', [\App\Http\Controllers\RecurringTrialUpgradeController::class, 'store'])->name('recurring-upgrade.trial');
+    Route::post('/trial-upgrades/{change}/resume', [\App\Http\Controllers\PaidTrialUpgradeController::class, 'resume'])->name('paid-trial.resume');
+    Route::post('/trial-upgrades/{change}/abandon', [\App\Http\Controllers\PaidTrialUpgradeController::class, 'abandon'])->name('paid-trial.abandon');
+    Route::get('/trial-upgrades/checkout/success', [\App\Http\Controllers\PaidTrialUpgradeController::class, 'success'])->name('paid-trial.success');
+    Route::get('/trial-upgrades/checkout/cancel', [\App\Http\Controllers\PaidTrialUpgradeController::class, 'canceled'])->name('paid-trial.cancel');
     Route::post('/article/{article}/purchase', [UserDashboardController::class, 'purchaseArticle'])->name('article.purchase');
     Route::get('/article/{article}', [UserDashboardController::class, 'article'])->name('article');
     Route::post('/article/{article}/reading-progress', [\App\Http\Controllers\ReadingHistoryController::class, 'updateArticle'])->middleware('throttle:30,1')->name('article.reading-progress');
