@@ -1,7 +1,7 @@
 <section id="magazines" class="purchased-magazines" aria-labelledby="library-title">
-    <header class="purchased-heading">
+    <header class="subscription-dashboard-heading">
         <h2 id="library-title">Purchased magazines</h2>
-        <p>Your purchased magazines will appear here.</p>
+<p >Your purchased magazines will appear here.</p>
     </header>
 
     <div class="purchased-list">
@@ -53,7 +53,7 @@
                 </div>
             </article>
         @empty
-            <p class="text-muted purchased-empty">Your purchased magazines will appear here.</p>
+            {{-- <p class="text-muted purchased-empty">Your purchased magazines will appear here.</p> --}}
         @endforelse
     </div>
 </section>

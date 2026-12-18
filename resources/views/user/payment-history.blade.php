@@ -23,15 +23,18 @@
         }
 
         .history-heading h1 {
-            font-size: 33px;
-            font-weight: 600;
-text-transform: uppercase;
-            margin-bottom: 8px;
+            margin: 0 0 3px;
+    font-size: 30px;
+    color: #213f61;
+    text-transform: capitalize;
+    font-weight: 600;
+    letter-spacing: -.5px;
         }
 
         .history-heading p {
-            color: #746663;
-            margin: 0;
+              margin: 10px 0 0;
+    color: #627184;
+    font-size: 14px;
         }
 
         .history-card {
@@ -94,7 +97,7 @@ text-transform: uppercase;
         }
 
         .history-amount {
-            font-weight: 700;
+            font-weight: 600;
             white-space: nowrap;
         }
 
@@ -134,12 +137,15 @@ text-transform: uppercase;
         }
 
         .history-empty h3 {
-            font-size: 1.1rem;
-            font-weight: 700;
+            font-size: 18px;
+text-transform: capitalize;
+color: #213f61;
+            font-weight: 600;
         }
 
         .history-empty p {
-            color: #746663;
+color: #627184;
+            font-size: 16px;
             margin: 0;
         }
 
@@ -166,12 +172,12 @@ text-transform: uppercase;
     <div class="history-page">
         <div class="container">
             <header class="history-heading">
-                <p class="eyebrow">My account</p>
+                {{-- <p class="eyebrow">My account</p> --}}
                 <h1>Payment History</h1>
                 <p>View your successful subscription, magazine, article, and apparel payments.</p>
             </header>
             <section class="history-card" aria-labelledby="history-heading">
-                
+
                 @if ($payments->count())
                     <div class="table-responsive">
                         <table class="table history-table">

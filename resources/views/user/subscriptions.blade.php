@@ -100,13 +100,13 @@
                             in_array($trialEnrollment->status, ['pending', 'trialing']))
                         <p class="small text-muted">Choosing another package automatically cancels trial auto-debit.</p>
                     @endif
-                    <div class="pricing-section-heading">
+                    {{-- <div class="pricing-section-heading">
                         <div>
                             <h2>Choose your plan</h2>
                             <p class="pricing-subtitle">Get unlimited access to all magazines.</p>
                         </div>
 
-                    </div>
+                    </div> --}}
                     @php
                         $paidPlans = $plans->filter(fn($plan) => !$plan->isTrial() && count($plan->prices()));
                         $availableFormats = collect(['digital', 'both'])->filter(
@@ -492,6 +492,31 @@
 @endsection
 @push('styles')
     <style>
+        .subscription-flash-alert {
+            position: absolute;
+            top: 20px;
+            right: 60px;
+            z-index: 1080;
+            width: max-content;
+            max-width: calc(100vw - 40px);
+            padding: 12px 42px 12px 16px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .14);
+        }
+
+        .subscription-flash-alert-close {
+            position: absolute;
+            top: 50%;
+            right: 12px;
+            transform: translateY(-50%);
+            border: 0;
+            padding: 0;
+            background: transparent;
+            color: inherit;
+            font-size: 22px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
         .dashboard-tabs {
             display: flex;
             flex-wrap: wrap;
@@ -530,15 +555,18 @@
             margin: 0 0 22px;
         }
 
-        .subscription-dashboard-heading h1 {
+        .subscription-dashboard-heading h1,
+        .subscription-dashboard-heading h2 {
             margin: 0 0 3px;
             font-size: 30px;
+            color: #213f61;
+            text-transform: capitalize;
             font-weight: 600;
-            letter-spacing: 0px;
+            letter-spacing: 0;
         }
 
         .subscription-dashboard-heading p {
-            margin: 0;
+            margin: 10px 0 0;
             color: #627184;
             font-size: 14px;
         }
@@ -558,7 +586,7 @@
         }
 
         .current-plan-card {
-            padding: 20px 22px;
+            padding: 30px;
             color: #fff;
             background: #213f61;
             border-color: #213f61;
@@ -568,13 +596,14 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 13px;
+            font-size: 14px;
+text-transform: capitalize;
             font-weight: 600;
         }
 
         .plan-status {
-            border-radius: 0px;
-            padding: 4px 11px;
+            border-radius: 50px;
+            padding: 6px 13px;
             color: #176342;
             background: #d8f5e6;
             font-size: 11px;
@@ -594,10 +623,11 @@
         }
 
         .current-plan-main h2 {
-            margin: 0 0 2px;
-            color: #fff;
-            font-size: 25px;
-            font-weight: 650;
+                margin: 0 0 2px;
+    color: #fff;
+    text-transform: capitalize;
+    font-size: 25px;
+    font-weight: 600;
         }
 
         .current-plan-main p {
@@ -608,6 +638,7 @@
 
         .current-plan-main>strong {
             flex: none;
+            font-weight: 600;
             color: #fff;
             font-size: 24px;
         }
@@ -631,6 +662,8 @@
         .current-plan-bottom span strong {
             display: block;
             margin-top: 2px;
+text-transform: capitalize;
+font-weight: 600 !important;
             color: #fff;
             font-size: 15px;
         }
@@ -653,14 +686,14 @@
         }
 
 .account-summary .btn.btn-outline-light{
- color: #213f61;
+ color: #ffffff;
     max-width: fit-content;
     padding: 12px 16px;
     border-radius: 0px;
     text-transform: uppercase;
     font-size: 13px;
     font-weight: 600;
-border: 1px solid #213f61;
+border: 1px solid #ffffff;
     letter-spacing: 1px;
 }
 
@@ -670,14 +703,15 @@ border: 1px solid #213f61;
     border-color: #e89145;
 }
         .payment-method-card {
-            padding: 20px;
+            padding: 30px;
         }
 
         .payment-method-card h2 {
-            margin: 0 0 25px;
-            color: #213f61;
-            font-size: 17px;
-            font-weight: 700;
+               margin: 0 0 25px;
+    color: #213f61;
+    font-size: 18px;
+    text-transform: capitalize;
+    font-weight: 600;
         }
 
         .saved-card-details {
@@ -752,12 +786,13 @@ border-color: #e89145;
         }
 
         .billing-history-card h2 {
-            margin: 0;
-            padding: 14px 20px;
-            border-bottom: 1px solid #dce2e8;
-            color: #213f61;
-            font-size: 16px;
-            font-weight: 700;
+                margin: 0;
+    padding: 14px 20px;
+    border-bottom: 1px solid #dce2e8;
+    color: #213f61;
+    font-size: 18px;
+    text-transform: capitalize;
+    font-weight: 600;
         }
 
         .billing-history-card table {
@@ -842,6 +877,7 @@ border-color: #e89145;
         }
 
         .pricing-page {
+            position: relative;
             padding: 48px 0 72px;
             background: #f5f5f5;
             color: #171d35;
@@ -1229,8 +1265,10 @@ margin-top: 20px;
         .subscription-cover {
             display: block;
             width: 100%;
-            height: auto;
+            /* height: 350px; */
             box-shadow: 0 8px 22px rgba(28, 47, 67, .12);
+            object-fit: cover;
+            background-size: cover;
         }
 
         .subscription-benefits {
@@ -1240,12 +1278,12 @@ margin-top: 20px;
         }
 
         .subscription-benefits h3 {
-            font-size: 13px;
-            font-weight: 700;
-            letter-spacing: .12em;
-            text-transform: uppercase;
-            margin: 0 0 24px;
-            color: #213f61;
+                font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: capitalize;
+    margin: 0 0 24px;
+    color: #213f61;
         }
 
         .subscription-benefit {
@@ -1264,7 +1302,9 @@ margin-top: 20px;
 
         .subscription-benefit strong {
             display: block;
-            color: #18243b;
+            color: #213f61;
+text-transform: capitalize;
+font-weight: 600;
             font-size: 15px;
         }
 
@@ -1369,6 +1409,10 @@ margin-top: 20px;
                 gap: 16px;
             }
 
+            .subscription-cover {
+                height: 225px;
+            }
+
             .subscription-benefits {
                 margin-top: 0;
                 padding: 18px;
@@ -1382,16 +1426,23 @@ margin-top: 20px;
 
             .subscription-cover {
                 max-width: 200px;
+                height: 250px;
             }
         }
 
         .plan-selector h3 {
-            color: #18243b;
-            font-size: 25px;
-            font-weight: 700;
-            margin: 0 0 24px;
+                color: #213f61;
+    font-size: 25px;
+    text-transform: capitalize;
+    font-weight: 600;
+    margin: 0 0 10px;
         }
 
+.plan-selector p.text-muted{
+max-width: 720px;
+color: #5e6872 !important;
+margin-bottom: 20px;
+}
         .selector-format-fieldset {
             border: 0;
             padding: 0;
@@ -1400,11 +1451,13 @@ margin-top: 20px;
         }
 
         .selector-format-fieldset legend {
-            float: none;
-            width: auto;
-            font-size: 15px;
-            font-weight: 600;
-            margin-bottom: 10px;
+                float: none;
+    width: auto;
+    font-size: 18px;
+    color: #213f61;
+    text-transform: capitalize;
+    font-weight: 600;
+    margin-bottom: 15px;
         }
 
         .selector-formats {
@@ -1423,7 +1476,7 @@ margin-top: 20px;
         .selector-format {
             display: flex;
             align-items: flex-start;
-            gap: 12px;
+            gap: 8px;
             padding: 20px;
             cursor: pointer;
             margin: 0;
@@ -1438,7 +1491,7 @@ margin-top: 20px;
         .selector-format input,
         .selector-choice input {
             accent-color: #c56a28;
-            margin-top: 5px;
+            margin-top: 8px;
             flex: none;
         }
 
@@ -1449,7 +1502,8 @@ margin-top: 20px;
 
         .selector-format strong {
             font-size: 20px;
-            color: #18243b;
+font-weight: 600;
+            color: #213f61;
         }
 
         .selector-format small {
@@ -1458,9 +1512,11 @@ margin-top: 20px;
         }
 
         .selector-periods h4 {
-            font-size: 16px;
-            font-weight: 700;
-            margin: 0 0 12px;
+                font-size: 18px;
+    color: #213f61;
+    text-transform: capitalize;
+    font-weight: 600;
+    margin: 0 0 12px;
         }
 
         .selector-choice {
@@ -1469,7 +1525,7 @@ margin-top: 20px;
 
         .selector-choice-label {
             display: flex;
-            gap: 14px;
+            gap: 8px;
             align-items: flex-start;
             padding: 18px 20px;
             margin: 0;
@@ -1477,23 +1533,23 @@ margin-top: 20px;
         }
 
         .selector-choice-name {
-            flex: 1;
-            color: #18243b;
-            font-size: 19px;
-            font-weight: 700;
+                flex: 1;
+    color: #213f61;
+    font-size: 19px;
+    font-weight: 600;
         }
 
         .selector-choice-name small {
             display: block;
             color: #697580;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 400;
         }
 
         .selector-choice-price {
-            color: #18243b;
-            font-weight: 700;
-            white-space: nowrap;
+                color: #213f61;
+    font-weight: 600;
+    white-space: nowrap;
         }
 
         .selector-details {
@@ -1502,14 +1558,20 @@ margin-top: 20px;
         }
 
         .selector-details .btn {
-                border-radius: 0px;
+               border-radius: 0px;
+    font-size: 13px;
+    font-weight: 600;
     text-transform: uppercase;
-    padding: 11px 16px;
+    padding: 12px 16px;
     letter-spacing: 1px;
     background: #213f61;
     border-color: #213f61;
         }
-
+.selector-details .btn:hover{
+    background: #e89145;
+    color: #ffffff;
+    border-color: #e89145;
+}
         .trial-plans {
             margin-top: 24px;
             max-width: 600px;
@@ -1654,6 +1716,7 @@ margin-top: 20px;
 
         .plan-rich-description p {
             margin: 0 0 8px;
+    font-size: 15px;
         }
         .plan-rich-description > p { position: relative; padding-left: 18px; }
         .plan-rich-description > p::before { content: '\2022'; position: absolute; left: 0; color: #213f61; font-weight: 700; }
@@ -1668,6 +1731,7 @@ margin-top: 20px;
 
         .plan-rich-description ul li, .plan-rich-description ol li {
             position: relative;
+font-size: 15px;
             padding-left: 18px;
             margin: 7px 0;
         }
@@ -1956,7 +2020,7 @@ color: #ffffff !important;
         .purchased-button--secondary { color: #4b5159; border-color: #d8dde2; background: #fff; }
         .purchased-button:hover { color: #fff; border-color: #e89145; background: #e89145; }
         .purchased-access-note { margin-right: auto; align-self: center; color: #6d7783; font-size: 12px; }
-        .purchased-empty { padding: 24px 0; }
+        /* .purchased-empty { padding: 24px 0; } */
 
         @media(max-width:700px) {
             .purchased-card { grid-template-columns: minmax(95px, 34%) minmax(0, 1fr); gap: 14px; }

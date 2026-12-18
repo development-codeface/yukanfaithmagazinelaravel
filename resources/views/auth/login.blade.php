@@ -174,18 +174,20 @@
             .reader-login-eyebrow {
                 margin: 0 0 12px;
                 color: #e78b3b;
-                font-size: 12px;
-                font-weight: 700;
+                font-size: 14px;
+                font-weight: 600;
                 letter-spacing: 0;
                 text-transform: uppercase;
             }
 
             .reader-login-hero-content p {
                 color: #e88b3b;
+font-size: 17px;
+
             }
 
             .reader-login-hero-content h1 {
-                    margin: 0;
+                margin: 0;
     /* max-width: 560px; */
     color: #fff;
     font-size: clamp(34px, 5vw, 64px);
@@ -216,17 +218,18 @@
             }
 
             .reader-login-header h2 {
-                margin: 0 0 10px;
-                color: #201918;
-                font-size: 34px;
-                line-height: 1.12;
-                font-weight: 500;
-                letter-spacing: 0;
+                    margin: 0 0 10px;
+    text-transform: capitalize;
+    color: #213f61;
+    font-size: 34px;
+    line-height: 1.12;
+    font-weight: 600;
+    letter-spacing: 0;
             }
 
             .reader-login-header p:not(.reader-login-eyebrow) {
                 margin: 0;
-                color: #6e625d;
+                color: #536477;
                 font-size: 15px;
                 line-height: 1.7;
             }
@@ -311,7 +314,7 @@
             .reader-login-alt a {
                 color: #213f61;
                 font-size: 14px;
-                font-weight: 500;
+                font-weight: 600;
                 text-decoration: none;
             }
 
@@ -327,7 +330,7 @@
     background: #213f61;
     padding: 12px 20px;
     color: #fff;
-    font-size: 17px;
+    font-size: 14px;
 text-transform: uppercase;
 letter-spacing: 1px;
     font-weight: 600;
@@ -346,9 +349,9 @@ letter-spacing: 1px;
 
             .reader-login-alt {
                 margin: 22px 0 0;
-                color: #6e625d;
-                font-size: 13px;
-                font-weight: 700;
+                color: #536477;
+                font-size: 14px;
+                font-weight: 600;
                 text-align: center;
             }
 

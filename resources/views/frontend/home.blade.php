@@ -463,7 +463,7 @@ text-transform: uppercase;
         align-items: center;
         justify-content: center;
         gap: 9px;
-        min-height: 46px;
+        /* min-height: 46px; */
         padding: 12px 12px;
         border: 1px solid #243f63;
         border-radius: 0px;
@@ -477,7 +477,7 @@ text-transform: uppercase;
         transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
     }
     .magazine-action--subscribe { background: #24496f; color: #fff; }
-    .magazine-action--buy { flex-basis: 100%; background: #f8f6f4; color: #55443b; font-size: 14px; }
+    .magazine-action--buy { flex-basis: 100%; background: #ffffff; color: #243f63; font-size: 14px; }
     .magazine-action--read:only-child { border-color: #243f63; background: #243f63; color: #fff; }
     .magazine-action:hover { border-color: #243f63; background: #edf2f8; color: #243f63; }
     .magazine-action--subscribe:hover { border-color: #153a67; background: #153a67; color: #fff; }

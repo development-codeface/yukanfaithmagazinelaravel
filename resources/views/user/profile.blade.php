@@ -9,9 +9,9 @@
             color: #292120;
         }
 
-        .profile-wrap {
+        /* .profile-wrap {
             max-width: 1100px;
-        }
+        } */
 
         .profile-heading {
             margin-bottom: 30px;
@@ -27,15 +27,18 @@
         }
 
         .profile-heading h1 {
-                font-size: 33px;
-    text-transform: uppercase;
+                   margin: 0 0 3px;
+    font-size: 30px;
+    color: #213f61;
+    text-transform: capitalize;
     font-weight: 600;
-            margin-bottom: 8px;
+    letter-spacing: -.5px;
         }
 
         .profile-heading p {
-            color: #746663;
-            margin: 0;
+                margin: 10px 0 0;
+    color: #627184;
+    font-size: 14px;
         }
 
         .profile-grid {
@@ -55,14 +58,15 @@
 
         .profile-card h2 {
                font-size: 22px;
-    text-transform: uppercase;
+    text-transform: capitalize;
     font-weight: 600;
+color: #213f61;
             margin-bottom: 8px;
         }
 
         .profile-intro {
-            color: #746663;
-            font-size: .92rem;
+            color: #627184;
+            font-size: 13px;
             margin-bottom: 24px;
         }
 
@@ -89,12 +93,15 @@
         }
 
         .profile-button {
-            background: #1e3a5f;
-            border: 1px solid #1e3a5f;
-            color: #fff;
-            border-radius: 0px;
-            padding: 12px 20px;
-            font-weight: 700;
+              background: #1e3a5f;
+    border: 1px solid #1e3a5f;
+    color: #fff;
+    border-radius: 0px;
+    padding: 12px 16px;
+    font-size: 13px;
+letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 600;
         }
 
         .profile-button:hover {
@@ -122,7 +129,7 @@ border: 1px solid #e89145;
     <div class="profile-page">
         <div class="container profile-wrap">
             <header class="profile-heading">
-                <p class="eyebrow">My account</p>
+                {{-- <p class="eyebrow">My account</p> --}}
                 <h1>My Profile</h1>
                 <p>Manage your personal details and password.</p>
             </header>

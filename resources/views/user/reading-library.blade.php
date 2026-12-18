@@ -1,6 +1,10 @@
 @auth
 <section id="my-library" class="single-magazine-section" aria-labelledby="reading-library-title">
-    <div class="pricing-section-heading"><h2 id="reading-library-title">My Library</h2><span>Recently read</span></div>
+    <header class="subscription-dashboard-heading">
+        <h2 id="reading-library-title">My Library</h2>
+<p >Articles and magazines you read will appear here.</p>
+        {{-- <span>Recently read</span> --}}
+    </header>
     <div class="magazine-grid ">
 <div class='container category-content-wrap'>
 <div class="row">
@@ -26,7 +30,7 @@
             </article>
 </div>
         @empty
-            <p class="text-muted">Articles and magazines you read will appear here.</p>
+            {{-- <p class="text-muted p-0">Articles and magazines you read will appear here.</p> --}}
         @endforelse
     </div>
     </div>

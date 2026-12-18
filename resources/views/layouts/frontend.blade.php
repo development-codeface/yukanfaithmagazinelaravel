@@ -287,13 +287,32 @@ footer.border-top.mt-5.pt-5.bg-light .container{
 padding-bottom:20px;
 }
 .copy-right-container .btn {
-        color: white;
-    padding: 14px 31px;
+       text-transform: uppercase;
+display: inline-flex;
+    /* flex: 1 1 130px; */
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    /* min-height: 46px; */
+    padding: 12px 12px;
+    border: 1px solid #fff;
+    border-radius: 0px;
+    background: #243f63;
+    color: #ffffff;
+    font-size: 13px;
     font-weight: 600;
-    text-transform: uppercase;
-border-radius: 0px !important;
-    border: 1px solid white;
+    line-height: 1.35;
+    text-align: center;
+    text-decoration: none;
+    transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
+
+.copy-right-container .btn:hover {
+    background: #ffffff;
+color: #243f63;
+    border-color: #ffffff;
+}
+
 .copy-right-container p{
     color: white;
 margin-bottom: 0px;
@@ -540,7 +559,7 @@ font-size: 17px;
 
 
     {{-- ================= SOCIAL ICONS ================= --}}
-    <div class="mb-4">
+    <div class="mb-4 social-icons">
 
         <a href="https://www.facebook.com/groups/yukanfaithcommunity/?ref=share&mibextid=KtfwRi"
            class="btn btn-outline-dark btn-sm mx-1">

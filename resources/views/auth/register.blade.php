@@ -106,13 +106,23 @@ label.form-label {
     font-weight: 600;
 }
 
+.register-form-card p.text-muted.text-uppercase {
+    margin: 0 0 12px;
+    color: #e78b3b !important;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: uppercase;
+}
 .register-form-card h2 {
-    margin: 0 0 10px;
-    color: #201918;
+       margin: 0 0 10px;
+    text-transform: capitalize;
+    color: #213f61;
     font-size: 34px;
     line-height: 1.12;
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: 0;
+    /* margin: 0 0 10px; */
 }
     .register-media {
         position: relative;
@@ -145,20 +155,27 @@ label.form-label {
     }
 
     .register-media-copy span {
-        display: block;
-        font-size: 13px;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0;
-        margin-bottom: 10px;
+            display: block;
+    font-size: 17px;
+    color: #E89145;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0;
+    margin-bottom: 10px;
     }
 
     .register-media-copy h1 {
-        font-size: 42px;
-        line-height: 1.08;
-        font-weight: 800;
-        margin-bottom: 14px;
+            font-size: 35px;
+    line-height: 1.08;
+    font-weight: 600;
+    text-transform: capitalize;
+    margin-bottom: 14px;
     }
+
+p.text-center.text-muted.mt-4.mb-0 {
+    font-weight: 600;
+    font-size: 14px;
+}
 
     .register-media-copy p {
         max-width: 520px;
@@ -185,7 +202,7 @@ label.form-label {
     color: #fff;
 border-radius: 0px;
 letter-spacing: 1px;
-    font-size: 17px;
+    font-size: 14px;
     font-weight: 600;
     text-transform: uppercase;
 }

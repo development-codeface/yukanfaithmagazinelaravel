@@ -135,14 +135,26 @@
 h2#subscription-popup-title
  {
     font-family: 'Google Sans Flex';
-    text-transform: uppercase;
+    text-transform: capitalize;
     font-weight: 600;
     font-size: 27px;
+color: #1e3a5f;
+    margin-bottom: 5px;
+}
+
+.subscription-popup a.btn.btn-dark{
+margin-right: 5px;
 }
 p#subscription-popup-description {
     font-weight: 500;
+    color: #536477;
+    margin-bottom: 20px;
     letter-spacing: .5px;
-    font-size: 20px;
+    font-size: 18px;
+}
+
+:focus-visible{
+outline: none;
 }
 a.btn.btn-dark
  {
