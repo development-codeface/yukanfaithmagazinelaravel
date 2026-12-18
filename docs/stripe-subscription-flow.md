@@ -1,5 +1,7 @@
 # Stripe Subscription Flow
 
+> **Historical document:** This file describes an older one-time-payment implementation. For the current recurring web plans, trials, Founders Circle and upgrade behavior, see [Subscription plans and upgrades](subscription-plans-and-upgrades.md). Verify mobile endpoints independently.
+
 ## Overview
 
 The Laravel app now uses Stripe for paid subscription plans.

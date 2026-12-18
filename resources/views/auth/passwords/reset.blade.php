@@ -40,6 +40,7 @@
                             <input id="password" type="password" name="password"
                                 class="{{ $errors->has('password') ? 'is-invalid' : '' }}" required
                                 placeholder="Enter new password">
+                            <button type="button" class="auth-password-toggle" data-password-target="password" aria-label="Show password" aria-pressed="false">&#128065;</button>
                         </div>
 
                         @if($errors->has('password'))
@@ -55,6 +56,7 @@
                             <i class="fi fi-rr-lock"></i>
                             <input id="password-confirm" type="password" name="password_confirmation"
                                 required placeholder="Confirm new password">
+                            <button type="button" class="auth-password-toggle" data-password-target="password-confirm" aria-label="Show password" aria-pressed="false">&#128065;</button>
                         </div>
                     </div>
 
@@ -69,8 +71,10 @@
             </div>
         </section>
     </main>
+    <script>document.querySelectorAll('[data-password-target]').forEach(function(button) { button.addEventListener('click', function() { const input = document.getElementById(button.dataset.passwordTarget); const visible = input.type === 'password'; input.type = visible ? 'text' : 'password'; button.setAttribute('aria-pressed', String(visible)); button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password'); }); });</script>
 
     <style>
+        .auth-password-toggle { border: 0; background: transparent; cursor: pointer; padding: 10px; }
         @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap');
         @import url('https://cdn-uicons.flaticon.com/uicons-regular-rounded/css/uicons-regular-rounded.css');
 

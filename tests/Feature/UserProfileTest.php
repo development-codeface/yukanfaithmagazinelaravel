@@ -26,8 +26,11 @@ class UserProfileTest extends TestCase
         ])->assertSessionHasErrorsIn('password', 'password');
         $this->assertTrue(Hash::check('old-password', $user->fresh()->password));
         $this->put(route('user.profile.password.update'), [
-            'current_password' => 'old-password', 'password' => 'new-password', 'password_confirmation' => 'new-password',
+            'current_password' => 'old-password', 'password' => 'lowercase', 'password_confirmation' => 'lowercase',
+        ])->assertSessionHasErrorsIn('password', 'password');
+        $this->put(route('user.profile.password.update'), [
+            'current_password' => 'old-password', 'password' => 'NewPwd', 'password_confirmation' => 'NewPwd',
         ])->assertRedirect(route('user.profile.edit'))->assertSessionHas('password_success');
-        $this->assertTrue(Hash::check('new-password', $user->fresh()->password));
+        $this->assertTrue(Hash::check('NewPwd', $user->fresh()->password));
     }
 }

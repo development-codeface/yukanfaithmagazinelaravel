@@ -21,6 +21,11 @@ class ResetPasswordController extends Controller
 
     use ResetsPasswords;
 
+    protected function rules()
+    {
+        return ['token' => 'required', 'email' => 'required|email', 'password' => ['required', 'confirmed', \Illuminate\Validation\Rules\Password::min(6)->mixedCase()]];
+    }
+
     /**
      * Where to redirect users after resetting their password.
      *

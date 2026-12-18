@@ -9,10 +9,10 @@
     <article class="current-plan-card">
         <div class="current-plan-top"><span>Current plan</span>
             @if(isset($magazineEnrollment) && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled', 'prepaid']))
-                <span class="plan-status">{{ $magazineEnrollment->status === 'prepaid' ? 'Active' : ucfirst(str_replace('_', ' ', $magazineEnrollment->status)) }}</span>
+                <span class="plan-status">{{ auth()->user()->activeMagazineEnrollments()->whereKey($magazineEnrollment->id)->exists() ? 'Active' : 'Inactive' }}</span>
             @elseif($subscription || ($foundersEnrollment && auth()->user()->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists()))
                 <span class="plan-status">Active</span>
-            @else <span class="plan-status plan-status--inactive">No plan</span> @endif
+            @else <span class="plan-status plan-status--inactive">Inactive</span> @endif
         </div>
         @if(isset($magazineEnrollment) && ($magazineEnrollment->stripe_subscription_id || $magazineEnrollment->status === 'prepaid') && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled', 'prepaid']))
             <div class="current-plan-main"><div><h2>{{ $magazineEnrollment->plan?->name ?? 'Magazine subscription' }}</h2><p>{{ $magazineEnrollment->delivery_type === 'both' ? 'Digital + Print access' : 'Unlimited reading across our digital magazines.' }}</p></div><strong>{{ strtoupper($magazineEnrollment->currency) }} {{ number_format($magazineEnrollment->amount_minor / 100, 2) }} <small>/ {{ $magazineEnrollment->interval }}</small></strong></div>
@@ -81,19 +81,8 @@
         @endif
     </article>
     <article class="payment-method-card">
-        <h2>Saved cards</h2>
-        @if($savedCardsUnavailable)
-            <p class="payment-method-empty">Saved cards are temporarily unavailable. Please try again later.</p>
-        @elseif(count($savedCards))
-          @foreach($savedCards as $card)
-            <div class="saved-card-details">
-                <span class="card-brand">{{ strtoupper($card['brand']) }}</span>
-                <div><strong>{{ ucfirst($card['brand']) }} ending in {{ $card['last4'] }}</strong><span>Expires {{ sprintf('%02d', $card['exp_month']) }}/{{ substr((string) $card['exp_year'], -2) }}@if($card['subscription_default']) · Subscription card @elseif($card['customer_default']) · Default card @endif</span></div>
-            </div>
-          @endforeach
-        @else
-            <p class="payment-method-empty">No saved card is available.</p>
-        @endif
+        <h2>Billing history</h2>
+        <p>View your payments and receipts.</p>
         <a href="{{ route('user.payment-history') }}" class="btn btn-outline-dark">View payment history</a>
     </article>
 </div>
@@ -114,7 +103,7 @@
     @endif
 </div> --}}
 
-<section class="billing-history-card" aria-labelledby="billing-history-title">
+<!-- <section class="billing-history-card" aria-labelledby="billing-history-title">
     <h2 id="billing-history-title">Billing history</h2>
     @php
         $recentPayments = auth()->user()->subscriptions()->with('plan')->where('payment_status', 1)->where('amount_paid', '>', 0)->latest('created_at')->limit(5)->get();
@@ -128,7 +117,7 @@
     @else
         <p class="billing-empty">No payments recorded yet. Completed subscription payments will appear here.</p>
     @endif
-</section>
+</section> -->
     @if ($foundersEnrollment && !$foundersEnrollment->cancel_requested && ($foundersEnrollment->status === 'pending' || ($foundersEnrollment->stripe_subscription_id && in_array($foundersEnrollment->status, ['trialing', 'active', 'past_due', 'unpaid', 'incomplete']))))
         <div class="mt-3">
             <div>Founders Circle: {{ ucfirst(str_replace('_', ' ', $foundersEnrollment->status)) }}{{ $foundersEnrollment->status === 'pending' ? '' : ' · '.strtoupper($foundersEnrollment->currency).' '.number_format($foundersEnrollment->amount_minor / 100, 2).' / '.$foundersEnrollment->interval }}.</div>
@@ -152,15 +141,16 @@
             @if ($magazineEnrollment->cancel_requested)
                 <div>Subscription renewal canceled{{ $magazineEnrollment->period_ends_at ? '; access remains until ' . $magazineEnrollment->period_ends_at->format('d M Y') : '' }}.</div>
             @elseif (in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due']))
-                @if ($magazineEnrollment->status === 'trialing')
+                <!-- @if ($magazineEnrollment->status === 'trialing')
                     <div>Trial ends {{ $magazineEnrollment->trial_ends_at?->format('d M Y') }}. Your first charge is due then.</div>
-                @elseif ($magazineEnrollment->status === 'past_due')
+                 -->
+                    @elseif ($magazineEnrollment->status === 'past_due')
                     <div>Your subscription payment is past due.</div>
                 @endif
-                <form method="POST" action="{{ route('user.magazine-subscription.cancel', $magazineEnrollment) }}" class="mt-2">
+                <!-- <form method="POST" action="{{ route('user.magazine-subscription.cancel', $magazineEnrollment) }}" class="mt-2">
                     @csrf
                     <button class="btn btn-outline-light" type="submit">{{ $magazineEnrollment->status === 'trialing' ? 'Cancel trial before billing' : 'Cancel subscription renewal' }}</button>
-                </form>
+                </form> -->
             @endif
         </div>
     @endif
@@ -171,10 +161,10 @@
                 <p>Auto-debit canceled.</p>
             @elseif (in_array($trialEnrollment->status, ['trialing', 'active', 'past_due']))
                 <!-- <p>Then {{ strtoupper($trialEnrollment->currency) }} {{ $trialEnrollment->annual_amount }} for one year.</p> -->
-                <form method="POST" action="{{ route('user.trial.cancel') }}" class="mt-2">
+                <!-- <form method="POST" action="{{ route('user.trial.cancel') }}" class="mt-2">
                     @csrf
                     <button class="btn btn-outline-light" type="submit">{{ $trialEnrollment->status === 'trialing' ? 'Cancel trial before billing' : 'Cancel subscription' }}</button>
-                </form>
+                </form> -->
             @endif
         </div>
     @endif

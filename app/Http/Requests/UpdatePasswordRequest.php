@@ -30,7 +30,7 @@ class UpdatePasswordRequest extends FormRequest
     {
         return [
             'email'    => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . auth()->id()],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', \Illuminate\Validation\Rules\Password::min(6)->mixedCase()],
         ];
     }
 }

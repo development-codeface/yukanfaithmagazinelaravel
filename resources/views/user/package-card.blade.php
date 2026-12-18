@@ -19,7 +19,7 @@
 <article class="selector-choice" id="package-{{ $plan->id }}-{{ $type }}">
     <label class="selector-choice-label">
         <input type="radio" name="plan_period_{{ $type }}" value="{{ $plan->id }}" @checked($loop->first)>
-        <span class="selector-choice-name">{{ $plan->offering_key ? ($plan->duration_type === 'months' ? 'Monthly' : 'Annual') : $plan->name }}<small>{{ $plan->offering_key ? $plan->name : $durationLabel }}</small></span>
+        <span class="selector-choice-name">{{ $plan->offering_key ? ($plan->duration_type === 'months' ? 'Monthly' : 'Annual') : $plan->name }} @if($current)<span class="plan-indicator">Active</span>@elseif($trialEligible && !$recurringActive && !$foundersInProgress)<span class="trial-badge">7-day trial</span>@endif<small>{{ $plan->offering_key ? $plan->name : $durationLabel }}</small></span>
         <span class="selector-choice-price">{{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} / {{ $pricePeriodLabel }}</span>
     </label>
     <div class="selector-details">
@@ -28,7 +28,7 @@
             @if($current)
                 <button class="btn btn-dark" type="button" disabled>Current package</button>
             @elseif($canUpgradeTrial)
-                <p>Your trial will continue until {{ $magazineEnrollment->trial_ends_at->format('d M Y') }}. The new plan price will be charged when the trial ends.</p>
+                <!-- <p>Your trial will continue until {{ $magazineEnrollment->trial_ends_at->format('d M Y') }}. The new plan price will be charged when the trial ends.</p> -->
                 <form method="POST" action="{{ route('user.recurring-upgrade.trial', $magazineEnrollment) }}" @if($needsTrialDeliveryAddress) onsubmit="return openDeliveryDialog(this)" @endif>
                     @csrf
                     <input type="hidden" name="plan_id" value="{{ $plan->id }}">
@@ -70,12 +70,12 @@
                     @csrf
                     <input type="hidden" name="delivery_type" value="{{ $type }}">
                     <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> I agree to be charged {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} {{ $trialEligible ? 'after the seven-day trial' : 'now' }}, then every {{ $durationLabel }} from my signup date until I cancel. @if($trialEligible) The trial is included in the first billing period. @endif</label>
-                    <button class="btn btn-dark" type="submit">{{ $trialEligible ? 'Start 7-day trial' : 'Subscribe now' }}</button>
+                    <button class="btn btn-dark" type="submit">{{ $targetInterval === 'year' ? 'Get annually' : 'Get monthly' }}</button>
                 </form>
             @endif
         @else
             <p>Seven days free, then {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} every {{ $durationLabel }}. Cancel anytime.</p>
-            <a class="btn btn-dark" href="{{ route('user.package.select', ['plan' => $plan, 'type' => $type]) }}">Sign in to choose {{ $plan->name }}</a>
+            <a class="btn btn-dark" href="{{ route('register') }}">Sign up</a>
         @endauth
     </div>
 </article>

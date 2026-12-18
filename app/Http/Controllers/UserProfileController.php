@@ -23,7 +23,7 @@ class UserProfileController extends Controller
     {
         $data = $request->validateWithBag('password', [
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', \Illuminate\Validation\Rules\Password::min(6)->mixedCase()],
         ]);
         $request->user()->update(['password' => $data['password']]);
 

@@ -15,6 +15,15 @@ use Tests\TestCase;
 
 class MembershipFlowTest extends TestCase
 {
+    public function test_guest_plan_choices_offer_signup_and_show_trial_badge(): void
+    {
+        $plan = $this->plan();
+        $plan->update(['offering_key' => 'signup-test', 'digital_price' => 4.99, 'status' => 1]);
+        $html = $this->get(route('user.subscriptions'))->assertOk()->getContent();
+        $this->assertStringContainsString('href="'.route('register').'">Sign up</a>', $html);
+        $this->assertStringContainsString('7-day trial</span>', $html);
+    }
+
     public function test_paid_monthly_print_dashboard_offers_annual_upgrade_and_shows_scheduled_change(): void
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();

@@ -61,7 +61,7 @@ class ApparelOrderController extends Controller
                 throw ValidationException::withMessages(['password' => 'Unable to sign in. Check your password or use the password reset link.']);
             }
         } else {
-            $request->validate(['password' => ['confirmed', \Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers()->symbols()]]);
+            $request->validate(['password' => ['confirmed', \Illuminate\Validation\Rules\Password::min(6)->mixedCase()]]);
             $user = new User(['name' => $data['first_name'].' '.$data['last_name'], 'email' => $email, 'password' => $data['password']]);
             if (Schema::hasColumn('users', 'role')) {
                 $user->forceFill(['role' => 'user']);

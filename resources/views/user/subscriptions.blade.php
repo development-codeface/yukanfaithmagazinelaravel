@@ -204,7 +204,7 @@
                                                             : $foundersSetting->annual_amount_minor;
                                                     $foundersCurrent =
                                                         $foundersEnrollment &&
-                                                        $foundersEnrollment->stripe_schedule_id &&
+                                                        ($foundersEnrollment->stripe_schedule_id || $foundersEnrollment->stripe_subscription_id) &&
                                                         (!$foundersEnrollment->cancel_requested ||
                                                             $foundersEnrollment->period_ends_at?->isFuture());
                                                     $magazineInProgress =
@@ -222,12 +222,12 @@
                                                     <label class="selector-choice-label">
                                                         <input type="radio" name="plan_period_founders"
                                                             value="{{ $interval }}" @checked($loop->first)>
-                                                        <span class="selector-choice-name">{{ $periodLabel }}<small>Founders
+                                                        <span class="selector-choice-name">{{ $periodLabel }} @if($foundersCurrent && $foundersEnrollment->interval === $interval && auth()->user()?->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists())<span class="plan-indicator">Active</span>@elseif($trialEligible && !$magazineInProgress && !$foundersCurrent)<span class="trial-badge">7-day trial</span>@endif<small>Founders
                                                                 Circle</small></span>
                                                         <span class="selector-choice-price">USD {{ number_format($amount / 100, 2) }} / {{ $interval }}</span>
                                                     </label>
                                                     <div class="selector-details">
-                                                        <p>Includes digital magazine access and supports our mission.</p>
+                                                        <div class="plan-rich-description"><ul><li>Includes digital magazine access and supports our mission.</li></ul></div>
                                                         @auth
                                                             @if ($scheduledFoundersChange)
                                                                 <p>@if($scheduledFoundersChange->status === 'canceling') Cancellation of your scheduled Founders Circle change is pending. @else A Founders Circle change is {{ $scheduledFoundersChange->status === 'scheduled' ? 'scheduled' : 'being processed' }} for {{ $scheduledFoundersChange->starts_at?->format('d M Y') }}. @endif Your current access continues until then.</p>
@@ -302,14 +302,13 @@
                                                                         {{ number_format($amount / 100, 2) }} {{ $trialEligible ? 'after the seven-day trial' : 'now' }}, then every {{ $interval }} from my
                                                                         signup date until I cancel. @if($trialEligible) The trial is included in the
                                                                         first billing period. @endif</label>
-                                                                    <button class="btn btn-dark" type="submit">{{ $trialEligible ? 'Start 7-day trial' : 'Subscribe now' }}</button>
+                                                                    <button class="btn btn-dark" type="submit">{{ $interval === 'year' ? 'Get annually' : 'Get monthly' }}</button>
                                                                 </form>
                                                             @endif
                                                         @else
                                                             <p>Seven days free, then USD {{ number_format($amount / 100, 2) }}
                                                                 per {{ $interval }}. Cancel anytime.</p>
-                                                            <a class="btn btn-dark" href="{{ route('login') }}">Sign in to
-                                                                choose Founders Circle</a>
+                                                            <a class="btn btn-dark" href="{{ route('register') }}">Sign up</a>
                                                         @endauth
                                                     </div>
                                                 </article>
@@ -358,6 +357,14 @@
         </form>
     </dialog>
     <script>
+        document.addEventListener('submit', function (event) {
+            const form = event.target;
+            if (!(form instanceof HTMLFormElement) || form.id === 'delivery-form') return;
+            const path = new URL(form.action, location.href).pathname;
+            const cancel = /cancel/.test(path);
+            const upgrade = /upgrade|trial-change|\/prepaid(?:\/|$)/.test(path);
+            if ((cancel || upgrade) && !window.confirm(cancel ? 'Do you want to cancel this plan or scheduled change? Check the dates shown on your account.' : 'Do you want to continue with this plan change? Please review the price and billing dates shown.')) { event.preventDefault(); event.stopImmediatePropagation(); }
+        }, true);
         (() => {
             const tablist = document.querySelector('.dashboard-tabs');
             if (!tablist) return;
@@ -1652,11 +1659,17 @@ margin-top: 20px;
             margin-bottom: 14px;
         }
 
+        .trial-badge, .plan-indicator { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; vertical-align: middle; }
+        .trial-badge { color: #213f61; background: #eaf0f6; border: 1px solid #cbd8e4; }
+        .plan-indicator { color: #176b45; background: #e5f5e9; border: 1px solid #b5d9c0; }
+
         .plan-rich-description p {
             margin: 0 0 8px;
         }
+        .plan-rich-description > p { position: relative; padding-left: 18px; }
+        .plan-rich-description > p::before { content: '\2022'; position: absolute; left: 0; color: #213f61; font-weight: 700; }
 
-        .plan-rich-description ul {
+        .plan-rich-description ul, .plan-rich-description ol {
             list-style: none;
             padding: 0;
             margin: 0 0 12px;
@@ -1664,17 +1677,17 @@ margin-top: 20px;
             color: inherit;
         }
 
-        .plan-rich-description ul li {
+        .plan-rich-description ul li, .plan-rich-description ol li {
             position: relative;
             padding-left: 18px;
             margin: 7px 0;
         }
 
-        .plan-rich-description ul li::before {
-            content: '\2713';
+        .plan-rich-description ul li::before, .plan-rich-description ol li::before {
+            content: '\2022';
             position: absolute;
             left: 0;
-            color: #218354;
+            color: #213f61;
             font-weight: 700;
         }
 

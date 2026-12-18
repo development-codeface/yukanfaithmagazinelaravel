@@ -43,8 +43,8 @@
 
                     <div class="mb-3">
                         <label for="password" class="form-label ">Password</label>
-                        <input id="password" type="password" class="form-control form-control-lg @error('password') is-invalid @enderror" name="password" required autocomplete="new-password">
-                        <small class="form-text text-muted">Use at least 8 characters with uppercase, lowercase, number, and symbol.</small>
+                        <div class="password-control"><input id="password" type="password" class="form-control form-control-lg @error('password') is-invalid @enderror" name="password" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-target="password" aria-label="Show password" aria-pressed="false">&#128065;</button></div>
+                        <small class="form-text text-muted">Use at least 6 characters, including uppercase and lowercase letters.</small>
 
                         @error('password')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -53,7 +53,7 @@
 
                     <div class="mb-4">
                         <label for="password-confirm" class="form-label ">Confirm password</label>
-                        <input id="password-confirm" type="password" class="form-control form-control-lg" name="password_confirmation" required autocomplete="new-password">
+                        <div class="password-control"><input id="password-confirm" type="password" class="form-control form-control-lg" name="password_confirmation" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-target="password-confirm" aria-label="Show password" aria-pressed="false">&#128065;</button></div>
                     </div>
 
                     <button type="submit" class="btn btn-dark btn-lg w-100">
@@ -69,10 +69,14 @@
         </div>
     </section>
 </main>
+<script>document.querySelectorAll('[data-password-target]').forEach(function(button) { button.addEventListener('click', function() { const input = document.getElementById(button.dataset.passwordTarget); const visible = input.type === 'password'; input.type = visible ? 'text' : 'password'; button.setAttribute('aria-pressed', String(visible)); button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password'); }); });</script>
 @endsection
 
 @section('styles')
 <style>
+    .password-control { position: relative; }
+    .password-control input { padding-right: 50px; }
+    .password-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; padding: 10px; cursor: pointer; }
     .container-fluid {
         padding: 0;
     }

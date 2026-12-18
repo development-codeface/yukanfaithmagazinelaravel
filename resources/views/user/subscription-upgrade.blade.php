@@ -57,7 +57,7 @@
         <section class="upgrade-card" aria-labelledby="delivery-heading">
             <h2 id="delivery-heading">Print delivery address</h2>
             <p class="intro">Tell us where to deliver your magazine.</p>
-            <form method="POST" action="{{ route('user.upgrades.checkout', $subscription) }}">
+            <form method="POST" action="{{ route('user.upgrades.checkout', $subscription) }}" onsubmit="return confirm('Do you want to continue with this upgrade? Please review the price and billing details.')">
                 @csrf
                 <input type="hidden" name="target" value="{{ $quote['to_type'] }}">
                 @if(!$pending && (float) $subscription->plan->support_amount > 0)

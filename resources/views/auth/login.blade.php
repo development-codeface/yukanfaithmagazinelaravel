@@ -64,6 +64,7 @@
                                 <input id="password" name="password" type="password"
                                     class="{{ $errors->has('password') ? 'is-invalid' : '' }}" required
                                     placeholder="Enter your password">
+                                <button type="button" aria-label="Show password" aria-pressed="false" onclick="const input=document.getElementById('password'); const visible=input.type==='password'; input.type=visible?'text':'password'; this.setAttribute('aria-pressed',String(visible)); this.setAttribute('aria-label',visible?'Hide password':'Show password');" style="border:0;background:transparent;cursor:pointer;padding:10px">&#128065;</button>
                             </div>
 
                             @if ($errors->has('password'))

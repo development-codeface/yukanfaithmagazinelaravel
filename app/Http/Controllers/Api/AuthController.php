@@ -20,7 +20,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'confirmed', Password::min(8)->mixedCase()->numbers()->symbols()],
+            'password' => ['required', 'string', 'confirmed', Password::min(6)->mixedCase()],
             'magazine_id' => ['nullable', 'integer', 'exists:magazine_issues,id'],
             'delivery_type' => ['nullable', 'in:digital,print,both'],
         ]);

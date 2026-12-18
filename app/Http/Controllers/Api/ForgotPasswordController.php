@@ -94,7 +94,7 @@ class ForgotPasswordController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],
             'reset_token' => ['required', 'string', 'size:64'],
-            'password' => ['required', 'string', 'confirmed', Password::min(8)->mixedCase()->numbers()->symbols()],
+            'password' => ['required', 'string', 'confirmed', Password::min(6)->mixedCase()],
         ]);
         $email = Str::lower($data['email']);
         $reset = DB::transaction(function () use ($email, $data) {

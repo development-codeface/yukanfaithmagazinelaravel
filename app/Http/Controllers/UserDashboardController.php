@@ -78,19 +78,6 @@ class UserDashboardController extends Controller
         $savedCardsUnavailable = $request->user() && !config('services.stripe.secret');
         $trialEligible = !$request->user() || !\Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
             || !app(\App\Services\ReturningSubscriberCheckout::class)->hasUsedTrial($request->user());
-        if ($request->user() && config('services.stripe.secret')) {
-            try {
-                $cardEnrollment = $magazineEnrollment ?? $foundersEnrollment;
-                if (!$cardEnrollment && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')) {
-                    $cardEnrollment = \App\Models\RecurringEnrollment::where('user_id', $request->user()->id)
-                        ->whereNotNull('stripe_subscription_id')->latest()->first();
-                }
-                $savedCards = app(\App\Services\SavedPaymentMethodsService::class)->forUser($request->user(), $cardEnrollment);
-            } catch (\Throwable $exception) {
-                report($exception);
-                $savedCardsUnavailable = true;
-            }
-        }
         $plans = Plan::where('status', 1)->latest()->get();
         $plans = $plans->filter(fn ($plan) => $plan->offering_key !== null);
         $annualMagazineUpgradePlan = $canPrepayAnnualMagazine ? $plans->first(fn ($plan) =>
