@@ -963,8 +963,10 @@ color:#213f61;
         .selected-magazine-action .btn{
     border-radius: 0px;
     text-transform: uppercase;
-    padding: 11px 16px;
+    padding: 12px 16px;
     margin-top: 15px;
+font-size: 13px;
+font-weight: 600;
     letter-spacing: 1px;
     background: #213f61;
     color: #ffffff;

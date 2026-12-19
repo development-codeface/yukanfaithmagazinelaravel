@@ -3,11 +3,24 @@
 @push('styles')
 <style>
     .article-search .magazine-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
-    .article-search .magazine-action { text-transform: uppercase; display: inline-flex; flex: 1 1 130px; align-items: center; justify-content: center; gap: 7px; padding: 10px; min-height: 42px; border: 1px solid #243f63; border-radius: 0; color: #243f63; background: #fff; font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; }
+    .article-search .magazine-action { text-transform: uppercase; display: inline-flex; flex: 1 1 130px; align-items: center; justify-content: center; gap: 7px; padding: 10px 10px; min-height: 42px; border: 1px solid #243f63; border-radius: 0; color: #243f63; background: #fff; font-size: 13px; font-weight: 600; text-align: center; text-decoration: none; }
     .article-search .magazine-action--subscribe { background: #243f63; color: #fff; }
     .article-search .magazine-action:hover { background: #e89145; color: #fff; border-color: transparent; }
     .article-search .magazine-action:focus-visible { outline: 3px solid #e6ac4c; outline-offset: 3px; }
     .article-search .magazine-action[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+
+.card-body.d-flex.flex-column h2 {
+    font-weight: 500 !important;
+    font-size: 22px;
+    color: #000000;
+    line-height: 1.4;
+    letter-spacing: -.2px;
+}
+.card-body {
+    padding: 22px;
+    border-top: 4px solid #d5a64b;
+    background: #f4f4f4;
+}
 </style>
 @endpush
 @section('content')
