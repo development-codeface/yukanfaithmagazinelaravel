@@ -33,6 +33,6 @@ class PaidTrialUpgradeController extends Controller
         abort_unless((int) $change->user_id === (int) $request->user()->id, 403);
         $session = $stripe->stripe('GET', 'checkout/sessions/'.$data['session_id']);
         $service->confirm($session);
-        return redirect()->route('user.subscriptions')->with('success', 'Payment received. Your upgraded plan is active.');
+        return redirect()->route('user.subscriptions')->with('subscription_notice', 'upgraded');
     }
 }

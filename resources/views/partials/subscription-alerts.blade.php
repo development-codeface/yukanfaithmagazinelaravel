@@ -9,6 +9,9 @@
     </div>
 </dialog>
 <noscript>
+    @if(session('subscription_notice') === 'trial_started')<div class="alert alert-success" role="status"><strong>You’re All Set! Free Trial Activated</strong><p>Your payment method has been successfully added, and your 7-day free trial has begun. Enjoy unlimited access to our magazines.</p><a href="{{ route('home') }}">Start reading</a></div>@endif
+    @if(session('subscription_notice') === 'upgraded')<div class="alert alert-success" role="status">Your subscription has been successfully updated. You can review your updated plan details in your account.</div>@endif
+    @if(session('subscription_notice') === 'canceled')<div class="alert alert-success" role="status">Your automatic renewal has been canceled. Thank you for being part of the YuKanFaith family. We hope to welcome you back soon.</div>@endif
     @if(session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="alert alert-danger" role="alert">{{ session('error') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
@@ -35,10 +38,12 @@
     const approved = new WeakSet();
     const flashSuccess = @json(session('success'));
     const flashError = @json(session('error'));
+    const subscriptionNotice = @json(session('subscription_notice'));
+    const readingUrl = @json(route('home'));
     const validationErrors = @json($errors->all());
     let onConfirm = null;
 
-    function showPopup(heading, messages, confirmation, callback) {
+    function showPopup(heading, messages, confirmation, callback, confirmLabel = null, cancelLabel = null) {
         if (typeof dialog.showModal !== 'function') {
             const text = messages.join('\n');
             if (confirmation ? window.confirm(text) : (window.alert(text), false)) callback?.();
@@ -48,7 +53,8 @@
         message.replaceChildren();
         messages.forEach(text => { const line = document.createElement('p'); line.textContent = text; message.appendChild(line); });
         cancel.hidden = !confirmation;
-        confirm.textContent = confirmation ? 'Confirm' : 'OK';
+        confirm.textContent = confirmLabel || (confirmation ? 'Confirm' : 'OK');
+        cancel.textContent = cancelLabel || 'Cancel';
         onConfirm = callback || null;
         dialog.showModal();
         (confirmation ? cancel : confirm).focus();
@@ -68,16 +74,26 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         const submitter = event.submitter;
-        showPopup(isCancel ? 'Confirm cancellation' : 'Confirm plan change', [isCancel
-            ? 'Do you want to cancel this plan or scheduled change? Check the dates shown on your account.'
-            : 'Do you want to continue with this plan change? Please review the price and billing dates shown.'], true, () => {
+        const isPlanCancellation = /\/(?:magazine-subscription|founders-circle)\/[^/]+\/cancel$/.test(path);
+        showPopup(isPlanCancellation ? 'Confirm Cancellation' : (isCancel ? 'Confirm cancellation' : 'Confirm Plan Upgrade'), [isPlanCancellation
+            ? 'Are you sure you want to cancel your subscription? Your subscription will no longer renew automatically.'
+            : (isCancel ? 'Do you want to cancel this plan or scheduled change? Check the dates shown on your account.'
+                : 'Are you sure you want to upgrade your subscription? Your new plan benefits and updated billing terms will apply once the upgrade takes effect.')], true, () => {
                 approved.add(form);
                 if (submitter && submitter.form === form) form.requestSubmit(submitter);
                 else form.requestSubmit();
-            });
+            }, isPlanCancellation ? 'Confirm Cancellation' : (isCancel ? 'Confirm' : 'Confirm Upgrade'),
+            isPlanCancellation ? 'Keep My Subscription' : (isCancel ? 'Keep current plan' : 'Keep Current Plan'));
     }, true);
 
     const messages = [flashError, ...validationErrors, flashSuccess].filter(Boolean);
     if (messages.length) showPopup(flashError || validationErrors.length ? 'Please check' : 'Success', messages, false);
+    else if (subscriptionNotice === 'trial_started') showPopup('You’re All Set! Free Trial Activated',
+        ['Your payment method has been successfully added, and your 7-day free trial has begun. Enjoy unlimited access to our magazines.'],
+        false, () => { window.location.href = readingUrl; }, 'START READING');
+    else if (subscriptionNotice === 'upgraded') showPopup('You’re All Set! Subscription Updated',
+        ['Your subscription has been successfully updated. You can review your updated plan details in your account.'], false);
+    else if (subscriptionNotice === 'canceled') showPopup('We’re Sad to See You Go',
+        ['Your automatic renewal has been canceled. Thank you for being part of the YuKanFaith family. We hope to welcome you back soon.'], false);
 })();
 </script>

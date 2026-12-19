@@ -67,6 +67,7 @@ public function store(Request $request)
 {
     $data = $request->validate([
         'title'        => 'required|string|max:255',
+        'display_date' => 'nullable|string|max:100',
         'issue_id'     => 'nullable|integer|exists:magazine_issues,id',
        // 'category_id'  => 'required|integer',
         'author_name'  => 'nullable|string|max:255',
@@ -181,6 +182,7 @@ public function store(Request $request)
 {
     $data = $request->validate([
         'title'        => 'required|string|max:255',
+        'display_date' => 'nullable|string|max:100',
         'issue_id'     => 'nullable|integer|exists:magazine_issues,id',
        // 'category_id'  => 'required|integer',
         'author_name'  => 'nullable|string|max:255',

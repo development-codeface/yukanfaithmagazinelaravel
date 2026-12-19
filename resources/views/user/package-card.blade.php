@@ -28,9 +28,9 @@
         <div class="plan-rich-description">{!! \App\Support\PlanDescription::render($plan->formatContent($type)['description']) !!}</div>
         @auth
             @if($current)
-                <button class="btn btn-dark" type="button" disabled>Current package</button>
+                <button class="btn btn-dark" type="button" disabled>Current Plan</button>
             @elseif($canUpgradeTrial)
-                <p>Pay the full new plan price now. Your trial ends and your upgraded plan becomes active after payment. Its first billing period begins on {{ $magazineEnrollment->starts_at->format('d M Y') }}.</p>
+                <p>Pay the full new plan price now. Your trial ends and your upgraded plan becomes active after payment.</p>
                 <form method="POST" action="{{ route('user.recurring-upgrade.trial', $magazineEnrollment) }}" @if($needsTrialDeliveryAddress) onsubmit="return openDeliveryDialog(this)" @endif>
                     @csrf
                     <input type="hidden" name="plan_id" value="{{ $plan->id }}">
@@ -85,7 +85,7 @@
                 <form method="POST" action="{{ route('user.subscribe', $plan) }}" @if($type === 'both') onsubmit="return openDeliveryDialog(this)" @endif>
                     @csrf
                     <input type="hidden" name="delivery_type" value="{{ $type }}">
-                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> I agree to be charged {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} {{ $trialEligible ? 'after the seven-day trial' : 'now' }}, then every {{ $durationLabel }} from my signup date until I cancel. @if($trialEligible) The trial is included in the first billing period. @endif</label>
+                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> @if($trialEligible) I agree to be charged {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} after the seven-day trial, then every {{ $durationLabel }} from my signup date until I cancel. The trial is included in the first billing period. @else I agree to pay {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} today and authorize automatic {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($targetInterval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. @endif</label>
                     <button class="btn btn-dark" type="submit">{{ $targetInterval === 'year' ? 'Get annually' : 'Get monthly' }}</button>
                 </form>
             @endif

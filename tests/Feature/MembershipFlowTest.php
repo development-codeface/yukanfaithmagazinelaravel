@@ -352,6 +352,7 @@ class MembershipFlowTest extends TestCase
         (require database_path('migrations/2026_12_17_000001_create_recurring_trial_changes_table.php'))->up();
         (require database_path('migrations/2026_12_17_000004_create_founders_trial_changes_table.php'))->up();
         (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
+        (require database_path('migrations/2026_12_19_000004_add_stripe_token_to_paid_trial_upgrades.php'))->up();
         $user = $this->user(); $current = $this->plan();
         $target = Plan::create(['name' => 'Monthly Print', 'duration' => 1, 'duration_type' => 'months', 'price' => 200, 'both_price' => 200, 'status' => 1]);
         $start = now()->subDays(2); $end = $start->copy()->addDays(7);
@@ -375,6 +376,7 @@ class MembershipFlowTest extends TestCase
         (require database_path('migrations/2026_12_17_000001_create_recurring_trial_changes_table.php'))->up();
         (require database_path('migrations/2026_12_17_000004_create_founders_trial_changes_table.php'))->up();
         (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
+        (require database_path('migrations/2026_12_19_000004_add_stripe_token_to_paid_trial_upgrades.php'))->up();
         $user = $this->user(); $current = $this->plan();
         $target = Plan::create(['name' => 'Annual Print', 'duration' => 1, 'duration_type' => 'years', 'price' => 500, 'both_price' => 500, 'status' => 1]);
         $start = now()->subDays(2); $trialEnd = $start->copy()->addDays(7);
@@ -407,6 +409,7 @@ class MembershipFlowTest extends TestCase
         (require database_path('migrations/2026_12_17_000001_create_recurring_trial_changes_table.php'))->up();
         (require database_path('migrations/2026_12_17_000004_create_founders_trial_changes_table.php'))->up();
         (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
+        (require database_path('migrations/2026_12_19_000004_add_stripe_token_to_paid_trial_upgrades.php'))->up();
         $user = $this->user(); $current = $this->plan();
         $target = Plan::create(['name' => 'Annual Print', 'duration' => 1, 'duration_type' => 'years', 'price' => 145, 'both_price' => 145, 'status' => 1]);
         $start = now()->subDays(2); $trialEnd = $start->copy()->addDays(7);
@@ -587,6 +590,7 @@ class MembershipFlowTest extends TestCase
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
         (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
+        (require database_path('migrations/2026_12_19_000004_add_stripe_token_to_paid_trial_upgrades.php'))->up();
         $user = $this->user();
         $plan = $this->plan();
         $plan->update(['offering_key' => 'monthly-digital']);
@@ -740,12 +744,14 @@ class MembershipFlowTest extends TestCase
         $user = $this->user(); RegistrationTrial::grant($user);
         $article = Article::create(['title' => 'Progress story', 'issue_id' => $this->issue()->id, 'status' => 'published']);
         $this->actingAs($user)->get(route('user.article', $article))->assertOk();
+        $this->get(route('user.subscriptions'))->assertOk()->assertSee('0% read')
+            ->assertSee('aria-valuenow="0"', false)->assertSee('.library-progress-track span', false);
         $this->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 65, 'reading_seconds' => 15])->assertNoContent();
         $this->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 30, 'reading_seconds' => 15])->assertNoContent();
         $history = \App\Models\ReadingHistory::where('user_id', $user->id)->firstOrFail();
         $this->assertSame(65, $history->progress_percent);
         $this->assertSame(30, $history->reading_seconds);
-        $this->get(route('user.subscriptions'))->assertOk()->assertSee('65% read')->assertDontSee('Reading time:')->assertDontSee('Progress unavailable in the magazine reader.');
+        $this->get(route('user.subscriptions'))->assertOk()->assertSee('65% read')->assertSee('aria-valuenow="65"', false)->assertDontSee('Reading time:')->assertDontSee('Progress unavailable in the magazine reader.');
         $this->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 101, 'reading_seconds' => 21])->assertUnprocessable();
         $other = User::create(['name' => 'Other reader', 'email' => 'other-progress@example.com', 'password' => 'password']);
         $this->actingAs($other)->postJson(route('user.article.reading-progress', $article), ['progress_percent' => 100, 'reading_seconds' => 10])->assertForbidden();

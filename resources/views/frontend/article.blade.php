@@ -29,6 +29,7 @@
 
 {{-- RIGHT CONTENT COLUMN --}}
         <div class="col-lg-7">
+            @if($article->date_label)<p class="magazine-date-label">{{ $article->date_label }}</p>@endif
             <!-- @php
                 $displayHeading = trim($article->summary ?: $article->title);
                 $duplicateHeadings = array_filter([

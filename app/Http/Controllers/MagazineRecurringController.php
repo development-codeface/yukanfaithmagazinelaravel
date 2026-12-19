@@ -50,12 +50,16 @@ class MagazineRecurringController extends Controller
         $enrollment = $service->confirm($session);
         $message = ($session['mode'] ?? '') === 'subscription' ? 'Payment complete. Your subscription is active.' : 'Payment setup complete. Your seven-day trial has started.';
         if ($request->is('api/*')) return response()->json(['subscription' => $enrollment, 'message' => $message]);
+        if (($session['mode'] ?? '') === 'setup' && $enrollment->status === 'trialing') {
+            return redirect()->route('user.subscriptions')->with('subscription_notice', 'trial_started');
+        }
         return redirect()->route('user.subscriptions')->with('success', $message);
     }
 
     public function cancel(Request $request, RecurringEnrollment $enrollment, MagazineRecurringService $service)
     {
         abort_unless((int) $enrollment->user_id === (int) $request->user()->id, 403);
+        $pendingCheckout = $enrollment->status === 'pending';
         if ($enrollment->kind === 'founders' && \Illuminate\Support\Facades\Schema::hasTable('founders_trial_changes')
             && \App\Models\FoundersTrialChange::where('recurring_enrollment_id', $enrollment->id)->where('status', 'completed')->exists()) {
             app(\App\Services\FoundersCircleService::class)->cancel($enrollment);
@@ -64,6 +68,7 @@ class MagazineRecurringController extends Controller
             $service->cancel($enrollment);
         }
         if ($request->is('api/*')) return response()->json(['message' => 'Your subscription renewal has been canceled.']);
-        return redirect()->route('user.subscriptions')->with('success', 'Your subscription renewal has been canceled.');
+        if ($pendingCheckout) return redirect()->route('user.subscriptions')->with('success', 'Your pending checkout has been canceled.');
+        return redirect()->route('user.subscriptions')->with('subscription_notice', 'canceled');
     }
 }

@@ -175,6 +175,7 @@ color: #627184;
                 {{-- <p class="eyebrow">My account</p> --}}
                 <h1>Payment History</h1>
                 <p>View your successful subscription, magazine, article, and apparel payments.</p>
+                <a class="btn btn-outline-dark mt-3" href="{{ route('user.subscriptions') }}">Back to My Subscription</a>
             </header>
             <section class="history-card" aria-labelledby="history-heading">
 
@@ -183,10 +184,9 @@ color: #627184;
                         <table class="table history-table">
                             <thead>
                                 <tr>
-                                    <th scope="col">Date recorded</th>
+                                    <th scope="col">Date</th>
                                     <th scope="col">Type</th>
                                     <th scope="col">Description / Order</th>
-                                    <th scope="col">Support</th>
                                     <th scope="col">Total paid</th>
                                     <th scope="col">Status</th>
                                     <th scope="col">Transaction</th>
@@ -201,9 +201,6 @@ color: #627184;
                                                 class="history-type">{{ ucwords(str_replace('_', ' ', $payment->type)) }}</span>
                                         </td>
                                         <td>{{ $payment->description }}</td>
-                                        <td class="text-nowrap">
-                                            {{ (float) $payment->support_amount > 0 ? $payment->currency . ' ' . $payment->support_amount : 'Not available' }}
-                                        </td>
                                         <td class="history-amount">{{ $payment->currency }} {{ $payment->amount }}</td>
                                         <td><span class="history-status">Paid</span></td>
                                         <td class="history-transaction">{{ $payment->transaction_id ?: 'Not available' }}

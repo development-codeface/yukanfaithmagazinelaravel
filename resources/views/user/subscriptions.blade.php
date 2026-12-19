@@ -120,22 +120,21 @@
                                 src="{{ asset('uploads/articles/covers/1789611763_YukanFaith-Mag-Issue-Final-Nov-1-copy-scaled.jpg') }}"
                                 alt="YuKanFaith Magazine cover" loading="lazy">
                             <div class="subscription-benefits">
-                                <h3>Shop with confidence</h3>
+                                <h3>Subscriber Benefits</h3>
                                 <div class="subscription-benefit"><i class="fa-solid fa-calendar-check"
                                         aria-hidden="true"></i>
-                                    <div><strong>Cancel renewal anytime</strong>
-                                        <p>Manage your subscription and recurring support from your account.</p>
+                                    <div><strong>Cancel Anytime</strong>
+                                        <p>Manage your subscription and cancel automatic renewal at any time through your account.</p>
                                     </div>
                                 </div>
                                 <div class="subscription-benefit"><i class="fa-solid fa-handshake" aria-hidden="true"></i>
                                     <div><strong>Direct from the publisher</strong>
-                                        <p>Secure checkout direct from YuKanFaith Magazine.</p>
+                                        <p>Subscribe securely and directly through YuKanFaith Magazine.</p>
                                     </div>
                                 </div>
                                 <div class="subscription-benefit"><i class="fa-solid fa-truck" aria-hidden="true"></i>
                                     <div><strong>U.S. delivery included</strong>
-                                        <p>Standard U.S. shipping is included with Print + Digital. International shipping
-                                            is quoted separately.</p>
+                                        <p>Enjoy complimentary standard shipping within the US with every Print + Digital subscription. International shipping is currently unavailable.</p>
                                     </div>
                                 </div>
                             </div>
@@ -143,38 +142,38 @@
                         <div class="subscription-main">
                             @if ($paidPlans->isNotEmpty() || $foundersAvailable)
                                 <div class="plan-selector" id="plan-selector">
-                                    <h3>Choose your subscription</h3>
-                                    @if ($trialEligible)
+                                    <h3>Subscription Plans</h3>
+                                    <p>Discover inspiring stories, faith-centered perspectives and meaningful insights with a subscription that suits your reading preferences.</p>
+                                    <!-- @if ($trialEligible)
                                         <p class="text-muted">Start with seven days free. The trial is part of your first
                                             billing period: the full price is charged after seven days, then your subscription
                                             renews on the signup date each period until you cancel.</p>
                                     @else
                                         <p class="text-muted">Your seven-day trial is available once. New subscriptions
                                             are charged when they start and renew each period until you cancel.</p>
-                                    @endif
+                                    @endif -->
                                     <fieldset class="selector-format-fieldset">
-                                        <legend>Choose a plan</legend>
+                                        <legend>Select a Plan</legend>
                                         <div class="selector-formats">
                                             @foreach ($availableFormats as $type)
                                                 <label class="selector-format">
                                                     <input type="radio" name="plan_format" value="{{ $type }}"
                                                         @checked($type === ($availableFormats->contains($selectedType) ? $selectedType : $availableFormats->first()))>
-                                                    <span><strong>{{ $type === 'digital' ? 'Digital' : 'Print + Digital' }}</strong><small>{{ $type === 'digital' ? 'Digital access' : 'Digital access and print delivery' }}</small></span>
+                                                    <span><strong>{{ $type === 'digital' ? 'Digital' : 'Print + Digital' }} @if(auth()->check() && $paidPlans->contains(fn($plan) => array_key_exists($type, $plan->prices()) && auth()->user()->hasCurrentPackage($plan->id, $type)))<span class="plan-indicator">Active</span>@endif</strong><small>{{ $type === 'digital' ? 'Enjoy unlimited access to our digital editions and archives.' : 'Enjoy full digital access along with printed editions delivered to your doorstep.' }}</small></span>
                                                 </label>
                                             @endforeach
                                             @if ($foundersAvailable)
                                                 <label class="selector-format">
                                                     <input type="radio" name="plan_format" value="founders"
                                                         @checked($availableFormats->isEmpty())>
-                                                    <span><strong>Founders Circle</strong><small>Digital access and support
-                                                            for our mission</small></span>
+                                                    <span><strong>Founders Circle @if($foundersEnrollment && ($foundersEnrollment->stripe_schedule_id || $foundersEnrollment->stripe_subscription_id) && (!$foundersEnrollment->cancel_requested || $foundersEnrollment->period_ends_at?->isFuture()) && auth()->user()?->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists())<span class="plan-indicator">Active</span>@endif</strong><small>Enjoy unlimited digital access while supporting the mission of YuKanFaith Magazine.</small></span>
                                                 </label>
                                             @endif
                                         </div>
                                     </fieldset>
                                     @foreach ($availableFormats as $type)
                                         <div class="selector-periods" data-plan-format="{{ $type }}">
-                                            <h4>Choose a subscription period</h4>
+                                            <h4>Select a Billing Cycle</h4>
                                             @foreach ($paidPlans->filter(fn($plan) => array_key_exists($type, $plan->prices()))->sortBy(fn($plan) => $plan->duration_type === 'months' ? 0 : ($plan->duration_type === 'years' ? 1 : 2)) as $plan)
                                                 @include('user.package-card', [
                                                     'type' => $type,
@@ -185,7 +184,7 @@
                                     @endforeach
                                     @if ($foundersAvailable)
                                         <div class="selector-periods" data-plan-format="founders">
-                                            <h4>Choose a subscription period</h4>
+                                            <h4>Select a Billing Cycle</h4>
                                             @foreach (['month' => 'Monthly', 'year' => 'Annual'] as $interval => $periodLabel)
                                                 @php
                                                     $amount =
@@ -217,7 +216,13 @@
                                                         <span class="selector-choice-price">USD {{ number_format($amount / 100, 2) }} / {{ $interval }}</span>
                                                     </label>
                                                     <div class="selector-details">
-                                                        <div class="plan-rich-description"><ul><li>Includes digital magazine access and supports our mission.</li></ul></div>
+                                                        <div class="plan-rich-description"><ul>
+                                                            @if($interval === 'month')
+                                                                <li>Access to six new digital issues each year.</li><li>Unlimited access to our digital magazine archives.</li><li>Exclusive author videos and bonus content.</li><li>Monthly contributions to support our faith-centered mission.</li><li>Flexible monthly billing.</li>
+                                                            @else
+                                                                <li>Unlimited digital access for 12 months.</li><li>Access to all six new issues and our complete digital archive.</li><li>Exclusive multimedia features and bonus content.</li><li>Year-round support for our mission to inspire and empower through faith.</li><li>Convenient, once-a-year billing.</li>
+                                                            @endif
+                                                        </ul></div>
                                                         @auth
                                                             @if($paidTrialUpgrade)
                                                                 <p>Your trial upgrade is being processed. Review its status above before choosing another plan.</p>
@@ -254,7 +259,7 @@
                                                                 @php
                                                                     $foundersTrialRenewal = \App\Support\RecurringBillingSchedule::forStart(\Carbon\CarbonImmutable::instance($magazineEnrollment->starts_at), $interval)['first_renewal'];
                                                                 @endphp
-                                                                <p>Pay the full Founders Circle price now. Your trial ends and Founders Circle becomes active after payment. Its first billing period begins on {{ $magazineEnrollment->starts_at->format('d M Y') }}.</p>
+                                                                <p>Pay the full Founders Circle price now. Your trial ends and Founders Circle becomes active after payment.</p>
                                                                 <form method="POST" action="{{ route('user.founders.trial-change', $magazineEnrollment) }}">
                                                                     @csrf
                                                                     <input type="hidden" name="interval" value="{{ $interval }}">
@@ -294,11 +299,9 @@
                                                                     <input type="hidden" name="annual_amount_minor"
                                                                         value="{{ $foundersSetting->annual_amount_minor }}">
                                                                     <label class="d-block mb-3"><input type="checkbox"
-                                                                            name="accept_recurring" value="1" required> I
-                                                                        agree to be charged USD
-                                                                        {{ number_format($amount / 100, 2) }} {{ $trialEligible ? 'after the seven-day trial' : 'now' }}, then every {{ $interval }} from my
-                                                                        signup date until I cancel. @if($trialEligible) The trial is included in the
-                                                                        first billing period. @endif</label>
+                                                                            name="accept_recurring" value="1" required>
+                                                                        @if($trialEligible) I agree to be charged USD {{ number_format($amount / 100, 2) }} after the seven-day trial, then every {{ $interval }} from my signup date until I cancel. The trial is included in the first billing period.
+                                                                        @else I agree to pay USD {{ number_format($amount / 100, 2) }} today and authorize automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($interval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. @endif</label>
                                                                     <button class="btn btn-dark" type="submit">{{ $interval === 'year' ? 'Get annually' : 'Get monthly' }}</button>
                                                                 </form>
                                                             @endif
@@ -587,7 +590,7 @@
 
         .current-plan-card {
             padding: 30px;
-            color: #fff;
+            color: #dbdbdb;
             background: #213f61;
             border-color: #213f61;
         }
@@ -596,7 +599,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 14px;
+            font-size: 16px;
 text-transform: capitalize;
             font-weight: 600;
         }
@@ -631,9 +634,12 @@ text-transform: capitalize;
         }
 
         .current-plan-main p {
-            margin: 0;
+            margin: 0px;
+            margin-top: 11px;
             color: #d6e0eb;
-            font-size: 13px;
+            font-size: 14px;
+            width: 415px;
+
         }
 
         .current-plan-main>strong {
@@ -963,10 +969,8 @@ color:#213f61;
         .selected-magazine-action .btn{
     border-radius: 0px;
     text-transform: uppercase;
-    padding: 12px 16px;
+    padding: 11px 16px;
     margin-top: 15px;
-font-size: 13px;
-font-weight: 600;
     letter-spacing: 1px;
     background: #213f61;
     color: #ffffff;
@@ -1280,9 +1284,9 @@ margin-top: 20px;
         }
 
         .subscription-benefits h3 {
-                font-size: 17px;
+                font-size: 20px;
     font-weight: 600;
-    letter-spacing: 1px;
+   /*  letter-spacing: 1px; */
     text-transform: capitalize;
     margin: 0 0 24px;
     color: #213f61;
@@ -1307,7 +1311,8 @@ margin-top: 20px;
             color: #213f61;
 text-transform: capitalize;
 font-weight: 600;
-            font-size: 15px;
+                font-size: 16px;
+    letter-spacing: -.2px;
         }
 
         .subscription-benefit p {
@@ -1434,16 +1439,19 @@ font-weight: 600;
 
         .plan-selector h3 {
                 color: #213f61;
-    font-size: 25px;
+    font-size: 30px;
     text-transform: capitalize;
     font-weight: 600;
     margin: 0 0 10px;
+      letter-spacing: -.2px;
         }
 
 .plan-selector p.text-muted{
-max-width: 720px;
+max-width: 659px;
 color: #5e6872 !important;
 margin-bottom: 20px;
+font-size: 16px;
+
 }
         .selector-format-fieldset {
             border: 0;
@@ -1455,9 +1463,9 @@ margin-bottom: 20px;
         .selector-format-fieldset legend {
                 float: none;
     width: auto;
-    font-size: 18px;
+    font-size: 27px;
     color: #213f61;
-    text-transform: capitalize;
+    text-transform: none;
     font-weight: 600;
     margin-bottom: 15px;
         }
@@ -1514,9 +1522,9 @@ font-weight: 600;
         }
 
         .selector-periods h4 {
-                font-size: 18px;
+                font-size: 21px;
     color: #213f61;
-    text-transform: capitalize;
+    text-transform: none;
     font-weight: 600;
     margin: 0 0 12px;
         }
@@ -1546,12 +1554,16 @@ font-weight: 600;
             color: #697580;
             font-size: 14px;
             font-weight: 400;
+               text-transform: capitalize;
         }
 
         .selector-choice-price {
                 color: #213f61;
     font-weight: 600;
     white-space: nowrap;
+        font-size: 23px;
+    letter-spacing: -.2px;
+
         }
 
         .selector-details {
@@ -1707,14 +1719,15 @@ font-weight: 600;
 
         .plan-rich-description {
             font-size: 13px;
-            color: #27364a;
+             color: #4f575f;
+
             line-height: 1.5;
             margin-bottom: 14px;
         }
 
         .trial-badge, .plan-indicator { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; vertical-align: middle; }
         .trial-badge { color: #213f61; background: #eaf0f6; border: 1px solid #cbd8e4; }
-        .plan-indicator { color: #176b45; background: #e5f5e9; border: 1px solid #b5d9c0; }
+        .plan-indicator { color: #ffffff; background: #e5f5e9; border: 1px solid #b5d9c0; }
 
         .plan-rich-description p {
             margin: 0 0 8px;
@@ -1912,6 +1925,15 @@ color: #ffffff !important;
             color: #5e6e82;
             font-size: 14px;
         }
+
+        .library-progress { width: 100%; }
+        .library-progress p { margin: 0 0 5px; color: #213f61; }
+        .library-progress-track { height: 5px; background: #e0e4e8; border-radius: 0; overflow: hidden; margin: 6px 0; }
+        .library-progress-track span { display: block; height: 100%; background: #213f61; }
+        .dashboard-empty { width: 100%; padding: 60px 20px; text-align: center; background: #fff; border: 1px solid #ebdfda; box-shadow: 0 10px 35px rgba(66, 37, 30, .05); }
+        .dashboard-empty-icon { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: #fff4e8; color: #e89145; font-size: 1.25rem; margin-bottom: 16px; }
+        .dashboard-empty h3 { font-size: 18px; color: #213f61; font-weight: 600; text-transform: capitalize; }
+        .dashboard-empty p { color: #627184; font-size: 16px; margin: 0; }
 
         .purchased-list {
             display: grid;

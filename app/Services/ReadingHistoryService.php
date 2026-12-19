@@ -25,7 +25,7 @@ class ReadingHistoryService
                 $article = $item instanceof Article;
                 $canRead = $article ? $user->canReadArticle($item) : $user->canReadMagazine($item);
                 return [
-                    'id' => $item->id, 'type' => $article ? 'article' : 'magazine', 'title' => $item->title,
+                    'id' => $item->id, 'type' => $article ? 'article' : 'magazine', 'title' => $item->title, 'date_label' => $item->date_label,
                     'image_url' => ($path = $article ? ($item->article_featured_image_url ?: $item->featured_image_url) : $item->cover_image) ? asset($path) : null,
                     'last_read_at' => $history->last_read_at->toIso8601String(), 'can_read' => $canRead,
                     'progress_percent' => $article ? $history->progress_percent : null,

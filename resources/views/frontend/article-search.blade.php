@@ -37,6 +37,7 @@
                 <article class="card h-100 shadow-sm border-0">
                     <img src="{{ asset($article->article_featured_image_url ?: $article->featured_image_url ?: 'images/mag.jpg') }}" alt="" class="card-img-top" style="height: 350px; object-fit: cover;">
                     <div class="card-body d-flex flex-column">
+                        @if($article->date_label)<p class="magazine-date-label">{{ $article->date_label }}</p>@endif
                         <h2 class="h6 fw-bold">{{ $article->title }}</h2>
                         @if($article->summary)<p class="text-muted small flex-grow-1">{{ \Illuminate\Support\Str::limit(strip_tags($article->summary), 90) }}</p>@endif
                         @include('partials.home-magazine-actions', ['article' => $article])

@@ -1,7 +1,7 @@
 <section class="account-summary" aria-label="My subscription">
     <header class="subscription-dashboard-heading">
         <h1>My Subscription</h1>
-        <p>Manage your magazine plan and billing in one place.</p>
+        <p>Manage your subscription, review your plan details and access your billing history in one place.</p>
     </header>
 
     <!-- <a href="{{ route('user.payment-history') }}" class="btn btn-outline-light mb-2">Payment History</a> -->
@@ -9,13 +9,13 @@
     <article class="current-plan-card">
         <div class="current-plan-top"><span>Current plan</span>
             @if(isset($magazineEnrollment) && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled', 'prepaid']))
-                <span class="plan-status">{{ auth()->user()->activeMagazineEnrollments()->whereKey($magazineEnrollment->id)->exists() ? 'Active' : 'Inactive' }}</span>
+                <span class="plan-status">{{ auth()->user()->activeMagazineEnrollments()->whereKey($magazineEnrollment->id)->exists() ? ($magazineEnrollment->status === 'trialing' ? 'Free Trial Active' : 'Active') : 'Inactive' }}</span>
             @elseif($subscription || ($foundersEnrollment && auth()->user()->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists()))
-                <span class="plan-status">Active</span>
+                <span class="plan-status">{{ $foundersEnrollment?->status === 'trialing' ? 'Free Trial Active' : 'Active' }}</span>
             @else <span class="plan-status plan-status--inactive">Inactive</span> @endif
         </div>
         @if(isset($magazineEnrollment) && ($magazineEnrollment->stripe_subscription_id || $magazineEnrollment->status === 'prepaid') && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled', 'prepaid']))
-            <div class="current-plan-main"><div><h2>{{ $magazineEnrollment->plan?->name ?? 'Magazine subscription' }}</h2><p>{{ $magazineEnrollment->delivery_type === 'both' ? 'Digital + Print access' : 'Unlimited reading across our digital magazines.' }}</p></div><strong>{{ strtoupper($magazineEnrollment->currency) }} {{ number_format($magazineEnrollment->amount_minor / 100, 2) }} <small>/ {{ $magazineEnrollment->interval }}</small></strong></div>
+            <div class="current-plan-main"><div><h2>{{ $magazineEnrollment->plan?->name ?? 'Magazine subscription' }}</h2><p>{{ $magazineEnrollment->delivery_type === 'both' ? 'Enjoy full digital access along with printed editions delivered to your doorstep.' : 'Enjoy unlimited access to our digital editions, exclusive features and magazine archives.' }}</p></div><strong>{{ strtoupper($magazineEnrollment->currency) }} {{ number_format($magazineEnrollment->amount_minor / 100, 2) }} <small>/ {{ $magazineEnrollment->interval }}</small></strong></div>
             <div class="current-plan-bottom"><span>{{ $magazineEnrollment->status === 'trialing' ? 'Trial ends' : ($magazineEnrollment->cancel_requested ? 'Access until' : 'Next renewal') }}<strong>{{ ($magazineEnrollment->status === 'trialing' ? $magazineEnrollment->trial_ends_at : $magazineEnrollment->period_ends_at)?->format('F j, Y') ?? '—' }}</strong></span><div class="current-plan-actions">@if($canPrepayAnnualMagazine ?? false)<a class="btn btn-light" href="#package-{{ $annualMagazineUpgradePlan->id }}-both">Upgrade Plan</a>@elseif(($annualPrintUpgradePlans ?? collect())->isNotEmpty())<a class="btn btn-light" href="#package-{{ $annualPrintUpgradePlans->first()->id }}-both">Upgrade Plan</a>@elseif($hasTrialUpgradeTargets ?? false)<a class="btn btn-light" href="#memberships">Upgrade Plan</a>@endif @if(!$paidTrialUpgrade && !$annualMagazineUpgrade && !$magazineEnrollment->cancel_requested && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'prepaid']))<form method="POST" action="{{ route('user.magazine-subscription.cancel', $magazineEnrollment) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel Plan</button></form>@elseif($magazineEnrollment->cancel_requested)<span class="cancel-confirmation">Renewal canceled</span>@endif</div></div>
         @elseif($foundersEnrollment && auth()->user()->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists())
             <div class="current-plan-main"><div><h2>Founders Circle</h2><p>Digital magazine access and support for our mission.</p></div><strong>{{ strtoupper($foundersEnrollment->currency) }} {{ number_format($foundersEnrollment->amount_minor / 100, 2) }} <small>/ {{ $foundersEnrollment->interval }}</small></strong></div>
@@ -24,8 +24,11 @@
             <div class="current-plan-main"><div><h2>{{ $subscription->plan?->name ?? 'Active plan' }}</h2><p>{{ ['digital' => 'Unlimited reading across our digital magazines.', 'print' => 'Print magazine access.', 'both' => 'Digital + Print access.'][$subscription->delivery_type ?? 'digital'] }}</p></div><strong>{{ strtoupper($subscription->currency ?? config('services.stripe.currency', 'usd')) }} {{ number_format((float) ($subscription->amount_paid ?? $subscription->plan?->price ?? 0), 2) }} <small>/ {{ $subscription->plan?->duration }} {{ \Illuminate\Support\Str::plural(rtrim($subscription->plan?->duration_type ?? 'month', 's'), (int) ($subscription->plan?->duration ?? 1)) }}</small></strong></div>
             <div class="current-plan-bottom"><span>Access until<strong>{{ $subscription->end_date?->format('F j, Y') ?? 'No expiry date' }}</strong></span><div class="current-plan-actions"><a class="btn btn-light" href="#memberships">Manage plan</a>@if($trialEnrollment && !$trialAnnualPaid && $trialEnrollment->stripe_subscription_id && !$trialEnrollment->cancel_requested && in_array($trialEnrollment->status, ['trialing', 'active', 'past_due']))<form method="POST" action="{{ route('user.trial.cancel') }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel Plan</button></form>@endif</div></div>
         @else
-            <div class="current-plan-main"><div><h2>No active subscription</h2><p>Choose a magazine plan to get started.</p></div></div>
+            <div class="current-plan-main"><div><h2>No subscription yet</h2><p>Choose a magazine plan to get started.</p></div></div>
             <div class="current-plan-bottom"><span>Explore available plans<strong>Digital and print options</strong></span><a class="btn btn-light" href="#memberships">Choose a plan</a></div>
+        @endif
+        @if(auth()->user()->hasActiveDigitalSubscription())
+            <div class="current-plan-actions mt-3"><a class="btn btn-light" href="{{ route('home') }}#read-magazines">Read Magazines / Articles</a></div>
         @endif
         @if($paidTrialUpgrade ?? false)
             @if($paidTrialUpgrade->status === 'paid')
@@ -100,7 +103,7 @@
     </article>
     <article class="payment-method-card">
         <h2>Billing history</h2>
-        <p>View your payments and receipts.</p>
+        <p>View your previous payments, transaction details and receipts.</p>
         <a href="{{ route('user.payment-history') }}" class="btn btn-outline-dark">View payment history</a>
     </article>
 </div>

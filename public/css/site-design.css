@@ -238,3 +238,10 @@ display: inline-flex;
     text-decoration: none;
     transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
+.magazine-date-label {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}

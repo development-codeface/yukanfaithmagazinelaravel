@@ -1,7 +1,7 @@
 <section id="magazines" class="purchased-magazines" aria-labelledby="library-title">
     <header class="subscription-dashboard-heading">
         <h2 id="library-title">Purchased magazines</h2>
-<p >Your purchased magazines will appear here.</p>
+
     </header>
 
     <div class="purchased-list">
@@ -26,7 +26,8 @@
 
                 <div class="purchased-card-content">
                     <span class="purchased-format">{{ $formatLabel }}</span>
-                    <h3>{{ $magazine->issue_date?->format('M Y') }}: {{ $magazine->title }}</h3>
+                    @if($magazine->date_label)<p class="magazine-date-label">{{ $magazine->date_label }}</p>@endif
+                    <h3>{{ $magazine->title }}</h3>
                     <p class="purchased-meta">
                         Purchased {{ $purchase?->created_at?->format('M j, Y') ?? '—' }}
                         @if ($purchase?->transaction_id)
@@ -53,7 +54,7 @@
                 </div>
             </article>
         @empty
-            {{-- <p class="text-muted purchased-empty">Your purchased magazines will appear here.</p> --}}
+            @include('partials.dashboard-empty', ['icon' => 'fa-solid fa-book', 'title' => 'No magazines purchased yet', 'description' => 'Your purchased magazines will appear here.'])
         @endforelse
     </div>
 </section>

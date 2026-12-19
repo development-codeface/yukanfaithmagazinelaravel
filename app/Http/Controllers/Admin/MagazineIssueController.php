@@ -25,6 +25,7 @@ class MagazineIssueController extends Controller
     {
         $data = $request->validate([
             'title'       => 'required|string|max:191',
+            'display_date' => 'nullable|string|max:100',
             'homepage_section' => 'nullable|in:latest,past',
             'homepage_article_id' => 'nullable|integer|exists:articles,id',
             'cover_image' => 'nullable|image|max:5120',
@@ -57,6 +58,7 @@ class MagazineIssueController extends Controller
     {
         $data = $request->validate([
             'title'       => 'required|string|max:191',
+            'display_date' => 'nullable|string|max:100',
             'homepage_section' => 'nullable|in:latest,past',
             'homepage_article_id' => 'nullable|integer|exists:articles,id',
             'cover_image' => 'nullable|image|max:5120',

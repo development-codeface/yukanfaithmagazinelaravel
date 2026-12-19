@@ -40,6 +40,6 @@ class AnnualMagazineUpgradeController extends Controller
         $session = $stripe->stripe('GET', 'checkout/sessions/'.$data['session_id']);
         abort_unless((int) ($session['metadata']['user_id'] ?? 0) === (int) $request->user()->id, 403);
         $service->confirm($session);
-        return redirect()->route('user.subscriptions')->with('success', 'Your annual Print + Digital upgrade is active.');
+        return redirect()->route('user.subscriptions')->with('subscription_notice', 'upgraded');
     }
 }

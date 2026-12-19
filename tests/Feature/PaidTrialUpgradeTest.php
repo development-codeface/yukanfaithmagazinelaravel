@@ -25,6 +25,7 @@ class PaidTrialUpgradeTest extends TestCase
         (require database_path('migrations/2026_12_17_000001_create_recurring_trial_changes_table.php'))->up();
         (require database_path('migrations/2026_12_17_000004_create_founders_trial_changes_table.php'))->up();
         (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
+        (require database_path('migrations/2026_12_19_000004_add_stripe_token_to_paid_trial_upgrades.php'))->up();
         config(['services.stripe.secret' => 'sk_test']);
     }
 
@@ -70,6 +71,9 @@ class PaidTrialUpgradeTest extends TestCase
         $service = app(PaidTrialUpgradeService::class);
         $change = $service->start($user, $source, 'founders', 'year', 14900);
         $service->checkout($change);
+        $this->assertNotEmpty($change->stripe_idempotency_token);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions')
+            && $r->header('Idempotency-Key')[0] === 'paid-trial-checkout-'.$change->stripe_idempotency_token);
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/subscription_schedules/sub_sched_old') && $r->method() === 'POST'
             && $r['end_behavior'] === 'cancel' && count($r['phases']) === 1);
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions') && $r['mode'] === 'payment'
@@ -89,6 +93,20 @@ class PaidTrialUpgradeTest extends TestCase
         $this->assertSame($start->copy()->addYearNoOverflow()->timestamp, $target->period_ends_at->timestamp);
         $this->assertDatabaseCount('recurring_payments', 1);
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/subscription_schedules') && $r['start_date'] === $start->copy()->addYearNoOverflow()->timestamp);
+    }
+
+    public function test_legacy_upgrade_scopes_guard_to_schedule_and_preserves_checkout_key(): void
+    {
+        [$user, $source, $start, $trialEnd] = $this->source(); $canceled = false; $status = 'open';
+        $this->fakeStripe($start, $trialEnd, $canceled, $status);
+        $service = app(PaidTrialUpgradeService::class);
+        $change = $service->start($user, $source, 'founders', 'month', 1500);
+        $change->update(['stripe_idempotency_token' => null]);
+        $service->checkout($change);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/subscription_schedules/sub_sched_old') && $r->method() === 'POST'
+            && $r->header('Idempotency-Key')[0] === 'paid-trial-guard-'.$change->id.'-sub_sched_old');
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions')
+            && $r->header('Idempotency-Key')[0] === 'paid-trial-checkout-'.$change->id);
     }
 
     public function test_abandoned_checkout_expires_then_restores_original_trial(): void

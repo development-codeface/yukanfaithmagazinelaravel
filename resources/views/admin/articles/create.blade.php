@@ -18,6 +18,11 @@
                 <label class="required">Title</label>
                 <input type="text" name="title" class="form-control" value="{{ old('title') }}" required>
             </div>
+            <div class="form-group">
+                <label>Display date</label>
+                <input type="text" name="display_date" class="form-control" maxlength="100" value="{{ old('display_date') }}" placeholder="e.g. OCT/NOV 2025">
+                <small>Optional. Leave blank to use the magazine issue date or publication date.</small>
+            </div>
 
 
             {{-- Summary --}}

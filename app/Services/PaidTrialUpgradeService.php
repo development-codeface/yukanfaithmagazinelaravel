@@ -12,6 +12,7 @@ use App\Support\RecurringBillingSchedule;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 /** One full payment during a trial, with the first renewal anchored to the trial start. */
 class PaidTrialUpgradeService
@@ -68,13 +69,22 @@ class PaidTrialUpgradeService
                 && str_starts_with($customer, 'cus_') && ($schedule['current_phase']['end_date'] ?? null) === $source->trial_ends_at->timestamp, 422, 'The trial schedule has changed.');
             $phases = $this->snapshotPhases($schedule, $source);
             $dates = RecurringBillingSchedule::forStart(CarbonImmutable::instance($source->starts_at), $interval);
-            return PaidTrialUpgrade::create(['user_id' => $user->id, 'source_enrollment_id' => $source->id, 'plan_id' => $plan?->id,
+            return PaidTrialUpgrade::create(['stripe_idempotency_token' => (string) Str::uuid(), 'user_id' => $user->id, 'source_enrollment_id' => $source->id, 'plan_id' => $plan?->id,
                 'kind' => $kind, 'interval' => $interval, 'delivery_type' => $type, 'delivery_address' => $address ?: null,
                 'amount_minor' => $amount, 'currency' => strtolower($source->currency), 'starts_at' => $source->starts_at,
                 'ends_at' => $dates['first_renewal'], 'trial_ends_at' => $source->trial_ends_at, 'original_phases' => $phases, 'customer_id' => $customer]);
         });
     }
 
+    private function idempotencyKey(PaidTrialUpgrade $change, string $operation, ?string $scheduleId = null): string
+    {
+        if ($change->stripe_idempotency_token) {
+            return 'paid-trial-'.$operation.'-'.$change->stripe_idempotency_token;
+        }
+
+        // Preserve legacy payment keys when the remote response may have been lost.
+        return 'paid-trial-'.$operation.'-'.$change->id.($operation === 'guard' ? '-'.$scheduleId : '');
+    }
     private function snapshotPhases(array $schedule, RecurringEnrollment $source): array
     {
         $currentStart = $schedule['current_phase']['start_date'] ?? null;
@@ -115,7 +125,7 @@ class PaidTrialUpgradeService
             abort_unless($expiresAt > now()->addMinutes(30)->timestamp, 409, 'This checkout needs reconciliation before the trial ends. Please contact support.');
             $first = $change->original_phases[0];
             $guard = $this->stripe->stripe('POST', 'subscription_schedules/'.$source->stripe_schedule_id,
-                ['end_behavior' => 'cancel', 'proration_behavior' => 'none', 'phases' => [$first]], 'paid-trial-guard-'.$change->id);
+                ['end_behavior' => 'cancel', 'proration_behavior' => 'none', 'phases' => [$first]], $this->idempotencyKey($change, 'guard', $source->stripe_schedule_id));
             abort_unless(($guard['id'] ?? '') === $source->stripe_schedule_id && ($guard['status'] ?? '') === 'active'
                 && ($guard['end_behavior'] ?? '') === 'cancel', 502, 'The original trial could not be secured for checkout.');
             $meta = ['purchase_type' => 'paid_trial_upgrade', 'change_id' => (string) $change->id,
@@ -128,7 +138,7 @@ class PaidTrialUpgradeService
                 'payment_intent_data' => ['setup_future_usage' => 'off_session', 'metadata' => $meta],
                 'line_items' => [['quantity' => 1, 'price_data' => ['currency' => $change->currency, 'unit_amount' => $change->amount_minor,
                     'product_data' => ['name' => $change->kind === 'founders' ? 'Founders Circle' : 'Magazine subscription upgrade']]]],
-            ], 'paid-trial-checkout-'.$change->id);
+            ], $this->idempotencyKey($change, 'checkout'));
             abort_unless(str_starts_with($session['id'] ?? '', 'cs_') && !empty($session['url']), 502);
             $change->update(['checkout_session_id' => $session['id'], 'status' => 'pending']);
             return $session;
@@ -153,12 +163,12 @@ class PaidTrialUpgradeService
             if ($change->checkout_session_id) {
                 $session = $this->stripe->stripe('GET', 'checkout/sessions/'.$change->checkout_session_id);
                 abort_if(($session['status'] ?? '') === 'complete', 422, 'Payment has completed and is being processed.');
-                if (($session['status'] ?? '') === 'open') $session = $this->stripe->stripe('POST', 'checkout/sessions/'.$change->checkout_session_id.'/expire', [], 'paid-trial-expire-'.$change->id);
+                if (($session['status'] ?? '') === 'open') $session = $this->stripe->stripe('POST', 'checkout/sessions/'.$change->checkout_session_id.'/expire', [], $this->idempotencyKey($change, 'expire'));
                 abort_unless(($session['status'] ?? '') === 'expired', 422, 'Unable to close the checkout.');
             }
             abort_unless($change->trial_ends_at->isFuture(), 409, 'The original trial ended while the checkout was pending. Please contact support.');
             $restored = $this->stripe->stripe('POST', 'subscription_schedules/'.$source->stripe_schedule_id,
-                ['end_behavior' => 'release', 'proration_behavior' => 'none', 'phases' => $change->original_phases], 'paid-trial-restore-'.$change->id);
+                ['end_behavior' => 'release', 'proration_behavior' => 'none', 'phases' => $change->original_phases], $this->idempotencyKey($change, 'restore'));
             abort_unless(($restored['id'] ?? '') === $source->stripe_schedule_id && ($restored['status'] ?? '') === 'active'
                 && ($restored['end_behavior'] ?? '') === 'release', 502, 'The original trial could not be restored.');
             $change->update(['status' => 'canceled']);
@@ -210,7 +220,7 @@ class PaidTrialUpgradeService
             $schedule = $this->stripe->stripe('GET', 'subscription_schedules/'.$source->stripe_schedule_id);
             abort_unless(($schedule['id'] ?? '') === $source->stripe_schedule_id, 502);
             if (($schedule['status'] ?? '') === 'active') $schedule = $this->stripe->stripe('POST', 'subscription_schedules/'.$source->stripe_schedule_id.'/cancel',
-                ['invoice_now' => 'false', 'prorate' => 'false'], 'paid-trial-cancel-source-'.$change->id);
+                ['invoice_now' => 'false', 'prorate' => 'false'], $this->idempotencyKey($change, 'cancel-source'));
             abort_unless(($schedule['status'] ?? '') === 'canceled', 409, 'The old trial needs payment reconciliation.');
             // The paid target starts now; the old trial must no longer grant
             // print access or appear as a second active subscription.
@@ -220,7 +230,7 @@ class PaidTrialUpgradeService
                 $key = $change->kind === 'founders' ? 'founders_enrollment_id' : 'magazine_enrollment_id';
                 $meta = [$key => (string) $target->id, 'user_id' => (string) $target->user_id];
                 $price = $this->stripe->stripe('POST', 'prices', ['currency' => $change->currency, 'unit_amount' => $change->amount_minor,
-                    'recurring' => ['interval' => $change->interval], 'product_data' => ['name' => $change->kind === 'founders' ? 'Founders Circle renewal' : 'Magazine subscription renewal']], 'paid-trial-price-'.$change->id);
+                    'recurring' => ['interval' => $change->interval], 'product_data' => ['name' => $change->kind === 'founders' ? 'Founders Circle renewal' : 'Magazine subscription renewal']], $this->idempotencyKey($change, 'price'));
                 abort_unless(str_starts_with($price['id'] ?? '', 'price_'), 502);
                 $phases = [['items' => [['price' => $price['id'], 'quantity' => 1]], 'iterations' => 1, 'metadata' => $meta]];
                 $start = CarbonImmutable::instance($change->starts_at);
@@ -229,19 +239,19 @@ class PaidTrialUpgradeService
                     $second = $start->addMonthsNoOverflow(2);
                     $days = (int) (($second->timestamp - $first->timestamp) / 86400);
                     $bridge = $this->stripe->stripe('POST', 'prices', ['currency' => $change->currency, 'unit_amount' => $change->amount_minor,
-                        'recurring' => ['interval' => 'day', 'interval_count' => $days], 'product_data' => ['name' => 'Monthly renewal']], 'paid-trial-bridge-'.$change->id);
+                        'recurring' => ['interval' => 'day', 'interval_count' => $days], 'product_data' => ['name' => 'Monthly renewal']], $this->idempotencyKey($change, 'bridge'));
                     abort_unless(str_starts_with($bridge['id'] ?? '', 'price_'), 502);
                     $phases = [['items' => [['price' => $bridge['id'], 'quantity' => 1]], 'end_date' => $second->timestamp, 'metadata' => $meta],
                         ['items' => [['price' => $price['id'], 'quantity' => 1]], 'iterations' => 1, 'metadata' => $meta]];
                 }
                 $renewal = $this->stripe->stripe('POST', 'subscription_schedules', ['customer' => $change->customer_id,
                     'start_date' => $change->ends_at->timestamp, 'end_behavior' => 'release', 'default_settings' => ['default_payment_method' => $change->payment_method_id],
-                    'metadata' => $meta, 'phases' => $phases], 'paid-trial-renewal-'.$change->id);
+                    'metadata' => $meta, 'phases' => $phases], $this->idempotencyKey($change, 'renewal'));
                 abort_unless(str_starts_with($renewal['id'] ?? '', 'sub_sched_'), 502);
                 if ($target->cancel_requested) {
                     $current = $this->stripe->stripe('GET', 'subscription_schedules/'.$renewal['id']);
                     if (($current['status'] ?? '') === 'not_started') $current = $this->stripe->stripe('POST', 'subscription_schedules/'.$renewal['id'].'/cancel',
-                        ['invoice_now' => 'false', 'prorate' => 'false'], 'paid-trial-cancel-renewal-'.$change->id);
+                        ['invoice_now' => 'false', 'prorate' => 'false'], $this->idempotencyKey($change, 'cancel-renewal'));
                     abort_unless(($current['status'] ?? '') === 'canceled', 409, 'Renewal cancellation needs reconciliation.');
                 } else abort_unless(($renewal['status'] ?? '') === 'not_started', 502);
                 $target->update(['stripe_schedule_id' => $renewal['id']]);
