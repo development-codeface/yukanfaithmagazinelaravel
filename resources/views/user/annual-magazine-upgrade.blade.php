@@ -11,7 +11,7 @@
         <form method="POST" action="{{ route('user.magazine.annual-upgrade.checkout', $upgrade) }}">
             @csrf
             <label><input type="checkbox" name="accept_upgrade" value="1" required> I agree to the charge above and the annual renewal.</label>
-            <div class="mt-3"><button class="btn btn-primary" type="submit">Continue to payment</button>
+            <div class="mt-3"><button class="btn btn-primary" type="submit">Continue to Payment</button>
                 <a class="btn btn-link" href="{{ route('user.subscriptions') }}#memberships">Back</a></div>
         </form>
     </div>

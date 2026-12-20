@@ -15,7 +15,7 @@ class AnnualMagazineUpgradeController extends Controller
     public function prepare(Request $request, RecurringEnrollment $enrollment, AnnualMagazineUpgradeService $service)
     {
         $data = $request->validate(['target_plan_id' => 'required|integer|exists:plans,id', 'consented_amount' => 'required|integer|min:1']);
-        $address = PrintDelivery::address($request->input('delivery_address'));
+        $address = PrintDelivery::address($request->input('delivery_address'), true);
         $upgrade = $service->prepare($request->user(), $enrollment, Plan::findOrFail($data['target_plan_id']), (int) $data['consented_amount'], $address);
         return view('user.annual-magazine-upgrade', ['upgrade' => $upgrade]);
     }

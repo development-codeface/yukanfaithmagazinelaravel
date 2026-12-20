@@ -24,6 +24,13 @@ class RecurringEnrollment extends Model
                 ->where(fn ($states) => $states->whereIn('status', ['pending', 'trialing', 'active', 'past_due', 'unpaid', 'incomplete'])
                     ->orWhere(fn ($prepaid) => $prepaid->where('status', 'prepaid')->where('period_ends_at', '>', now()))))
                 ->orWhere(fn ($canceled) => $canceled->where('cancel_requested', true)
+                    // A confirmed canceled, unpaid magazine trial can be replaced immediately.
+                    // Keep paid periods and any cancellation still in progress blocking checkout.
+                    ->where(fn ($trial) => $trial->where('kind', '!=', 'magazine')->orWhere('status', '!=', 'canceled')
+                        ->orWhereNull('trial_ends_at')->orWhere('trial_ends_at', '<=', now())
+                        ->orWhereExists(fn ($payments) => $payments->selectRaw('1')->from('recurring_payments')
+                            ->whereColumn('recurring_payments.recurring_enrollment_id', 'recurring_enrollments.id')
+                            ->where('recurring_payments.amount_minor', '>', 0)))
                     ->where(fn ($period) => $period->where('trial_ends_at', '>', now())->orWhere('period_ends_at', '>', now())
                         ->orWhere(fn ($unknown) => $unknown->whereNotNull('stripe_subscription_id')->whereNull('period_ends_at')
                             ->whereIn('status', ['trialing', 'active', 'past_due', 'unpaid', 'incomplete']))));

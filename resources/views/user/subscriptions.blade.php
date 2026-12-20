@@ -64,7 +64,9 @@
                         <div class="selected-magazine-action">
 <h2 id="selected-title">{{ $selectedMagazine->title }}</h2>
                                 <p>Already included in your library</p>
-<p>{{ $selectedMagazine->issue_date?->format('F Y') }}</p>
+@if ($selectedMagazine->date_label)
+    <p>{{ $selectedMagazine->date_label }}</p>
+@endif
                             @if ($selectedMagazineCanRead)
 
                                 <a class="btn btn-dark" href="{{ route('user.magazine.reader', $selectedMagazine) }}"
@@ -84,9 +86,7 @@
                             @endif
 
 @unless ($selectedMagazineCanRead)
-                            <p class="coverage-note">Digital packages include all magazines while active. Print-only purchases
-                                do
-                                not include online access.</p>
+                            <p class="coverage-note">Digital packages include all magazines while active. Print-only purchases do not include online access.</p>
                         @endunless
                         </div>
 
@@ -128,12 +128,12 @@
                                     </div>
                                 </div>
                                 <div class="subscription-benefit"><i class="fa-solid fa-handshake" aria-hidden="true"></i>
-                                    <div><strong>Direct from the publisher</strong>
+                                    <div><strong>Direct from the Publisher</strong>
                                         <p>Subscribe securely and directly through YuKanFaith Magazine.</p>
                                     </div>
                                 </div>
                                 <div class="subscription-benefit"><i class="fa-solid fa-truck" aria-hidden="true"></i>
-                                    <div><strong>U.S. delivery included</strong>
+                                    <div><strong>US delivery included</strong>
                                         <p>Enjoy complimentary standard shipping within the US with every Print + Digital subscription. International shipping is currently unavailable.</p>
                                     </div>
                                 </div>
@@ -275,7 +275,7 @@
                                                                     <input type="hidden" name="interval" value="month">
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
                                                                     <label class="d-block mb-3"><input type="checkbox" name="consent" value="1" required> I agree to be charged USD {{ number_format($amount / 100, 2) }} when Founders Circle starts on {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, then every month until I cancel.</label>
-                                                                    <button class="btn btn-dark" type="submit">Schedule Founders Circle</button>
+                                                                    <button class="btn btn-dark" type="submit">Upgrade</button>
                                                                 </form>
                                                             @elseif($interval === 'year' && $canScheduleFoundersChange && \Illuminate\Support\Facades\Schema::hasTable('prepaid_founders_changes') && $magazineEnrollment->period_ends_at->gt(now()->addMinutes(35)))
                                                                 <p>Pay for the first year now. Founders Circle begins {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, after your current access period ends. Your current plan's renewal will be canceled.</p>
@@ -283,7 +283,7 @@
                                                                     @csrf
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
                                                                     <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now for one year starting {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, and to annual renewal until I cancel.</label>
-                                                                    <button class="btn btn-dark" type="submit">Continue to annual payment</button>
+                                                                    <button class="btn btn-dark" type="submit">Upgrade</button>
                                                                 </form>
                                                             @elseif($magazineInProgress || $subscription)
                                                                 <p>Cancel your current subscription and wait until its access
@@ -340,17 +340,23 @@
             <input type="hidden" name="consented_amount" id="delivery-consented-amount" value="">
             <input type="hidden" name="accept_recurring" id="delivery-annual-consent" value="0">
             <h2 id="delivery-title">Print delivery address</h2>
-            <p>Standard U.S. delivery is included. For international delivery, contact us for a shipping quote before
-                ordering.</p>
-            @foreach (\App\Support\PrintDelivery::FIELDS as $field)
-                <label class="d-block mb-2">
-                    {{ ['name' => 'Recipient name', 'phone' => 'Phone', 'line1' => 'Address line 1', 'line2' => 'Address line 2 (optional)', 'city' => 'City', 'state' => 'State / Province', 'postal_code' => 'Postal code', 'country' => 'Country'][$field] }}
-                    <input class="form-control" name="delivery_address[{{ $field }}]"
-                        value="{{ old('delivery_address.' . $field) }}" maxlength="200"
-                        {{ $field !== 'line2' ? 'required' : '' }}
-                        autocomplete="{{ ['name' => 'shipping name', 'phone' => 'shipping tel', 'line1' => 'shipping address-line1', 'line2' => 'shipping address-line2', 'city' => 'shipping address-level2', 'state' => 'shipping address-level1', 'postal_code' => 'shipping postal-code', 'country' => 'shipping country-name'][$field] }}">
-                </label>
-            @endforeach
+            <p>Standard U.S. delivery is included. International shipping is currently unavailable.</p>
+            <div class="delivery-grid">
+                <label class="delivery-full">Recipient name<input class="form-control" name="delivery_address[name]" value="{{ old('delivery_address.name') }}" maxlength="200" autocomplete="shipping name" required></label>
+                <label>Email<input class="form-control" type="email" name="delivery_address[email]" value="{{ old('delivery_address.email', auth()->user()?->email) }}" maxlength="200" autocomplete="email" required></label>
+                <label>Phone number<input class="form-control" type="tel" name="delivery_address[phone]" value="{{ old('delivery_address.phone') }}" maxlength="200" autocomplete="shipping tel" required></label>
+                <label>Address line 1<input class="form-control" name="delivery_address[line1]" value="{{ old('delivery_address.line1') }}" maxlength="200" autocomplete="shipping address-line1" required></label>
+                <label>Address line 2 (optional)<input class="form-control" name="delivery_address[line2]" value="{{ old('delivery_address.line2') }}" maxlength="200" autocomplete="shipping address-line2"></label>
+                <label>City<input class="form-control" name="delivery_address[city]" value="{{ old('delivery_address.city') }}" maxlength="200" autocomplete="shipping address-level2" required></label>
+                <label>State<select class="form-control" name="delivery_address[state]" autocomplete="shipping address-level1" required>
+                    <option value="">Select a state</option>
+                    @foreach (['AL'=>'Alabama','AK'=>'Alaska','AZ'=>'Arizona','AR'=>'Arkansas','CA'=>'California','CO'=>'Colorado','CT'=>'Connecticut','DE'=>'Delaware','DC'=>'District of Columbia','FL'=>'Florida','GA'=>'Georgia','HI'=>'Hawaii','ID'=>'Idaho','IL'=>'Illinois','IN'=>'Indiana','IA'=>'Iowa','KS'=>'Kansas','KY'=>'Kentucky','LA'=>'Louisiana','ME'=>'Maine','MD'=>'Maryland','MA'=>'Massachusetts','MI'=>'Michigan','MN'=>'Minnesota','MS'=>'Mississippi','MO'=>'Missouri','MT'=>'Montana','NE'=>'Nebraska','NV'=>'Nevada','NH'=>'New Hampshire','NJ'=>'New Jersey','NM'=>'New Mexico','NY'=>'New York','NC'=>'North Carolina','ND'=>'North Dakota','OH'=>'Ohio','OK'=>'Oklahoma','OR'=>'Oregon','PA'=>'Pennsylvania','RI'=>'Rhode Island','SC'=>'South Carolina','SD'=>'South Dakota','TN'=>'Tennessee','TX'=>'Texas','UT'=>'Utah','VT'=>'Vermont','VA'=>'Virginia','WA'=>'Washington','WV'=>'West Virginia','WI'=>'Wisconsin','WY'=>'Wyoming'] as $code => $state)
+                        <option value="{{ $code }}" @selected(old('delivery_address.state') === $code)>{{ $state }}</option>
+                    @endforeach
+                </select></label>
+                <label>ZIP code<input class="form-control" name="delivery_address[postal_code]" value="{{ old('delivery_address.postal_code') }}" pattern="[0-9]{5}(-[0-9]{4})?" autocomplete="shipping postal-code" required></label>
+                <label>Country<input class="form-control" value="United States" readonly><input type="hidden" name="delivery_address[country]" value="US"></label>
+            </div>
             <button class="btn btn-dark" type="submit" id="delivery-submit">Continue to checkout</button>
             <button class="btn btn-outline-secondary" type="button"
                 onclick="document.getElementById('delivery-dialog').close()">Cancel</button>
@@ -551,7 +557,8 @@
 
         .account-summary {
             margin-bottom: 42px;
-            color: #213f61;
+            color: #727272;
+    font-size: 14px;
         }
 
         .subscription-dashboard-heading {
@@ -560,7 +567,7 @@
 
         .subscription-dashboard-heading h1,
         .subscription-dashboard-heading h2 {
-            margin: 0 0 3px;
+            margin: 0 0 -8px;
             font-size: 30px;
             color: #213f61;
             text-transform: capitalize;
@@ -599,8 +606,8 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 16px;
-text-transform: capitalize;
+            font-size: 14px;
+text-transform: uppercase;
             font-weight: 600;
         }
 
@@ -609,7 +616,7 @@ text-transform: capitalize;
             padding: 6px 13px;
             color: #176342;
             background: #d8f5e6;
-            font-size: 11px;
+            font-size: 14px;
         }
 
         .plan-status--inactive {
@@ -622,7 +629,7 @@ text-transform: capitalize;
             justify-content: space-between;
             align-items: center;
             gap: 20px;
-            padding: 18px 0;
+            padding: 24px 0;
         }
 
         .current-plan-main h2 {
@@ -635,7 +642,7 @@ text-transform: capitalize;
 
         .current-plan-main p {
             margin: 0px;
-            margin-top: 11px;
+            margin-top: 0px;
             color: #d6e0eb;
             font-size: 14px;
             width: 415px;
@@ -660,15 +667,18 @@ text-transform: capitalize;
             align-items: center;
             gap: 12px;
             border-top: 1px solid #ffffff35;
-            padding-top: 14px;
+            padding-top: 20px;
             font-size: 14px;
             color: #d6e0eb;
+                text-transform: uppercase;
+    font-weight: 500;
+    letter-spacing: .5px;
         }
 
         .current-plan-bottom span strong {
             display: block;
             margin-top: 2px;
-text-transform: capitalize;
+text-transform: uppercase;
 font-weight: 600 !important;
             color: #fff;
             font-size: 15px;
@@ -686,7 +696,7 @@ font-weight: 600 !important;
     padding: 12px 16px;
     border-radius: 0px;
     text-transform: uppercase;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     letter-spacing: 1px;
         }
@@ -715,9 +725,9 @@ border: 1px solid #ffffff;
         .payment-method-card h2 {
                margin: 0 0 25px;
     color: #213f61;
-    font-size: 18px;
+    font-size: 22px;
     text-transform: capitalize;
-    font-weight: 600;
+    font-weight: 500;
         }
 
         .saved-card-details {
@@ -1463,11 +1473,11 @@ font-size: 16px;
         .selector-format-fieldset legend {
                 float: none;
     width: auto;
-    font-size: 27px;
+    font-size: 20px;
     color: #213f61;
     text-transform: none;
     font-weight: 600;
-    margin-bottom: 15px;
+    margin-bottom: 10px;
         }
 
         .selector-formats {
@@ -1561,19 +1571,19 @@ font-weight: 600;
                 color: #213f61;
     font-weight: 600;
     white-space: nowrap;
-        font-size: 23px;
+        font-size: 23px !important;
     letter-spacing: -.2px;
 
         }
 
         .selector-details {
             border-top: 1px solid #e6e1dc;
-            padding: 16px 20px 20px 49px;
+            padding: 16px 20px 30px 49px;
         }
 
         .selector-details .btn {
                border-radius: 0px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     text-transform: uppercase;
     padding: 12px 16px;
@@ -1725,9 +1735,9 @@ font-weight: 600;
             margin-bottom: 14px;
         }
 
-        .trial-badge, .plan-indicator { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; vertical-align: middle; }
+        .trial-badge, .plan-indicator { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 4px; font-size: 15px; font-weight: 600; vertical-align: middle; }
         .trial-badge { color: #213f61; background: #eaf0f6; border: 1px solid #cbd8e4; }
-        .plan-indicator { color: #ffffff; background: #e5f5e9; border: 1px solid #b5d9c0; }
+        .plan-indicator { color: #ffffff; background: #223f61; border: 1px solid #b5d9c0; }
 
         .plan-rich-description p {
             margin: 0 0 8px;
@@ -2062,7 +2072,7 @@ color: #ffffff !important;
         }
 
         #delivery-dialog {
-            width: min(95vw, 540px);
+            width: min(95vw, 720px);
             max-height: 90vh;
             overflow-y: auto;
             border: 0;
@@ -2089,9 +2099,13 @@ label.d-block.mb-2 {
 .form-control {
     margin-top: 6px;
 }
+        .delivery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+        .delivery-grid label { font-size: 14px; font-weight: 400; min-width: 0; }
+        .delivery-grid .delivery-full { grid-column: 1 / -1; }
+        @media (max-width: 480px) { .delivery-grid { grid-template-columns: 1fr; } .delivery-grid .delivery-full { grid-column: auto; } }
 form#delivery-form p {
     /* font-size: 16px; */
-    margin-bottom: 28px;
+    margin-bottom: 16px;
 }
 form#delivery-form .btn {
         color: white;

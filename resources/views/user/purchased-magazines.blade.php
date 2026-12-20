@@ -30,9 +30,6 @@
                     <h3>{{ $magazine->title }}</h3>
                     <p class="purchased-meta">
                         Purchased {{ $purchase?->created_at?->format('M j, Y') ?? '—' }}
-                        @if ($purchase?->transaction_id)
-                            <span aria-hidden="true">•</span> Order {{ $purchase->transaction_id }}
-                        @endif
                     </p>
                     <p class="purchased-description">{{ $magazine->description ?: 'Your purchased issue of YuKanFaith Magazine.' }}</p>
 

@@ -444,7 +444,7 @@ letter-spacing: -.2px;
         /* min-height: 70px; */
         margin: 0 0 15px;
         color: #000000;
-        font-size: 22px;
+        font-size: 20px;
 letter-spacing: -.2px;
         font-weight: 500;
         line-height: 1.35;
@@ -476,6 +476,7 @@ text-transform: uppercase;
         font-weight: 600;
         line-height: 1.35;
         text-align: center;
+        letter-spacing: .5px;
         text-decoration: none;
         transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
     }

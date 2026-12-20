@@ -173,7 +173,7 @@ class User extends Authenticatable
             ->where('delivery_type', $type)->where('status', 'active')->where('payment_status', 1)
             ->where('start_date', '<=', now())
             ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', now()))
-            ->exists() || (\Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments') && $this->activeMagazineEnrollments()->where('plan_id', $planId)->where('delivery_type', $type)->exists());
+            ->exists() || (\Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments') && $this->activeMagazineEnrollments()->blockingNewCheckout()->where('plan_id', $planId)->where('delivery_type', $type)->exists());
     }
 
     public function hasActiveDigitalSubscription(): bool

@@ -15,6 +15,32 @@ use Tests\TestCase;
 
 class MembershipFlowTest extends TestCase
 {
+    public function test_canceled_digital_trial_offers_paid_magazine_and_founders_checkout(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $plan = $this->plan();
+        $plan->update(['offering_key' => 'canceled-trial', 'digital_price' => 4.99, 'status' => 1]);
+        $old = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $plan->id,
+            'kind' => 'magazine', 'interval' => 'month', 'delivery_type' => 'digital', 'amount_minor' => 499,
+            'currency' => 'usd', 'status' => 'canceled', 'cancel_requested' => true, 'stripe_subscription_id' => 'sub_canceled',
+            'trial_ends_at' => now()->addDays(5), 'period_ends_at' => now()->addDays(5)]);
+        foreach (['month', 'year'] as $interval) {
+            $old->update(['interval' => $interval]);
+            $response = $this->actingAs($user)->get(route('user.subscriptions'))->assertOk()
+                ->assertViewHas('magazineEnrollment', null)->assertViewHas('trialEligible', false);
+            $response->assertSee('Get monthly')->assertSee(route('user.founders.checkout'), false)
+                ->assertSee('I agree to pay');
+        }
+
+        \Illuminate\Support\Facades\Http::fake(['api.stripe.com/v1/checkout/sessions' => \Illuminate\Support\Facades\Http::response([
+            'id' => 'cs_founders_new', 'url' => 'https://checkout.stripe.test/new', 'mode' => 'subscription',
+        ])]);
+        app(\App\Services\FoundersCircleService::class)->checkout($user, 'year', 14900);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions')
+            && $r['mode'] === 'subscription' && $r['line_items'][0]['price_data']['unit_amount'] === 14900);
+    }
+
     public function test_guest_plan_choices_offer_signup_and_show_trial_badge(): void
     {
         $plan = $this->plan();

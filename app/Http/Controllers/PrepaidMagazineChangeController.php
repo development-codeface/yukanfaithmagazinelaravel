@@ -19,7 +19,7 @@ class PrepaidMagazineChangeController extends Controller
     public function start(Request $request, RecurringEnrollment $enrollment, PrepaidMagazineChangeService $service)
     {
         $data = $request->validate(['target_plan_id' => 'required|integer|exists:plans,id', 'consented_amount' => 'required|integer|min:1', 'accept_recurring' => 'required|accepted']);
-        $address = $request->filled('delivery_address') ? \App\Support\PrintDelivery::address($request->input('delivery_address')) : [];
+        $address = $request->filled('delivery_address') ? \App\Support\PrintDelivery::address($request->input('delivery_address'), true) : [];
         $change = $service->start($request->user(), $enrollment, (int) $data['target_plan_id'], (int) $data['consented_amount'], $address);
         return redirect()->away($service->checkout($change)['url']);
     }
