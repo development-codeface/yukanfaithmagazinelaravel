@@ -839,6 +839,18 @@ class MembershipFlowTest extends TestCase
         $this->assertFalse($user->hasActiveDigitalSubscription());
     }
 
+    public function test_admin_plan_list_includes_active_founders_circle_and_its_settings_link(): void
+    {
+        \Illuminate\Support\Facades\View::share('errors', new \Illuminate\Support\ViewErrorBag());
+        $this->withoutMiddleware()->get(route('admin.plans.index'))
+            ->assertOk()->assertSee('Founders Circle')->assertSee('USD 15.00')->assertSee('USD 149.00')
+            ->assertSee(route('admin.founders-circle.edit'));
+
+        \App\Models\FoundersCircleSetting::findOrFail(1)->update(['is_active' => false]);
+        $this->withoutMiddleware()->get(route('admin.plans.index'))
+            ->assertOk()->assertSee('Founders Circle settings')->assertDontSee('USD 149.00');
+    }
+
     public function test_admin_can_change_founders_prices_without_changing_existing_enrollment(): void
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();

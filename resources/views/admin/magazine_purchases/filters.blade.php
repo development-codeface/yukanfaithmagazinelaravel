@@ -29,11 +29,11 @@
         </div>
         --}}
         <div class="col-lg-4 mb-3">
-            <label for="purchase-review">Review status</label>
+            <label for="purchase-review">Delivery status</label>
             <select class="form-control" id="purchase-review" name="review">
-                <option value="">All review statuses</option>
-                <option value="pending" @selected(request('review') === 'pending')>Pending review</option>
-                <option value="reviewed" @selected(request('review') === 'reviewed')>Reviewed</option>
+                <option value="">All delivery statuses</option>
+                <option value="pending" @selected(request('review') === 'pending')>Pending delivery</option>
+                <option value="reviewed" @selected(request('review') === 'reviewed')>Delivered</option>
             </select>
         </div>
         {{-- Hidden for now; keep these filters available for future use.

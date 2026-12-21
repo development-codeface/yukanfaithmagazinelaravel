@@ -24,7 +24,7 @@ class MagazineIssue extends Model
 
     public function getDateLabelAttribute(): ?string
     {
-        return $this->display_date ?: $this->issue_date?->format('M Y');
+        return trim((string) $this->display_date) ?: null;
     }
 
     public function prices(): array

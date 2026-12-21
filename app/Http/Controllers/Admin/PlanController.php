@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Plan;
+use App\Models\FoundersCircleSetting;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -16,7 +17,8 @@ class PlanController extends Controller
         $allPlans = Plan::latest()->get();
         $allPlans = $allPlans->filter(fn ($plan) => $plan->offering_key !== null);
         $plans = $allPlans->filter(fn ($plan) => $allPlans->where('offering_key', $plan->offering_key)->min('id') === $plan->id);
-        return view('admin.plans.index', compact('plans'));
+        $foundersSetting = Schema::hasTable('founders_circle_settings') ? FoundersCircleSetting::find(1) : null;
+        return view('admin.plans.index', compact('plans', 'foundersSetting'));
     }
 
 

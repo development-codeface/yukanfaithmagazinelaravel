@@ -34,7 +34,9 @@
                     {{-- <i class="fi fi-br-plus-small mr_5"></i> --}}
                     Add Plan
                 </a>
-                <a class="btn btn-primary" href="{{ route('admin.founders-circle.edit') }}">Founders Circle settings</a>
+                @unless($foundersSetting?->is_active)
+                    <a class="btn btn-primary" href="{{ route('admin.founders-circle.edit') }}">Founders Circle settings</a>
+                @endunless
         </div>
     </div>
 
@@ -63,7 +65,7 @@
                 </thead>
 
                 <tbody>
-                    @forelse ($plans as $plan)
+                    @foreach ($plans as $plan)
                         <tr>
                             <td>{{ $plan->id }}</td>
                             <td>{{ $plan->name }}</td>
@@ -116,13 +118,25 @@
                                 </div>
                             </td>
                         </tr>
-                    @empty
+                    @endforeach
+                    @if($foundersSetting?->is_active)
                         <tr>
-                            <td colspan="8" class="text-center">
+                            <td>&mdash;</td>
+                            <td>Founders Circle</td>
+                            <td>Digital</td>
+                            <td>USD {{ number_format($foundersSetting->monthly_amount_minor / 100, 2) }}</td>
+                            <td>USD {{ number_format($foundersSetting->annual_amount_minor / 100, 2) }}</td>
+                            <td>Active</td>
+                            <td><a class="btn btn-xs btn-info" href="{{ route('admin.founders-circle.edit') }}" aria-label="Edit Founders Circle settings"><i class="fi fi-br-edit"></i></a></td>
+                        </tr>
+                    @endif
+                    @if($plans->isEmpty() && !($foundersSetting?->is_active ?? false))
+                        <tr>
+                            <td colspan="7" class="text-center">
                                 No Plans Found
                             </td>
                         </tr>
-                    @endforelse
+                    @endif
                 </tbody>
 
             </table>

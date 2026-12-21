@@ -77,9 +77,7 @@
         <div class="container d-flex justify-content-between align-items-center">
             <a href="{{ route('user.subscriptions') }}" class="btn btn-outline-dark">Back</a>
             <strong>{{ $magazineIssue->title }}</strong>
-            <span class="text-muted small">
-                {{ $magazineIssue->issue_date ? \Carbon\Carbon::parse($magazineIssue->issue_date)->format('M Y') : '' }}
-            </span>
+            @if($magazineIssue->date_label)<span class="text-muted small">{{ $magazineIssue->date_label }}</span>@endif
         </div>
     </div>
 

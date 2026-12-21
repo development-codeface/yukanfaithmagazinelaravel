@@ -38,7 +38,7 @@ class Article extends Model
 
     public function getDateLabelAttribute(): ?string
     {
-        return $this->display_date ?: $this->issue?->date_label ?: $this->published_at?->format('M Y');
+        return trim((string) $this->display_date) ?: null;
     }
 
     /* Relationships */

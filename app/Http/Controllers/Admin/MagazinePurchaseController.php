@@ -50,6 +50,6 @@ class MagazinePurchaseController extends Controller
         abort_unless(in_array($purchase->delivery_type, ['print', 'both'], true), 404);
         if (!$purchase->print_acknowledged_at) $purchase->update(['print_acknowledged_at' => now()]);
         if ($request->expectsJson()) return response()->json(['reviewed' => true]);
-        return back()->with('success', 'Magazine delivery notification acknowledged.');
+        return back()->with('success', 'Magazine marked as delivered.');
     }
 }
