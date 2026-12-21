@@ -31,7 +31,7 @@
                     <input type="hidden" name="plan_id" value="{{ $plan->id }}">
                     <input type="hidden" name="delivery_type" value="{{ $type }}">
                     <input type="hidden" name="expected_amount_minor" value="{{ (int) round((float) $price * 100) }}">
-                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> I agree to pay {{ strtoupper($upgradeSource->currency) }} {{ number_format((float) $price, 2) }} now and to automatic renewal on {{ $trialUpgradeRenewal->format('d M Y') }}, then every {{ $durationLabel }} until I cancel.</label>
+                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> I agree to pay {{ strtoupper($upgradeSource->currency) }} {{ number_format((float) $price, 2) }} today and authorize automatic {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ $trialUpgradeRenewal->format('F j, Y') }}, until I cancel my subscription.</label>
                     <button class="btn btn-dark" type="submit">Upgrade plan</button>
                 </form>
             @elseif($paidTrialUpgrade)
@@ -89,7 +89,7 @@
                 <form method="POST" action="{{ route('user.subscribe', $plan) }}" @if($type === 'both') onsubmit="return openDeliveryDialog(this)" @endif>
                     @csrf
                     <input type="hidden" name="delivery_type" value="{{ $type }}">
-                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> @if($trialEligible) I agree to be charged {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} after the seven-day trial, then every {{ $durationLabel }} from my signup date until I cancel. The trial is included in the first billing period. @else I agree to pay {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} today and authorize automatic {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($targetInterval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. @endif</label>
+                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> @if($trialEligible) I agree to pay {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} after my seven-day free trial and authorize automatic {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($targetInterval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. The trial is included in the first billing period. @else I agree to pay {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} today and authorize automatic {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($targetInterval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. @endif</label>
                     <button class="btn btn-dark" type="submit">{{ $targetInterval === 'year' ? 'Get annually' : 'Get monthly' }}</button>
                 </form>
             @endif
