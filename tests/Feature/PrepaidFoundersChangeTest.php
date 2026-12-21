@@ -24,7 +24,78 @@ class PrepaidFoundersChangeTest extends TestCase
         (require database_path('migrations/2026_12_16_000001_create_founders_circle_settings_table.php'))->up();
         (require database_path('migrations/2026_12_17_000002_create_scheduled_membership_changes_table.php'))->up();
         (require database_path('migrations/2026_12_17_000003_create_prepaid_founders_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_17_000005_create_prepaid_magazine_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_20_000001_add_options_to_prepaid_membership_changes.php'))->up();
         config(['services.stripe.secret' => 'sk_test']);
+    }
+
+    public function test_canceled_monthly_magazine_can_prepaid_monthly_founders(): void
+    {
+        $user = User::create(['name' => 'Reader', 'email' => 'reader@example.com', 'password' => 'secret']);
+        FoundersCircleSetting::create(['monthly_amount_minor' => 1500, 'annual_amount_minor' => 14900, 'is_active' => true]);
+        $end = now()->addDays(8);
+        $source = RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'magazine', 'interval' => 'month',
+            'delivery_type' => 'both', 'amount_minor' => 2417, 'currency' => 'usd', 'status' => 'active',
+            'cancel_requested' => true, 'stripe_subscription_id' => 'sub_source', 'period_ends_at' => $end]);
+        RecurringPayment::create(['recurring_enrollment_id' => $source->id, 'stripe_invoice_id' => 'in_source', 'amount_minor' => 2417, 'currency' => 'usd', 'paid_at' => now()]);
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/payment_intents/pi_paid')) return Http::response(['status' => 'succeeded', 'amount_received' => 1500, 'currency' => 'usd', 'customer' => 'cus_source', 'payment_method' => 'pm_saved']);
+            if (str_ends_with($request->url(), '/prices')) return Http::response(['id' => 'price_monthly']);
+            if (str_ends_with($request->url(), '/subscription_schedules')) return Http::response(['id' => 'sub_sched_future', 'status' => 'not_started']);
+            return Http::response([], 500);
+        });
+        $service = app(PrepaidFoundersChangeService::class);
+        $change = $service->start($user, $source, 1500, 'month');
+        $change->update(['checkout_session_id' => 'cs_paid', 'customer_id' => 'cus_source']);
+        $service->confirm(['id' => 'cs_paid', 'mode' => 'payment', 'status' => 'complete', 'payment_status' => 'paid',
+            'amount_total' => 1500, 'currency' => 'usd', 'payment_intent' => 'pi_paid', 'invoice' => 'in_new',
+            'metadata' => ['change_id' => $change->id, 'purchase_type' => 'prepaid_founders_change', 'user_id' => $user->id, 'source_enrollment_id' => $source->id]]);
+        $target = RecurringEnrollment::findOrFail($change->fresh()->target_enrollment_id);
+        $this->assertSame('month', $target->interval);
+        $this->assertEquals($end->timestamp, $target->starts_at->timestamp);
+        $this->assertEquals($end->copy()->addMonthNoOverflow()->timestamp, $target->period_ends_at->timestamp);
+        $this->assertFalse($user->activeFoundersEnrollments()->exists());
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/prices') && $request['recurring']['interval'] === 'month');
+    }
+
+    public function test_monthly_founders_can_move_to_annual_founders(): void
+    {
+        $user = User::create(['name' => 'Reader', 'email' => 'reader@example.com', 'password' => 'secret']);
+        FoundersCircleSetting::create(['monthly_amount_minor' => 1500, 'annual_amount_minor' => 14900, 'is_active' => true]);
+        $source = RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month',
+            'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'active',
+            'stripe_subscription_id' => 'sub_source', 'period_ends_at' => now()->addDays(8)]);
+        RecurringPayment::create(['recurring_enrollment_id' => $source->id, 'stripe_invoice_id' => 'in_source', 'amount_minor' => 1500, 'currency' => 'usd', 'paid_at' => now()]);
+        $change = app(PrepaidFoundersChangeService::class)->start($user, $source, 14900, 'year');
+        $this->assertSame('year', $change->target_interval);
+        $this->assertNotEmpty($change->stripe_idempotency_token);
+    }
+
+    public function test_monthly_founders_renewal_returns_to_the_original_day_after_february(): void
+    {
+        $user = User::create(['name' => 'Reader', 'email' => 'anchor@example.com', 'password' => 'secret']);
+        $start = \Carbon\Carbon::parse('2027-01-31 12:00:00');
+        $end = $start->copy()->addMonthNoOverflow();
+        $source = RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'magazine', 'interval' => 'month', 'delivery_type' => 'digital',
+            'amount_minor' => 499, 'currency' => 'usd', 'status' => 'active', 'stripe_subscription_id' => 'sub_source',
+            'period_ends_at' => $start, 'cancel_requested' => true]);
+        $target = RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month',
+            'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'prepaid', 'starts_at' => $start, 'period_ends_at' => $end]);
+        $change = \App\Models\PrepaidFoundersChange::create(['user_id' => $user->id, 'source_enrollment_id' => $source->id,
+            'target_enrollment_id' => $target->id, 'target_interval' => 'month', 'amount_minor' => 1500, 'currency' => 'usd',
+            'status' => 'paid', 'starts_at' => $start, 'ends_at' => $end, 'customer_id' => 'cus_source', 'payment_method_id' => 'pm_saved']);
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/prices')) return Http::response(['id' => $request['recurring']['interval'] === 'day' ? 'price_bridge' : 'price_monthly']);
+            if (str_ends_with($request->url(), '/subscription_schedules')) return Http::response(['id' => 'sub_sched_future', 'status' => 'not_started']);
+            return Http::response([], 500);
+        });
+        app(PrepaidFoundersChangeService::class)->process($change);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/prices') && $request['recurring']['interval'] === 'day'
+            && $request['recurring']['interval_count'] === 31 && $request['unit_amount'] === 1500);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/subscription_schedules')
+            && $request['start_date'] === $end->timestamp && $request['phases'][0]['items'][0]['price'] === 'price_bridge'
+            && $request['phases'][0]['end_date'] === $start->copy()->addMonthsNoOverflow(2)->timestamp
+            && $request['phases'][1]['items'][0]['price'] === 'price_monthly');
     }
 
     public function test_paid_annual_begins_after_monthly_and_renews_only_after_the_prepaid_year(): void
@@ -98,13 +169,19 @@ class PrepaidFoundersChangeTest extends TestCase
             'amount_minor' => 14900, 'currency' => 'usd', 'paid_at' => now()]);
         $change = \App\Models\PrepaidFoundersChange::create(['user_id' => $user->id, 'source_enrollment_id' => $source->id,
             'target_enrollment_id' => $target->id, 'amount_minor' => 14900, 'currency' => 'usd', 'status' => 'paid',
-            'starts_at' => $end, 'ends_at' => $target->period_ends_at]);
-        Http::fake(fn ($request) => Http::response(['id' => 'sub_source', 'status' => 'active']));
+            'starts_at' => $end, 'ends_at' => $target->period_ends_at, 'customer_id' => 'cus_source', 'payment_method_id' => 'pm_saved']);
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/prices')) return Http::response(['id' => 'price_future']);
+            if (str_ends_with($request->url(), '/subscription_schedules')) return Http::response(['id' => 'sub_sched_future', 'status' => 'not_started']);
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_future')) return Http::response(['id' => 'sub_sched_future', 'status' => 'not_started']);
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_future/cancel')) return Http::response(['id' => 'sub_sched_future', 'status' => 'canceled']);
+            return Http::response(['id' => 'sub_source', 'status' => 'active']);
+        });
         app(\App\Services\FoundersCircleService::class)->cancel($target);
         app(PrepaidFoundersChangeService::class)->process($change);
         $this->assertTrue($source->fresh()->cancel_requested);
         $this->assertSame('scheduled', $change->fresh()->status);
-        Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/subscription_schedules'));
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/subscription_schedules/sub_sched_future/cancel'));
         $this->assertFalse($user->activeFoundersEnrollments()->exists());
         $this->travel(13)->days();
         $this->assertTrue($user->activeFoundersEnrollments()->exists());

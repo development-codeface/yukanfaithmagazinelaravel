@@ -2,6 +2,7 @@
 @section('title', $magazineIssue->title)
 @section('content')
 <div class="container py-5">
+    @if($magazineIssue->date_label)<p class="magazine-date-label">{{ $magazineIssue->date_label }}</p>@endif
     <h1>{{ $magazineIssue->title }}</h1>
     @if($magazineIssue->cover_image)<img src="{{ asset($magazineIssue->cover_image) }}" alt="{{ $magazineIssue->title }} cover" class="img-fluid mb-3" style="max-width:240px">@endif
     <p>{{ $magazineIssue->description }}</p>

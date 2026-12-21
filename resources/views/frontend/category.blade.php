@@ -68,6 +68,8 @@
 
         <div class="card-body d-flex flex-column">
 
+            @if($article->date_label)<p class="magazine-date-label">{{ $article->date_label }}</p>@endif
+
             <h6 class="fw-bold">
                 {{ $article->title }}
             </h6>

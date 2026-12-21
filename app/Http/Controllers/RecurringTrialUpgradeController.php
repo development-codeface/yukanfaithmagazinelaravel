@@ -18,7 +18,7 @@ class RecurringTrialUpgradeController extends Controller
             'expected_amount_minor' => 'required|integer|min:1', 'accept_recurring_billing' => 'required|accepted']);
         $plan = Plan::findOrFail($data['plan_id']);
         $address = $data['delivery_type'] === 'both'
-            ? PrintDelivery::address($request->input('delivery_address', $enrollment->delivery_type === 'both' ? $enrollment->delivery_address : null))
+            ? PrintDelivery::address($request->input('delivery_address', $enrollment->delivery_type === 'both' ? $enrollment->delivery_address : null), $request->filled('delivery_address'))
             : [];
         try {
             $interval = $plan->duration_type === 'months' && (int) $plan->duration === 1 ? 'month' : 'year';

@@ -17,7 +17,8 @@ class PaymentHistoryTest extends TestCase
         DB::table('recurring_enrollments')->insert([['id' => 1, 'user_id' => 7, 'kind' => 'founders'], ['id' => 2, 'user_id' => 8, 'kind' => 'founders']]);
         DB::table('recurring_payments')->insert([['id' => 1, 'recurring_enrollment_id' => 1, 'stripe_invoice_id' => 'in_own', 'amount_minor' => 1500, 'currency' => 'usd', 'paid_at' => '2026-12-21 00:00:00'], ['id' => 2, 'recurring_enrollment_id' => 2, 'stripe_invoice_id' => 'in_other', 'amount_minor' => 14900, 'currency' => 'usd', 'paid_at' => '2026-12-21 00:00:00']]);
         $this->actingAs($this->reader())->get('/user/payment-history')->assertOk()->assertSee('Founders Circle')->assertSee('USD 15.00')->assertDontSee('in_other');
-        $this->get('/user/payment-history/founders_circle/1/receipt')->assertOk()->assertSee('Founders Circle');
+        $response = $this->get('/user/payment-history/founders_circle/1/receipt')->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
         $this->get('/user/payment-history/founders_circle/2/receipt')->assertNotFound();
     }
 
@@ -43,7 +44,7 @@ class PaymentHistoryTest extends TestCase
             });
         }
         foreach (['subscriptions', 'magazine_purchases', 'article_purchases', 'apparel_orders'] as $name) {
-            Schema::create($name, function (Blueprint $t) {
+            Schema::create($name, function (Blueprint $t) use ($name) {
                 $t->id();
                 $t->unsignedBigInteger('user_id');
                 foreach (['plan_id', 'magazine_issue_id', 'article_id'] as $column) $t->unsignedBigInteger($column)->nullable();
@@ -53,6 +54,7 @@ class PaymentHistoryTest extends TestCase
                 $t->decimal('total', 10, 2)->nullable();
                 $t->dateTime('paid_at')->nullable();
                 $t->dateTime('purchased_at')->nullable();
+                if ($name === 'magazine_purchases') $t->text('delivery_address')->nullable();
                 $t->timestamps();
             });
         }
@@ -61,6 +63,30 @@ class PaymentHistoryTest extends TestCase
     private function reader(): User
     {
         return (new User)->forceFill(['id' => 7, 'name' => 'Reader']);
+    }
+
+    public function test_magazine_receipt_includes_only_the_owners_saved_delivery_address(): void
+    {
+        DB::table('magazine_purchases')->insert([
+            ['id' => 1, 'user_id' => 7, 'amount_paid' => 17.50, 'transaction_id' => 'pi_own', 'created_at' => now(),
+                'delivery_address' => json_encode(['name' => 'Reader', 'line1' => '123 Main Street', 'city' => 'Austin', 'state' => 'Texas', 'postal_code' => '78701', 'country' => 'US'])],
+            ['id' => 2, 'user_id' => 8, 'amount_paid' => 17.50, 'transaction_id' => 'pi_other', 'created_at' => now(),
+                'delivery_address' => json_encode(['line1' => 'Private Address'])],
+        ]);
+
+        $response = $this->actingAs($this->reader())->get('/user/payment-history/magazine/1/receipt')
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->assertStringContainsString('payment-receipt-magazine-1.pdf', $response->headers->get('Content-Disposition'));
+        $html = view('user.payment-receipt', [
+            'payment' => (object) ['recorded_at' => now(), 'description' => 'Magazine', 'type' => 'magazine', 'currency' => 'USD', 'amount' => 17.50, 'support_amount' => 0, 'transaction_id' => 'pi_own'],
+            'user' => $this->reader(), 'deliveryAddress' => \App\Models\MagazinePurchase::findOrFail(1)->delivery_address,
+        ])->render();
+        $this->assertStringContainsString('Delivery address', $html);
+        $this->assertStringContainsString('123 Main Street', $html);
+        $this->assertStringContainsString('Austin', $html);
+        $this->assertStringNotContainsString('Private Address', $html);
+        $this->get('/user/payment-history/magazine/2/receipt')->assertNotFound();
     }
 
     public function test_payment_history_lists_upgrade_separately_from_original_subscription(): void

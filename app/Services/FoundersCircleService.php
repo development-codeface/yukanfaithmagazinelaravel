@@ -152,9 +152,46 @@ class FoundersCircleService
 
     public function cancel(RecurringEnrollment $enrollment): void
     {
+        // Reconcile an interrupted paid change before confirming cancellation:
+        // Stripe may have created a future renewal even if its response was lost.
+        if (\Illuminate\Support\Facades\Schema::hasTable('prepaid_founders_changes')) {
+            $change = \App\Models\PrepaidFoundersChange::where('target_enrollment_id', $enrollment->id)->where('status', 'paid')->first();
+            if ($change) {
+                $handled = DB::transaction(function () use ($enrollment, $change) {
+                    RecurringEnrollment::lockForUpdate()->findOrFail($change->source_enrollment_id);
+                    $change = \App\Models\PrepaidFoundersChange::lockForUpdate()->findOrFail($change->id);
+                    $target = RecurringEnrollment::lockForUpdate()->findOrFail($enrollment->id);
+                    if ($change->status !== 'paid') return false;
+                    $target->update(['cancel_requested' => true]);
+                    app(PrepaidFoundersChangeService::class)->process($change);
+                    return true;
+                });
+                if ($handled) return;
+            }
+        }
         DB::transaction(function () use ($enrollment) {
             $enrollment = RecurringEnrollment::lockForUpdate()->findOrFail($enrollment->id);
             if ($enrollment->cancel_requested) return;
+            if (\Illuminate\Support\Facades\Schema::hasTable('paid_trial_upgrades')) {
+                $change = \App\Models\PaidTrialUpgrade::where('source_enrollment_id', $enrollment->id)->whereIn('status', ['guarding', 'pending', 'paid'])->first();
+                if ($change) {
+                    abort_if($change->status === 'paid', 422, 'Your paid upgrade is being processed. Cancel the new plan after it is active.');
+                    app(PaidTrialUpgradeService::class)->abandon($enrollment->user, $change);
+                }
+            }
+            if (\Illuminate\Support\Facades\Schema::hasTable('annual_magazine_upgrades')) {
+                $upgrade = \App\Models\AnnualMagazineUpgrade::where('enrollment_id', $enrollment->id)->whereIn('status', ['pending', 'paid'])->first();
+                if ($upgrade && $upgrade->status === 'pending') app(AnnualMagazineUpgradeService::class)->cancelPending($enrollment->user, $upgrade);
+                elseif ($upgrade) abort(422, 'Your upgrade payment is being processed. Please try canceling after the upgrade completes.');
+            }
+            if (\Illuminate\Support\Facades\Schema::hasTable('prepaid_magazine_changes')) {
+                $pending = \App\Models\PrepaidMagazineChange::where('source_enrollment_id', $enrollment->id)->where('status', 'pending')->first();
+                if ($pending) app(PrepaidMagazineChangeService::class)->cancelPending($enrollment->user, $pending);
+            }
+            if (\Illuminate\Support\Facades\Schema::hasTable('prepaid_founders_changes')) {
+                $pending = \App\Models\PrepaidFoundersChange::where('source_enrollment_id', $enrollment->id)->where('status', 'pending')->first();
+                if ($pending) app(PrepaidFoundersChangeService::class)->cancelPending($enrollment->user, $pending);
+            }
             if ($enrollment->kind === 'founders' && $enrollment->status === 'prepaid' && $enrollment->period_ends_at?->isFuture()) {
                 if ($enrollment->stripe_schedule_id) {
                     $schedule = $this->stripe->stripe('GET', 'subscription_schedules/'.$enrollment->stripe_schedule_id);
@@ -281,7 +318,13 @@ class FoundersCircleService
     {
         $enrollment = $this->sync($subscription);
         if (!$enrollment || ($invoice['status'] ?? null) !== 'paid' || (int) ($invoice['amount_paid'] ?? 0) === 0) return;
-        $invoiceSubscription = is_array($invoice['subscription'] ?? null) ? $invoice['subscription']['id'] : ($invoice['subscription'] ?? null);
+        $invoiceSubscription = $invoice['subscription'] ?? $invoice['parent']['subscription_details']['subscription'] ?? null;
+        if (is_array($invoiceSubscription)) $invoiceSubscription = $invoiceSubscription['id'] ?? null;
+        // Prior invoices were already verified before an annual plan change.
+        // Their amount can differ from the new renewal price.
+        if (RecurringPayment::where('stripe_invoice_id', $invoice['id'] ?? '')->where('recurring_enrollment_id', $enrollment->id)
+            ->where('amount_minor', (int) $invoice['amount_paid'])->where('currency', strtolower($invoice['currency'] ?? ''))->exists()
+            && $invoiceSubscription === $enrollment->stripe_subscription_id) return;
         abort_unless($invoiceSubscription === $enrollment->stripe_subscription_id && strtolower($invoice['currency'] ?? '') === $enrollment->currency
             && (int) $invoice['amount_paid'] === $enrollment->amount_minor && str_starts_with($invoice['id'] ?? '', 'in_'), 422, 'Unexpected Founders Circle invoice.');
         $lineStart = null;

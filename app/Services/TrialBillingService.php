@@ -31,7 +31,7 @@ class TrialBillingService
         'response' => $exception->response->json(),
     ]);
 
-    abort(502, 'Unable to contact the payment provider. Please try again.');
+    abort(502, 'The payment provider rejected the request. Please try again or contact support.');
 
 } catch (\Illuminate\Http\Client\ConnectionException $exception) {
     \Illuminate\Support\Facades\Log::error('Stripe connection failed', [

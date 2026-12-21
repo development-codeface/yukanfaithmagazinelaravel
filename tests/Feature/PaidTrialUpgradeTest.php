@@ -25,6 +25,7 @@ class PaidTrialUpgradeTest extends TestCase
         (require database_path('migrations/2026_12_17_000001_create_recurring_trial_changes_table.php'))->up();
         (require database_path('migrations/2026_12_17_000004_create_founders_trial_changes_table.php'))->up();
         (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
+        (require database_path('migrations/2026_12_19_000004_add_stripe_token_to_paid_trial_upgrades.php'))->up();
         config(['services.stripe.secret' => 'sk_test']);
     }
 
@@ -70,6 +71,9 @@ class PaidTrialUpgradeTest extends TestCase
         $service = app(PaidTrialUpgradeService::class);
         $change = $service->start($user, $source, 'founders', 'year', 14900);
         $service->checkout($change);
+        $this->assertNotEmpty($change->stripe_idempotency_token);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions')
+            && $r->header('Idempotency-Key')[0] === 'paid-trial-checkout-'.$change->stripe_idempotency_token);
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/subscription_schedules/sub_sched_old') && $r->method() === 'POST'
             && $r['end_behavior'] === 'cancel' && count($r['phases']) === 1);
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions') && $r['mode'] === 'payment'
@@ -89,6 +93,20 @@ class PaidTrialUpgradeTest extends TestCase
         $this->assertSame($start->copy()->addYearNoOverflow()->timestamp, $target->period_ends_at->timestamp);
         $this->assertDatabaseCount('recurring_payments', 1);
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/subscription_schedules') && $r['start_date'] === $start->copy()->addYearNoOverflow()->timestamp);
+    }
+
+    public function test_legacy_upgrade_scopes_guard_to_schedule_and_preserves_checkout_key(): void
+    {
+        [$user, $source, $start, $trialEnd] = $this->source(); $canceled = false; $status = 'open';
+        $this->fakeStripe($start, $trialEnd, $canceled, $status);
+        $service = app(PaidTrialUpgradeService::class);
+        $change = $service->start($user, $source, 'founders', 'month', 1500);
+        $change->update(['stripe_idempotency_token' => null]);
+        $service->checkout($change);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/subscription_schedules/sub_sched_old') && $r->method() === 'POST'
+            && $r->header('Idempotency-Key')[0] === 'paid-trial-guard-'.$change->id.'-sub_sched_old');
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions')
+            && $r->header('Idempotency-Key')[0] === 'paid-trial-checkout-'.$change->id);
     }
 
     public function test_abandoned_checkout_expires_then_restores_original_trial(): void
@@ -116,6 +134,84 @@ class PaidTrialUpgradeTest extends TestCase
         $this->assertSame($start->copy()->addYearNoOverflow()->timestamp, $change->ends_at->timestamp);
         $this->assertSame('both', $change->delivery_type);
         $this->assertSame(14500, $change->amount_minor);
+    }
+
+    public function test_founders_monthly_trial_can_buy_print_monthly_and_activate_it_immediately(): void
+    {
+        [$user, $source, $start, $trialEnd] = $this->source();
+        $source->update(['kind' => 'founders', 'delivery_type' => null, 'amount_minor' => 1500]);
+        $plan = \App\Models\Plan::create(['name' => 'Print + Digital', 'status' => 1, 'duration' => 1, 'duration_type' => 'months', 'both_price' => 24.17]);
+        $canceled = false; $status = 'open';
+        $this->fakeStripe($start, $trialEnd, $canceled, $status, 2417);
+        $service = app(PaidTrialUpgradeService::class);
+        $change = $service->start($user, $source, 'magazine', 'month', 2417, $plan, 'both', ['country' => 'US']);
+        $service->checkout($change);
+        $service->confirm(['id' => 'cs_new', 'mode' => 'payment', 'status' => 'complete', 'payment_status' => 'paid',
+            'payment_intent' => 'pi_new', 'invoice' => 'in_new', 'amount_total' => 2417, 'currency' => 'usd',
+            'metadata' => ['purchase_type' => 'paid_trial_upgrade', 'change_id' => $change->id,
+                'user_id' => $user->id, 'source_enrollment_id' => $source->id]]);
+        $target = RecurringEnrollment::findOrFail($change->fresh()->target_enrollment_id);
+        $this->assertSame('canceled', $source->fresh()->status);
+        $this->assertSame('magazine', $target->kind);
+        $this->assertSame('both', $target->delivery_type);
+        $this->assertSame('prepaid', $target->status);
+        $this->assertSame($start->timestamp, $target->starts_at->timestamp);
+        $this->assertSame($start->copy()->addMonthNoOverflow()->timestamp, $target->period_ends_at->timestamp);
+        $this->assertTrue($user->activeMagazineEnrollments()->exists());
+        $this->assertFalse($user->activeFoundersEnrollments()->exists());
+    }
+
+    public function test_print_monthly_trial_can_choose_founders_monthly_even_at_a_lower_price(): void
+    {
+        [$user, $source, $start, $trialEnd] = $this->source();
+        $source->update(['delivery_type' => 'both', 'amount_minor' => 2417]);
+        $canceled = false; $status = 'open'; $this->fakeStripe($start, $trialEnd, $canceled, $status);
+        $change = app(PaidTrialUpgradeService::class)->start($user, $source, 'founders', 'month', 1500);
+        $this->assertSame('founders', $change->kind);
+        $this->assertSame(1500, $change->amount_minor);
+    }
+
+    public function test_annual_trial_can_choose_a_higher_priced_annual_founders_plan(): void
+    {
+        [$user, $source, $start, $trialEnd] = $this->source();
+        $source->update(['interval' => 'year', 'amount_minor' => 4900]);
+        $canceled = false; $status = 'open'; $this->fakeStripe($start, $trialEnd, $canceled, $status);
+        $change = app(PaidTrialUpgradeService::class)->start($user, $source, 'founders', 'year', 14900);
+        $this->assertSame('year', $change->interval);
+        $this->assertSame(14900, $change->amount_minor);
+    }
+
+    public function test_canceling_founders_trial_expires_pending_upgrade_before_canceling_original(): void
+    {
+        [$user, $source, $start, $trialEnd] = $this->source();
+        $source->update(['kind' => 'founders', 'delivery_type' => null, 'amount_minor' => 1500]);
+        $plan = \App\Models\Plan::create(['name' => 'Digital', 'status' => 1, 'duration' => 1, 'duration_type' => 'months', 'digital_price' => 4.99]);
+        $canceled = false; $status = 'open'; $this->fakeStripe($start, $trialEnd, $canceled, $status);
+        $service = app(PaidTrialUpgradeService::class);
+        $change = $service->start($user, $source, 'magazine', 'month', 499, $plan, 'digital');
+        $service->checkout($change);
+        app(\App\Services\FoundersCircleService::class)->cancel($source->fresh());
+        $this->assertSame('expired', $status);
+        $this->assertSame('canceled', $change->fresh()->status);
+        $this->assertTrue($source->fresh()->cancel_requested);
+        $this->assertTrue($canceled);
+    }
+
+    public function test_annual_trial_rejects_monthly_or_lower_priced_annual_plan(): void
+    {
+        [$user, $source] = $this->source();
+        $source->update(['kind' => 'founders', 'delivery_type' => null, 'interval' => 'year', 'amount_minor' => 14900]);
+        foreach ([['months', 499], ['years', 4900]] as [$durationType, $amount]) {
+            $plan = \App\Models\Plan::create(['name' => 'Digital '.$durationType, 'status' => 1, 'duration' => 1,
+                'duration_type' => $durationType, 'digital_price' => $amount / 100]);
+            try {
+                app(PaidTrialUpgradeService::class)->start($user, $source, 'magazine', $durationType === 'months' ? 'month' : 'year', $amount, $plan, 'digital');
+                $this->fail('This annual change must be rejected.');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                $this->assertSame(422, $e->getStatusCode());
+            }
+        }
+        $this->assertDatabaseCount('paid_trial_upgrades', 0);
     }
 
     public function test_checkout_with_lost_response_is_replayed_before_restoring_trial(): void

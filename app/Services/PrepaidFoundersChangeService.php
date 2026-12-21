@@ -10,48 +10,52 @@ use App\Models\ScheduledMembershipChange;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
-/** Full annual payment now, Founders access after the paid monthly period. */
+/** Pay for Founders Circle now; begin it after the paid monthly period. */
 class PrepaidFoundersChangeService
 {
     public function __construct(private TrialBillingService $stripe) {}
 
-    public function start(User $user, RecurringEnrollment $source, int $consentedAmount): PrepaidFoundersChange
+    public function start(User $user, RecurringEnrollment $source, int $consentedAmount, string $interval = 'year'): PrepaidFoundersChange
     {
-        return DB::transaction(function () use ($user, $source, $consentedAmount) {
+        return DB::transaction(function () use ($user, $source, $consentedAmount, $interval) {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $source = RecurringEnrollment::lockForUpdate()->findOrFail($source->id);
             abort_unless((int) $source->user_id === (int) $user->id, 403);
             $settings = FoundersCircleSetting::find(1);
-            abort_unless($settings && $settings->is_active && $settings->annual_amount_minor > 0
-                && $settings->annual_amount_minor === $consentedAmount, 422, 'The Founders Circle price has changed. Please review it.');
-            abort_unless($source->kind === 'magazine' && $source->interval === 'month'
+            abort_unless(in_array($interval, ['month', 'year'], true), 422);
+            $price = $interval === 'month' ? $settings?->monthly_amount_minor : $settings?->annual_amount_minor;
+            abort_unless($settings && $settings->is_active && $price > 0
+                && $price === $consentedAmount, 422, 'The Founders Circle price has changed. Please review it.');
+            abort_unless(in_array($source->kind, ['magazine', 'founders'], true) && $source->interval === 'month'
                 && strtolower($source->currency) === 'usd'
-                && in_array($source->delivery_type, ['digital', 'both'], true)
-                && in_array($source->status, ['active', 'past_due', 'canceled'], true)
-                && $source->stripe_subscription_id && $source->period_ends_at?->gt(now()->addMinutes(35))
-                && RecurringPayment::where('recurring_enrollment_id', $source->id)->exists(), 422, 'A paid monthly subscription is required.');
+                && in_array($source->status, ['active', 'past_due', 'canceled', 'prepaid'], true)
+                && ($source->stripe_subscription_id || $source->stripe_schedule_id) && $source->period_ends_at?->gt(now()->addMinutes(35))
+                && (!$source->starts_at || $source->starts_at->lte(now()))
+                && RecurringPayment::where('recurring_enrollment_id', $source->id)->where('amount_minor', '>', 0)->exists(), 422, 'A paid monthly subscription is required.');
+            abort_if($source->kind === 'founders' && $interval === 'month', 422, 'This is already your current plan.');
             abort_if(ScheduledMembershipChange::where('source_enrollment_id', $source->id)->whereIn('status', ['pending', 'scheduled', 'canceling'])->exists(), 422, 'A plan change is already in progress.');
             abort_if(\Illuminate\Support\Facades\Schema::hasTable('prepaid_magazine_changes') && \App\Models\PrepaidMagazineChange::where('source_enrollment_id', $source->id)->whereIn('status', ['pending', 'paid', 'scheduled'])->exists(), 422, 'A plan change is already in progress.');
             $existing = PrepaidFoundersChange::where('source_enrollment_id', $source->id)->first();
-            abort_if(RecurringEnrollment::where('user_id', $user->id)->where('kind', 'founders')
+            abort_if(RecurringEnrollment::where('user_id', $user->id)->where('kind', 'founders')->whereKeyNot($source->id)
                 ->blockingNewCheckout()->exists(), 422, 'A Founders Circle membership is already active or pending.');
             if ($existing) {
                 if ($existing->status === 'canceled' && !$existing->target_enrollment_id && !$existing->payment_intent_id) {
                     $start = CarbonImmutable::instance($source->period_ends_at);
-                    $existing->update(['status' => 'pending', 'amount_minor' => $consentedAmount, 'currency' => $source->currency,
-                        'starts_at' => $start, 'ends_at' => $start->addYearNoOverflow(), 'customer_id' => null]);
+                    $existing->update(['status' => 'pending', 'target_interval' => $interval, 'amount_minor' => $consentedAmount, 'currency' => $source->currency,
+                        'starts_at' => $start, 'ends_at' => $interval === 'year' ? $start->addYearNoOverflow() : $start->addMonthNoOverflow(), 'customer_id' => null]);
                     return $existing;
                 }
-                abort_unless($existing->status === 'pending' && $existing->amount_minor === $consentedAmount
+                abort_unless($existing->status === 'pending' && $existing->target_interval === $interval && $existing->amount_minor === $consentedAmount
                     && $existing->starts_at->equalTo($source->period_ends_at), 422, 'A plan change is already in progress.');
                 return $existing;
             }
             $start = CarbonImmutable::instance($source->period_ends_at);
             return PrepaidFoundersChange::create([
-                'user_id' => $user->id, 'source_enrollment_id' => $source->id,
-                'amount_minor' => $consentedAmount, 'currency' => $source->currency,
-                'starts_at' => $start, 'ends_at' => $start->addYearNoOverflow(),
+                'user_id' => $user->id, 'source_enrollment_id' => $source->id, 'stripe_idempotency_token' => (string) Str::uuid(),
+                'target_interval' => $interval, 'amount_minor' => $consentedAmount, 'currency' => $source->currency,
+                'starts_at' => $start, 'ends_at' => $interval === 'year' ? $start->addYearNoOverflow() : $start->addMonthNoOverflow(),
             ]);
         });
     }
@@ -72,7 +76,9 @@ class PrepaidFoundersChangeService
             $change->update(['checkout_session_id' => null, 'checkout_attempt' => $change->checkout_attempt + 1]);
         }
         abort_unless($source->period_ends_at?->equalTo($change->starts_at) && $change->starts_at->gt(now()->addMinutes(35)), 422, 'The current subscription has changed or is ending soon.');
-        $subscription = $this->stripe->stripe('GET', 'subscriptions/'.$source->stripe_subscription_id);
+        $subscription = $source->stripe_subscription_id
+            ? $this->stripe->stripe('GET', 'subscriptions/'.$source->stripe_subscription_id)
+            : $this->stripe->stripe('GET', 'subscription_schedules/'.$source->stripe_schedule_id);
         $customer = is_array($subscription['customer'] ?? null) ? ($subscription['customer']['id'] ?? '') : ($subscription['customer'] ?? '');
         abort_unless(str_starts_with($customer, 'cus_'), 422, 'Unable to find your payment account.');
         $metadata = ['purchase_type' => 'prepaid_founders_change', 'change_id' => (string) $change->id,
@@ -85,8 +91,8 @@ class PrepaidFoundersChangeService
             'invoice_creation' => ['enabled' => 'true'],
             'payment_intent_data' => ['setup_future_usage' => 'off_session', 'metadata' => $metadata],
             'line_items' => [['quantity' => 1, 'price_data' => ['currency' => $change->currency,
-                'unit_amount' => $change->amount_minor, 'product_data' => ['name' => 'Founders Circle - first year']]]],
-        ], 'founders-prepay-checkout-'.$change->id.'-'.$change->checkout_attempt);
+                'unit_amount' => $change->amount_minor, 'product_data' => ['name' => 'Founders Circle - first '.$change->target_interval]]]],
+        ], 'founders-prepay-checkout-'.($change->stripe_idempotency_token ?: $change->id).'-'.$change->checkout_attempt);
         abort_unless(str_starts_with($session['id'] ?? '', 'cs_') && !empty($session['url']), 502);
         $change->update(['checkout_session_id' => $session['id'], 'customer_id' => $customer]);
         return $session;
@@ -107,7 +113,7 @@ class PrepaidFoundersChangeService
                 abort_if(($session['status'] ?? '') === 'complete', 422, 'Payment is complete and is being processed. Refresh your account.');
                 if (($session['status'] ?? '') === 'open') {
                     $session = $this->stripe->stripe('POST', 'checkout/sessions/'.$change->checkout_session_id.'/expire', [],
-                        'founders-prepay-expire-'.$change->id.'-'.$change->checkout_attempt);
+                        'founders-prepay-expire-'.($change->stripe_idempotency_token ?: $change->id).'-'.$change->checkout_attempt);
                 }
                 abort_unless(($session['status'] ?? '') === 'expired', 422, 'Unable to close checkout. Please try again.');
             }
@@ -140,7 +146,7 @@ class PrepaidFoundersChangeService
             $locked = PrepaidFoundersChange::lockForUpdate()->findOrFail($change->id);
             if ($locked->status !== 'pending') return;
             $target = RecurringEnrollment::create([
-                'user_id' => $locked->user_id, 'kind' => 'founders', 'interval' => 'year',
+                'user_id' => $locked->user_id, 'kind' => 'founders', 'interval' => $locked->target_interval,
                 'amount_minor' => $locked->amount_minor, 'currency' => $locked->currency,
                 'status' => 'prepaid', 'starts_at' => $locked->starts_at, 'period_ends_at' => $locked->ends_at,
             ]);
@@ -163,27 +169,51 @@ class PrepaidFoundersChangeService
         abort_unless($change->status === 'paid' && $change->target_enrollment_id, 422);
         $target = RecurringEnrollment::lockForUpdate()->findOrFail($change->target_enrollment_id);
         abort_unless($source->period_ends_at?->equalTo($change->starts_at) && $change->ends_at->isFuture(), 409, 'The source subscription changed. Please contact support about your payment.');
-        // A customer may cancel the future renewal while recovery is pending.
-        // Their paid year remains valid, and the old monthly renewal must stop.
-        if ($target->cancel_requested) {
-            app(MagazineRecurringService::class)->cancel($source);
-            $change->update(['status' => 'scheduled']);
-            return;
-        }
+        abort_if($change->starts_at->isPast() && !$source->cancel_requested, 409,
+            'The previous renewal could not be confirmed before the transition. Please contact support about your payment.');
+        // Stop the old renewal before creating the new one, avoiding overlapping charges.
+        app($source->kind === 'founders' ? FoundersCircleService::class : MagazineRecurringService::class)->cancel($source);
         $metadata = ['founders_enrollment_id' => (string) $target->id, 'user_id' => (string) $target->user_id];
         $price = $this->stripe->stripe('POST', 'prices', [
             'currency' => $change->currency, 'unit_amount' => $change->amount_minor,
-            'recurring' => ['interval' => 'year'], 'product_data' => ['name' => 'Founders Circle - annual renewal'],
-        ], 'founders-prepay-price-'.$change->id);
+            'recurring' => ['interval' => $change->target_interval], 'product_data' => ['name' => 'Founders Circle - renewal'],
+        ], 'founders-prepay-price-'.($change->stripe_idempotency_token ?: $change->id));
         abort_unless(str_starts_with($price['id'] ?? '', 'price_'), 502);
+        $phases = [['items' => [['price' => $price['id'], 'quantity' => 1]], 'iterations' => 1, 'metadata' => $metadata]];
+        $start = CarbonImmutable::instance($change->starts_at);
+        $firstRenewal = CarbonImmutable::instance($change->ends_at);
+        if ($change->target_interval === 'month' && $start->day !== $firstRenewal->day) {
+            $secondRenewal = $start->addMonthsNoOverflow(2);
+            $days = (int) (($secondRenewal->timestamp - $firstRenewal->timestamp) / 86400);
+            $bridge = $this->stripe->stripe('POST', 'prices', [
+                'currency' => $change->currency, 'unit_amount' => $change->amount_minor,
+                'recurring' => ['interval' => 'day', 'interval_count' => $days],
+                'product_data' => ['name' => 'Founders Circle monthly renewal'],
+            ], 'founders-prepay-bridge-'.($change->stripe_idempotency_token ?: $change->id));
+            abort_unless(str_starts_with($bridge['id'] ?? '', 'price_'), 502);
+            $phases = [
+                ['items' => [['price' => $bridge['id'], 'quantity' => 1]], 'end_date' => $secondRenewal->timestamp, 'metadata' => $metadata],
+                ['items' => [['price' => $price['id'], 'quantity' => 1]], 'iterations' => 1, 'metadata' => $metadata],
+            ];
+        }
         $schedule = $this->stripe->stripe('POST', 'subscription_schedules', [
             'customer' => $change->customer_id, 'start_date' => $change->ends_at->timestamp, 'end_behavior' => 'release',
             'default_settings' => ['default_payment_method' => $change->payment_method_id], 'metadata' => $metadata,
-            'phases' => [['items' => [['price' => $price['id'], 'quantity' => 1]], 'iterations' => 1, 'metadata' => $metadata]],
-        ], 'founders-prepay-schedule-'.$change->id);
+            'phases' => $phases,
+        ], 'founders-prepay-schedule-'.($change->stripe_idempotency_token ?: $change->id));
         abort_unless(str_starts_with($schedule['id'] ?? '', 'sub_sched_') && ($schedule['status'] ?? '') === 'not_started', 502);
         $target->update(['stripe_schedule_id' => $schedule['id']]);
-        app(MagazineRecurringService::class)->cancel($source);
+        // A prior attempt may have created this schedule despite losing its
+        // response. Replay the same key and cancel it before acknowledging
+        // cancellation, so it cannot charge the customer later.
+        if ($target->cancel_requested) {
+            $current = $this->stripe->stripe('GET', 'subscription_schedules/'.$schedule['id']);
+            abort_unless(($current['id'] ?? '') === $schedule['id'], 502);
+            if (($current['status'] ?? '') === 'not_started') {
+                $this->stripe->stripe('POST', 'subscription_schedules/'.$schedule['id'].'/cancel',
+                    ['invoice_now' => 'false', 'prorate' => 'false'], 'founders-prepaid-cancel-'.$target->id);
+            } else abort_unless(($current['status'] ?? '') === 'canceled', 422);
+        }
         $change->update(['status' => 'scheduled']);
         });
     }

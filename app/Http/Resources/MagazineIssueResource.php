@@ -19,6 +19,7 @@ class MagazineIssueResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
+            'display_date' => $this->resource->date_label,
             'description' => $this->description,
             'issue_date' => $this->issue_date,
             'published_at' => $this->published_at,

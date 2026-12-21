@@ -10,6 +10,7 @@ class MagazineIssue extends Model
 
     protected $fillable = [
         'title',
+        'display_date',
         'price',
         'digital_price', 'print_price', 'both_price',
         'cover_media_id', 'cover_image', 'homepage_section', 'homepage_article_id',
@@ -20,6 +21,11 @@ class MagazineIssue extends Model
     ];
 
     protected $casts = ['issue_date' => 'date', 'published_at' => 'datetime', 'digital_price' => 'decimal:2', 'print_price' => 'decimal:2', 'both_price' => 'decimal:2'];
+
+    public function getDateLabelAttribute(): ?string
+    {
+        return $this->display_date ?: $this->issue_date?->format('M Y');
+    }
 
     public function prices(): array
     {

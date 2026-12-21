@@ -31,6 +31,11 @@
 
             @include('admin.magazine_issues.homepage-fields')
             <div class="form-group"><label for="cover_image">Magazine cover image</label>@if($magazineIssue->cover_image)<div class="mb-2"><img src="{{ asset($magazineIssue->cover_image) }}" alt="Current cover" style="max-width:150px; height:auto"></div>@endif<input type="file" name="cover_image" id="cover_image" class="form-control" accept="image/*">@error('cover_image')<div class="text-danger">{{ $message }}</div>@enderror</div>
+            <div class="form-group">
+                <label>Display date</label>
+                <input type="text" name="display_date" class="form-control" maxlength="100" value="{{ old('display_date', $magazineIssue->display_date) }}" placeholder="e.g. OCT/NOV 2025">
+                <small>Optional. Leave blank to use the issue date.</small>
+            </div>
             {{-- Issue Date --}}
             <div class="form-group">
                 <label>Issue Date</label>

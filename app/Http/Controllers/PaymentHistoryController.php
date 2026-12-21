@@ -40,10 +40,19 @@ class PaymentHistoryController extends Controller
         abort_unless(in_array($type, ['subscription', 'magazine', 'article', 'apparel', 'subscription_upgrade', 'founders_circle', 'recurring_subscription'], true), 404);
         $payment = $this->paymentsQuery($request->user()->id)->where('type', $type)->where('source_id', $id)->first();
         abort_unless($payment, 404);
-        $html = view('user.payment-receipt', ['payment' => $payment, 'user' => $request->user()])->render();
-        return response($html, 200, [
-            'Content-Type' => 'text/html; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="payment-receipt-'.$type.'-'.$id.'.html"',
+        $deliveryAddress = $type === 'magazine'
+            ? \App\Models\MagazinePurchase::where('user_id', $request->user()->id)->whereKey($id)->value('delivery_address')
+            : null;
+        $html = view('user.payment-receipt', ['payment' => $payment, 'user' => $request->user(), 'deliveryAddress' => $deliveryAddress])->render();
+        $options = new \Dompdf\Options();
+        $options->setIsRemoteEnabled(false);
+        $pdf = new \Dompdf\Dompdf($options);
+        $pdf->loadHtml($html, 'UTF-8');
+        $pdf->setPaper('a4');
+        $pdf->render();
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="payment-receipt-'.$type.'-'.$id.'.pdf"',
             'Cache-Control' => 'private, no-store',
         ]);
     }

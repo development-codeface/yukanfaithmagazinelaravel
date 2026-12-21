@@ -12,11 +12,26 @@ use Illuminate\Http\Request;
 
 class AnnualMagazineUpgradeController extends Controller
 {
+    public function review(Request $request, AnnualMagazineUpgrade $upgrade)
+    {
+        abort_unless((int) $upgrade->user_id === (int) $request->user()->id, 403);
+        abort_unless($upgrade->status === 'pending', 422, 'This upgrade is no longer awaiting payment.');
+        return view('user.annual-magazine-upgrade', ['upgrade' => $upgrade]);
+    }
+
     public function prepare(Request $request, RecurringEnrollment $enrollment, AnnualMagazineUpgradeService $service)
     {
-        $data = $request->validate(['target_plan_id' => 'required|integer|exists:plans,id', 'consented_amount' => 'required|integer|min:1']);
-        $address = PrintDelivery::address($request->input('delivery_address'));
-        $upgrade = $service->prepare($request->user(), $enrollment, Plan::findOrFail($data['target_plan_id']), (int) $data['consented_amount'], $address);
+        $data = $request->validate([
+            'target_kind' => 'nullable|in:magazine,founders',
+            'target_type' => 'nullable|in:digital,both',
+            'target_plan_id' => 'nullable|integer|exists:plans,id',
+            'consented_amount' => 'required|integer|min:1',
+        ]);
+        $kind = $data['target_kind'] ?? 'magazine';
+        $type = $kind === 'founders' ? 'digital' : ($data['target_type'] ?? 'both');
+        $target = $kind === 'magazine' ? Plan::findOrFail($data['target_plan_id'] ?? 0) : null;
+        $address = $type === 'both' ? PrintDelivery::address($request->input('delivery_address'), true) : [];
+        $upgrade = $service->prepare($request->user(), $enrollment, $target, (int) $data['consented_amount'], $address, $kind, $type);
         return view('user.annual-magazine-upgrade', ['upgrade' => $upgrade]);
     }
 
@@ -40,6 +55,6 @@ class AnnualMagazineUpgradeController extends Controller
         $session = $stripe->stripe('GET', 'checkout/sessions/'.$data['session_id']);
         abort_unless((int) ($session['metadata']['user_id'] ?? 0) === (int) $request->user()->id, 403);
         $service->confirm($session);
-        return redirect()->route('user.subscriptions')->with('success', 'Your annual Print + Digital upgrade is active.');
+        return redirect()->route('user.subscriptions')->with('subscription_notice', 'upgraded');
     }
 }

@@ -19,12 +19,74 @@ class PrepaidMagazineChangeTest extends TestCase
         parent::setUp();
         $this->travelTo(\Carbon\Carbon::parse('2026-10-27 12:00:00', 'Asia/Kolkata'));
         Schema::create('users', function (Blueprint $t) { $t->id(); $t->string('name'); $t->string('email'); $t->string('password'); $t->softDeletes(); $t->timestamps(); });
-        Schema::create('plans', function (Blueprint $t) { $t->id(); $t->string('name'); $t->string('offering_key'); $t->string('duration_type'); $t->integer('duration'); $t->decimal('both_price')->nullable(); $t->boolean('status'); $t->boolean('is_trial')->default(false); $t->timestamps(); });
+        Schema::create('plans', function (Blueprint $t) { $t->id(); $t->string('name'); $t->string('offering_key'); $t->string('duration_type'); $t->integer('duration'); $t->decimal('digital_price')->nullable(); $t->decimal('both_price')->nullable(); $t->boolean('status'); $t->boolean('is_trial')->default(false); $t->timestamps(); });
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
         (require database_path('migrations/2026_12_17_000002_create_scheduled_membership_changes_table.php'))->up();
         (require database_path('migrations/2026_12_17_000003_create_prepaid_founders_changes_table.php'))->up();
         (require database_path('migrations/2026_12_17_000005_create_prepaid_magazine_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_20_000001_add_options_to_prepaid_membership_changes.php'))->up();
         config(['services.stripe.secret' => 'sk_test']);
+    }
+
+    public function test_canceled_prepaid_founders_month_can_move_to_a_paid_monthly_digital_plan(): void
+    {
+        $user = User::create(['name' => 'Reader', 'email' => 'reader@example.com', 'password' => 'secret']);
+        $plan = Plan::create(['name' => 'Digital', 'offering_key' => 'digital', 'duration_type' => 'months', 'duration' => 1, 'digital_price' => 4.99, 'status' => 1]);
+        $end = now()->addDays(10);
+        $source = RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month',
+            'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'prepaid', 'starts_at' => now()->subDays(10),
+            'stripe_schedule_id' => 'sub_sched_source', 'period_ends_at' => $end, 'cancel_requested' => true]);
+        RecurringPayment::create(['recurring_enrollment_id' => $source->id, 'stripe_invoice_id' => 'in_source', 'amount_minor' => 1500, 'currency' => 'usd', 'paid_at' => now()->subDays(10)]);
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_source')) return Http::response(['id' => 'sub_sched_source', 'customer' => 'cus_source']);
+            if (str_ends_with($request->url(), '/checkout/sessions')) return Http::response(['id' => 'cs_paid', 'url' => 'https://checkout.stripe.test/session']);
+            if (str_ends_with($request->url(), '/payment_intents/pi_paid')) return Http::response(['status' => 'succeeded', 'amount_received' => 499, 'currency' => 'usd', 'customer' => 'cus_source', 'payment_method' => 'pm_saved']);
+            if (str_ends_with($request->url(), '/prices')) return Http::response(['id' => 'price_monthly']);
+            if (str_ends_with($request->url(), '/subscription_schedules')) return Http::response(['id' => 'sub_sched_future', 'status' => 'not_started']);
+            return Http::response([], 500);
+        });
+        $service = app(PrepaidMagazineChangeService::class);
+        $change = $service->start($user, $source, $plan->id, 499, [], 'digital');
+        $service->checkout($change);
+        $service->confirm(['id' => 'cs_paid', 'mode' => 'payment', 'status' => 'complete', 'payment_status' => 'paid',
+            'amount_total' => 499, 'currency' => 'usd', 'payment_intent' => 'pi_paid', 'invoice' => 'in_new',
+            'metadata' => ['change_id' => $change->id, 'purchase_type' => 'prepaid_magazine_change', 'user_id' => $user->id, 'source_enrollment_id' => $source->id]]);
+        $target = RecurringEnrollment::findOrFail($change->fresh()->target_enrollment_id);
+        $this->assertSame('digital', $target->delivery_type);
+        $this->assertSame('month', $target->interval);
+        $this->assertEquals($end->timestamp, $target->starts_at->timestamp);
+        $this->assertEquals($end->copy()->addMonthNoOverflow()->timestamp, $target->period_ends_at->timestamp);
+        $this->assertTrue($user->activeFoundersEnrollments()->exists());
+        $this->assertFalse($user->activeMagazineEnrollments()->exists());
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/prices') && $request['recurring']['interval'] === 'month');
+    }
+
+    public function test_monthly_magazine_renewal_returns_to_the_original_day_after_february(): void
+    {
+        $user = User::create(['name' => 'Reader', 'email' => 'anchor@example.com', 'password' => 'secret']);
+        $plan = Plan::create(['name' => 'Digital', 'offering_key' => 'digital', 'duration_type' => 'months', 'duration' => 1, 'digital_price' => 4.99, 'status' => 1]);
+        $start = \Carbon\Carbon::parse('2027-01-31 12:00:00');
+        $end = $start->copy()->addMonthNoOverflow();
+        $source = RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month', 'amount_minor' => 1500,
+            'currency' => 'usd', 'status' => 'active', 'stripe_subscription_id' => 'sub_source', 'period_ends_at' => $start, 'cancel_requested' => true]);
+        $target = RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'magazine', 'interval' => 'month', 'delivery_type' => 'digital', 'plan_id' => $plan->id,
+            'amount_minor' => 499, 'currency' => 'usd', 'status' => 'prepaid', 'starts_at' => $start, 'period_ends_at' => $end]);
+        $change = \App\Models\PrepaidMagazineChange::create(['user_id' => $user->id, 'source_enrollment_id' => $source->id,
+            'target_enrollment_id' => $target->id, 'target_plan_id' => $plan->id, 'target_interval' => 'month', 'target_delivery_type' => 'digital',
+            'delivery_address' => [], 'amount_minor' => 499, 'currency' => 'usd', 'status' => 'paid', 'starts_at' => $start,
+            'ends_at' => $end, 'customer_id' => 'cus_source', 'payment_method_id' => 'pm_saved']);
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/prices')) return Http::response(['id' => $request['recurring']['interval'] === 'day' ? 'price_bridge' : 'price_monthly']);
+            if (str_ends_with($request->url(), '/subscription_schedules')) return Http::response(['id' => 'sub_sched_future', 'status' => 'not_started']);
+            return Http::response([], 500);
+        });
+        app(PrepaidMagazineChangeService::class)->process($change);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/prices') && $request['recurring']['interval'] === 'day'
+            && $request['recurring']['interval_count'] === 31 && $request['unit_amount'] === 499);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/subscription_schedules')
+            && $request['start_date'] === $end->timestamp && $request['phases'][0]['items'][0]['price'] === 'price_bridge'
+            && $request['phases'][0]['end_date'] === $start->copy()->addMonthsNoOverflow(2)->timestamp
+            && $request['phases'][1]['items'][0]['price'] === 'price_monthly');
     }
 
     public function test_zero_amount_payment_does_not_qualify_as_a_paid_month(): void
@@ -112,7 +174,7 @@ class PrepaidMagazineChangeTest extends TestCase
         $this->assertFalse($user->activeMagazineEnrollments()->exists());
     }
 
-    public function test_change_rejects_unpaid_source_or_a_different_offering(): void
+    public function test_change_rejects_unpaid_or_another_users_source_and_accepts_a_different_offering(): void
     {
         $user = User::create(['name' => 'Reader', 'email' => 'reader@example.com', 'password' => 'secret']);
         $monthly = Plan::create(['name' => 'Print + Digital', 'offering_key' => 'one', 'duration_type' => 'months', 'duration' => 1, 'both_price' => 24.17, 'status' => 1]);
@@ -136,12 +198,7 @@ class PrepaidMagazineChangeTest extends TestCase
         RecurringPayment::create(['recurring_enrollment_id' => $source->id, 'stripe_invoice_id' => 'in_source',
             'amount_minor' => 2417, 'currency' => 'usd', 'paid_at' => now()]);
         $annual->update(['offering_key' => 'different']);
-        try {
-            app(PrepaidMagazineChangeService::class)->start($user, $source, $annual->id, 14500);
-            $this->fail('A different offering must not use the same-plan upgrade.');
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
-            $this->assertSame(422, $exception->getStatusCode());
-        }
+        $this->assertSame($annual->id, app(PrepaidMagazineChangeService::class)->start($user, $source, $annual->id, 14500)->target_plan_id);
     }
 
     public function test_canceled_prepaid_target_recovers_and_cancels_any_orphaned_schedule(): void

@@ -2,36 +2,22 @@
 @section('title', 'Subscriptions & Magazines')
 @section('content')
     @php
-        $canChangeTrialToFounders = isset($magazineEnrollment) && !$paidTrialUpgrade && !$foundersEnrollment && !$subscription
-            && $foundersSetting?->is_active && \Illuminate\Support\Facades\Schema::hasTable('founders_trial_changes')
-            && $magazineEnrollment->status === 'trialing' && !$magazineEnrollment->cancel_requested
-            && $magazineEnrollment->interval === 'month' && in_array($magazineEnrollment->delivery_type, ['digital', 'both'], true)
-            && strtolower($magazineEnrollment->currency) === 'usd' && $magazineEnrollment->starts_at
-            && $magazineEnrollment->stripe_schedule_id && $magazineEnrollment->stripe_subscription_id
-            && $magazineEnrollment->trial_ends_at?->isFuture()
-            && !\App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->exists();
-        $hasTrialUpgradeTargets = isset($magazineEnrollment) && !$paidTrialUpgrade && $magazineEnrollment->status === 'trialing'
-            && !$magazineEnrollment->cancel_requested && $magazineEnrollment->stripe_schedule_id
-            && $magazineEnrollment->stripe_subscription_id && $magazineEnrollment->starts_at
-            && $magazineEnrollment->trial_ends_at?->isFuture()
-            && !\App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->where('amount_minor', '>', 0)->exists()
-            && in_array($magazineEnrollment->delivery_type, ['digital', 'both'], true)
-            && $plans->contains(function ($plan) use ($magazineEnrollment) {
-                if ($plan->isTrial() || (int) $plan->status !== 1 || (int) $plan->duration !== 1 || !in_array($plan->duration_type, ['months', 'years'])) {
-                    return false;
-                }
-                foreach ($plan->prices() as $type => $price) {
-                    if (($magazineEnrollment->interval === 'month' && $magazineEnrollment->delivery_type === 'digital' && in_array($type, ['digital', 'both'], true)
-                            && ($plan->duration_type === 'years' || ($type === 'both' && (int) round((float) $price * 100) > $magazineEnrollment->amount_minor)))
-                        || ($magazineEnrollment->interval === 'month' && $magazineEnrollment->delivery_type === 'both' && $type === 'both' && $plan->duration_type === 'years')
-                        || ($magazineEnrollment->interval === 'year' && $magazineEnrollment->delivery_type === 'digital'
-                            && $type === 'both' && $plan->duration_type === 'years' && (int) round((float) $price * 100) > $magazineEnrollment->amount_minor)) {
-                        return true;
-                    }
-                }
-                return false;
-            });
-        $hasTrialUpgradeTargets = $hasTrialUpgradeTargets || $canChangeTrialToFounders;
+        $upgradeSource = $magazineEnrollment ?: $foundersEnrollment;
+        $trialUpgradeAvailable = $upgradeSource && !$paidTrialUpgrade && !$subscription
+            && $upgradeSource->status === 'trialing' && !$upgradeSource->cancel_requested
+            && $upgradeSource->stripe_schedule_id && $upgradeSource->stripe_subscription_id && $upgradeSource->starts_at
+            && $upgradeSource->trial_ends_at?->gt(now()->addMinutes(95))
+            && strtolower($upgradeSource->currency) === 'usd'
+            && !\App\Models\RecurringPayment::where('recurring_enrollment_id', $upgradeSource->id)->where('amount_minor', '>', 0)->exists();
+        $hasTrialUpgradeTargets = (bool) $trialUpgradeAvailable;
+        $paidUpgradeAvailable = $upgradeSource && !$paidTrialUpgrade && !$subscription
+            && in_array($upgradeSource->status, ['active', 'past_due', 'canceled', 'prepaid'], true)
+            && (!$upgradeSource->starts_at || $upgradeSource->starts_at->lte(now()))
+            && $upgradeSource->period_ends_at?->gt(now()->addMinutes(35))
+            && ($upgradeSource->stripe_subscription_id || $upgradeSource->stripe_schedule_id
+                || ($upgradeSource->status === 'prepaid' && $upgradeSource->interval === 'year' && $upgradeSource->cancel_requested))
+            && strtolower($upgradeSource->currency) === 'usd'
+            && \App\Models\RecurringPayment::where('recurring_enrollment_id', $upgradeSource->id)->where('amount_minor', '>', 0)->exists();
     @endphp
     <div class="pricing-page">
         <div class="container">
@@ -64,7 +50,9 @@
                         <div class="selected-magazine-action">
 <h2 id="selected-title">{{ $selectedMagazine->title }}</h2>
                                 <p>Already included in your library</p>
-<p>{{ $selectedMagazine->issue_date?->format('F Y') }}</p>
+@if ($selectedMagazine->date_label)
+    <p>{{ $selectedMagazine->date_label }}</p>
+@endif
                             @if ($selectedMagazineCanRead)
 
                                 <a class="btn btn-dark" href="{{ route('user.magazine.reader', $selectedMagazine) }}"
@@ -84,9 +72,7 @@
                             @endif
 
 @unless ($selectedMagazineCanRead)
-                            <p class="coverage-note">Digital packages include all magazines while active. Print-only purchases
-                                do
-                                not include online access.</p>
+                            <p class="coverage-note">Digital packages include all magazines while active. Print-only purchases do not include online access.</p>
                         @endunless
                         </div>
 
@@ -120,22 +106,21 @@
                                 src="{{ asset('uploads/articles/covers/1789611763_YukanFaith-Mag-Issue-Final-Nov-1-copy-scaled.jpg') }}"
                                 alt="YuKanFaith Magazine cover" loading="lazy">
                             <div class="subscription-benefits">
-                                <h3>Shop with confidence</h3>
+                                <h3>Subscriber Benefits</h3>
                                 <div class="subscription-benefit"><i class="fa-solid fa-calendar-check"
                                         aria-hidden="true"></i>
-                                    <div><strong>Cancel renewal anytime</strong>
-                                        <p>Manage your subscription and recurring support from your account.</p>
+                                    <div><strong>Cancel Anytime</strong>
+                                        <p>Manage your subscription and cancel automatic renewal at any time through your account.</p>
                                     </div>
                                 </div>
                                 <div class="subscription-benefit"><i class="fa-solid fa-handshake" aria-hidden="true"></i>
-                                    <div><strong>Direct from the publisher</strong>
-                                        <p>Secure checkout direct from YuKanFaith Magazine.</p>
+                                    <div><strong>Direct from the Publisher</strong>
+                                        <p>Subscribe securely and directly through YuKanFaith Magazine.</p>
                                     </div>
                                 </div>
                                 <div class="subscription-benefit"><i class="fa-solid fa-truck" aria-hidden="true"></i>
-                                    <div><strong>U.S. delivery included</strong>
-                                        <p>Standard U.S. shipping is included with Print + Digital. International shipping
-                                            is quoted separately.</p>
+                                    <div><strong>US delivery included</strong>
+                                        <p>Enjoy complimentary standard shipping within the US with every Print + Digital subscription. International shipping is currently unavailable.</p>
                                     </div>
                                 </div>
                             </div>
@@ -143,38 +128,38 @@
                         <div class="subscription-main">
                             @if ($paidPlans->isNotEmpty() || $foundersAvailable)
                                 <div class="plan-selector" id="plan-selector">
-                                    <h3>Choose your subscription</h3>
-                                    @if ($trialEligible)
+                                    <h3>Subscription Plans</h3>
+                                    <p>Discover inspiring stories, faith-centered perspectives and meaningful insights with a subscription that suits your reading preferences.</p>
+                                    <!-- @if ($trialEligible)
                                         <p class="text-muted">Start with seven days free. The trial is part of your first
                                             billing period: the full price is charged after seven days, then your subscription
                                             renews on the signup date each period until you cancel.</p>
                                     @else
                                         <p class="text-muted">Your seven-day trial is available once. New subscriptions
                                             are charged when they start and renew each period until you cancel.</p>
-                                    @endif
+                                    @endif -->
                                     <fieldset class="selector-format-fieldset">
-                                        <legend>Choose a plan</legend>
+                                        <legend>Select a Plan</legend>
                                         <div class="selector-formats">
                                             @foreach ($availableFormats as $type)
                                                 <label class="selector-format">
                                                     <input type="radio" name="plan_format" value="{{ $type }}"
                                                         @checked($type === ($availableFormats->contains($selectedType) ? $selectedType : $availableFormats->first()))>
-                                                    <span><strong>{{ $type === 'digital' ? 'Digital' : 'Print + Digital' }}</strong><small>{{ $type === 'digital' ? 'Digital access' : 'Digital access and print delivery' }}</small></span>
+                                                    <span><strong>{{ $type === 'digital' ? 'Digital' : 'Print + Digital' }} @if(auth()->check() && $paidPlans->contains(fn($plan) => array_key_exists($type, $plan->prices()) && auth()->user()->hasCurrentPackage($plan->id, $type)))<span class="plan-indicator">Active</span>@endif</strong><small>{{ $type === 'digital' ? 'Enjoy unlimited access to our digital editions and archives.' : 'Enjoy full digital access along with printed editions delivered to your doorstep.' }}</small></span>
                                                 </label>
                                             @endforeach
                                             @if ($foundersAvailable)
                                                 <label class="selector-format">
                                                     <input type="radio" name="plan_format" value="founders"
                                                         @checked($availableFormats->isEmpty())>
-                                                    <span><strong>Founders Circle</strong><small>Digital access and support
-                                                            for our mission</small></span>
+                                                    <span><strong>Founders Circle @if($foundersEnrollment && ($foundersEnrollment->stripe_schedule_id || $foundersEnrollment->stripe_subscription_id) && (!$foundersEnrollment->cancel_requested || $foundersEnrollment->period_ends_at?->isFuture()) && auth()->user()?->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists())<span class="plan-indicator">Active</span>@endif</strong><small>Enjoy unlimited digital access while supporting the mission of YuKanFaith Magazine.</small></span>
                                                 </label>
                                             @endif
                                         </div>
                                     </fieldset>
                                     @foreach ($availableFormats as $type)
                                         <div class="selector-periods" data-plan-format="{{ $type }}">
-                                            <h4>Choose a subscription period</h4>
+                                            <h4>Select a Billing Cycle</h4>
                                             @foreach ($paidPlans->filter(fn($plan) => array_key_exists($type, $plan->prices()))->sortBy(fn($plan) => $plan->duration_type === 'months' ? 0 : ($plan->duration_type === 'years' ? 1 : 2)) as $plan)
                                                 @include('user.package-card', [
                                                     'type' => $type,
@@ -185,13 +170,16 @@
                                     @endforeach
                                     @if ($foundersAvailable)
                                         <div class="selector-periods" data-plan-format="founders">
-                                            <h4>Choose a subscription period</h4>
+                                            <h4>Select a Billing Cycle</h4>
                                             @foreach (['month' => 'Monthly', 'year' => 'Annual'] as $interval => $periodLabel)
                                                 @php
                                                     $amount =
                                                         $interval === 'month'
                                                             ? $foundersSetting->monthly_amount_minor
                                                             : $foundersSetting->annual_amount_minor;
+                                                    $canChangeTrialToFounders = $trialUpgradeAvailable && $amount > 0
+                                                        && !($upgradeSource->kind === 'founders' && $upgradeSource->interval === $interval)
+                                                        && ($upgradeSource->interval === 'month' || ($interval === 'year' && $amount > $upgradeSource->amount_minor));
                                                     $foundersCurrent =
                                                         $foundersEnrollment &&
                                                         ($foundersEnrollment->stripe_schedule_id || $foundersEnrollment->stripe_subscription_id) &&
@@ -217,7 +205,13 @@
                                                         <span class="selector-choice-price">USD {{ number_format($amount / 100, 2) }} / {{ $interval }}</span>
                                                     </label>
                                                     <div class="selector-details">
-                                                        <div class="plan-rich-description"><ul><li>Includes digital magazine access and supports our mission.</li></ul></div>
+                                                        <div class="plan-rich-description"><ul>
+                                                            @if($interval === 'month')
+                                                                <li>Access to six new digital issues each year.</li><li>Unlimited access to our digital magazine archives.</li><li>Exclusive author videos and bonus content.</li><li>Monthly contributions to support our faith-centered mission.</li><li>Flexible monthly billing.</li>
+                                                            @else
+                                                                <li>Unlimited digital access for 12 months.</li><li>Access to all six new issues and our complete digital archive.</li><li>Exclusive multimedia features and bonus content.</li><li>Year-round support for our mission to inspire and empower through faith.</li><li>Convenient, once-a-year billing.</li>
+                                                            @endif
+                                                        </ul></div>
                                                         @auth
                                                             @if($paidTrialUpgrade)
                                                                 <p>Your trial upgrade is being processed. Review its status above before choosing another plan.</p>
@@ -226,17 +220,50 @@
                                                             @elseif ($scheduledFoundersChange)
                                                                 <p>@if($scheduledFoundersChange->status === 'canceling') Cancellation of your scheduled Founders Circle change is pending. @else A Founders Circle change is {{ $scheduledFoundersChange->status === 'scheduled' ? 'scheduled' : 'being processed' }} for {{ $scheduledFoundersChange->starts_at?->format('d M Y') }}. @endif Your current access continues until then.</p>
                                                             @elseif($prepaidFoundersChange)
-                                                                @if($prepaidFoundersChange->status === 'pending' && $interval === 'year')
-                                                                    <p>Your annual Founders Circle checkout is pending. It will start on {{ $prepaidFoundersChange->starts_at->format('d M Y') }} after your current plan ends.</p>
-                                                                    <form method="POST" action="{{ route('user.founders.prepaid.start', $magazineEnrollment) }}">
+                                                                @if($prepaidFoundersChange->status === 'pending' && $interval === ($prepaidFoundersChange->target_interval ?? 'year'))
+                                                                    <p>Your Founders Circle checkout is pending. It will start on {{ $prepaidFoundersChange->starts_at->format('d M Y') }} after your current plan ends.</p>
+                                                                    <form method="POST" action="{{ route('user.founders.prepaid.start', $upgradeSource) }}" data-confirm-upgrade>
                                                                         @csrf
+                                                                        <input type="hidden" name="interval" value="{{ $interval }}">
                                                                         <input type="hidden" name="consented_amount" value="{{ $prepaidFoundersChange->amount_minor }}">
-                                                                        <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($prepaidFoundersChange->amount_minor / 100, 2) }} now for one year starting {{ $prepaidFoundersChange->starts_at->format('d M Y') }}, and to annual renewal until I cancel.</label>
-                                                                        <button class="btn btn-dark" type="submit">Continue annual checkout</button>
+                                                                        <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($prepaidFoundersChange->amount_minor / 100, 2) }} now for the period starting {{ $prepaidFoundersChange->starts_at->format('d M Y') }}, and to {{ $interval === 'year' ? 'annual' : 'monthly' }} renewal until I cancel.</label>
+                                                                        <button class="btn btn-dark" type="submit">Continue checkout</button>
                                                                     </form>
                                                                 @else
-                                                                    <p>Your Founders Circle annual change is {{ $prepaidFoundersChange->status === 'pending' ? 'awaiting payment' : ($prepaidFoundersChange->status === 'paid' ? 'being finalized' : 'scheduled') }} to start on {{ $prepaidFoundersChange->starts_at->format('d M Y') }}.</p>
+                                                                    <p>Your Founders Circle change is {{ $prepaidFoundersChange->status === 'pending' ? 'awaiting payment' : ($prepaidFoundersChange->status === 'paid' ? 'being finalized' : 'scheduled') }} to start on {{ $prepaidFoundersChange->starts_at->format('d M Y') }}.</p>
                                                                 @endif
+                                                            @elseif($canChangeTrialToFounders)
+                                                                @php
+                                                                    $foundersTrialRenewal = \App\Support\RecurringBillingSchedule::forStart(\Carbon\CarbonImmutable::instance($upgradeSource->starts_at), $interval)['first_renewal'];
+                                                                @endphp
+                                                                <p>Pay the full Founders Circle price now. Your trial ends and Founders Circle becomes active after payment.</p>
+                                                                <form method="POST" action="{{ route('user.founders.trial-change', $upgradeSource) }}">
+                                                                    @csrf
+                                                                    <input type="hidden" name="interval" value="{{ $interval }}">
+                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic renewal on {{ $foundersTrialRenewal->format('d M Y') }}, then every {{ $interval }} until I cancel.</label>
+                                                                    <button class="btn btn-dark" type="submit">Upgrade</button>
+                                                                </form>
+                                                            @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
+                                                                && $upgradeSource->interval === 'month' && !($upgradeSource->kind === 'founders' && $upgradeSource->interval === $interval))
+                                                                <p>Pay the full {{ $interval === 'year' ? 'annual' : 'monthly' }} price now. Founders Circle starts on {{ $upgradeSource->period_ends_at->format('d M Y') }}, after your current paid period ends.</p>
+                                                                <form method="POST" action="{{ route('user.founders.prepaid.start', $upgradeSource) }}" data-confirm-upgrade>
+                                                                    @csrf
+                                                                    <input type="hidden" name="interval" value="{{ $interval }}">
+                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewal after the new plan starts until I cancel.</label>
+                                                                    <button class="btn btn-dark" type="submit">Upgrade plan</button>
+                                                                </form>
+                                                            @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
+                                                                && $upgradeSource->interval === 'year' && $upgradeSource->status !== 'past_due' && $upgradeSource->starts_at && $interval === 'year'
+                                                                && $upgradeSource->kind !== 'founders' && $amount > $upgradeSource->amount_minor)
+                                                                <p>Founders Circle starts after payment. Review the prorated difference for the rest of your current period.</p>
+                                                                <form method="POST" action="{{ route('user.magazine.annual-upgrade.prepare', $upgradeSource) }}" data-confirm-upgrade>
+                                                                    @csrf
+                                                                    <input type="hidden" name="target_kind" value="founders">
+                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
+                                                                    <button class="btn btn-dark" type="submit">Review upgrade</button>
+                                                                </form>
                                                             @elseif ($foundersCurrent)
                                                                 <p>Your agreed price:
                                                                     {{ strtoupper($foundersEnrollment->currency) }}
@@ -250,39 +277,8 @@
                                                                     package</button>@else<p>Cancel your current Founders
                                                                         Circle subscription before choosing another period.</p>
                                                                 @endif
-                                                            @elseif($canChangeTrialToFounders && $amount > 0)
-                                                                @php
-                                                                    $foundersTrialRenewal = \App\Support\RecurringBillingSchedule::forStart(\Carbon\CarbonImmutable::instance($magazineEnrollment->starts_at), $interval)['first_renewal'];
-                                                                @endphp
-                                                                <p>Pay the full Founders Circle price now. Your trial ends and Founders Circle becomes active after payment. Its first billing period begins on {{ $magazineEnrollment->starts_at->format('d M Y') }}.</p>
-                                                                <form method="POST" action="{{ route('user.founders.trial-change', $magazineEnrollment) }}">
-                                                                    @csrf
-                                                                    <input type="hidden" name="interval" value="{{ $interval }}">
-                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic renewal on {{ $foundersTrialRenewal->format('d M Y') }}, then every {{ $interval }} until I cancel.</label>
-                                                                    <button class="btn btn-dark" type="submit">Upgrade</button>
-                                                                </form>
-                                                            @elseif($interval === 'month' && $canScheduleFoundersChange)
-                                                                <p>Your current plan continues until {{ $magazineEnrollment->period_ends_at->format('d M Y') }}. Its renewal will be canceled and Founders Circle begins then, subject to successful payment.</p>
-                                                                <form method="POST" action="{{ route('user.membership.founders-upgrade') }}">
-                                                                    @csrf
-                                                                    <input type="hidden" name="enrollment_id" value="{{ $magazineEnrollment->id }}">
-                                                                    <input type="hidden" name="interval" value="month">
-                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="consent" value="1" required> I agree to be charged USD {{ number_format($amount / 100, 2) }} when Founders Circle starts on {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, then every month until I cancel.</label>
-                                                                    <button class="btn btn-dark" type="submit">Schedule Founders Circle</button>
-                                                                </form>
-                                                            @elseif($interval === 'year' && $canScheduleFoundersChange && \Illuminate\Support\Facades\Schema::hasTable('prepaid_founders_changes') && $magazineEnrollment->period_ends_at->gt(now()->addMinutes(35)))
-                                                                <p>Pay for the first year now. Founders Circle begins {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, after your current access period ends. Your current plan's renewal will be canceled.</p>
-                                                                <form method="POST" action="{{ route('user.founders.prepaid.start', $magazineEnrollment) }}">
-                                                                    @csrf
-                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now for one year starting {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, and to annual renewal until I cancel.</label>
-                                                                    <button class="btn btn-dark" type="submit">Continue to annual payment</button>
-                                                                </form>
                                                             @elseif($magazineInProgress || $subscription)
-                                                                <p>Cancel your current subscription and wait until its access
-                                                                    period ends before choosing another plan.</p>
+                                                                <p>@if($magazineEnrollment?->status === 'trialing' && $magazineEnrollment?->trial_ends_at?->lte(now()->addMinutes(95))) This trial is close to ending; please choose a plan after it ends or after canceling it. @elseif($magazineEnrollment?->interval === 'year') Annual plans can change only to a higher-priced annual plan. @else This change is unavailable close to the end of the current period. You can choose a plan after it ends. @endif</p>
                                                             @else
                                                                 <form method="POST"
                                                                     action="{{ route('user.founders.checkout') }}">
@@ -294,11 +290,9 @@
                                                                     <input type="hidden" name="annual_amount_minor"
                                                                         value="{{ $foundersSetting->annual_amount_minor }}">
                                                                     <label class="d-block mb-3"><input type="checkbox"
-                                                                            name="accept_recurring" value="1" required> I
-                                                                        agree to be charged USD
-                                                                        {{ number_format($amount / 100, 2) }} {{ $trialEligible ? 'after the seven-day trial' : 'now' }}, then every {{ $interval }} from my
-                                                                        signup date until I cancel. @if($trialEligible) The trial is included in the
-                                                                        first billing period. @endif</label>
+                                                                            name="accept_recurring" value="1" required>
+                                                                        @if($trialEligible) I agree to be charged USD {{ number_format($amount / 100, 2) }} after the seven-day trial, then every {{ $interval }} from my signup date until I cancel. The trial is included in the first billing period.
+                                                                        @else I agree to pay USD {{ number_format($amount / 100, 2) }} today and authorize automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($interval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. @endif</label>
                                                                     <button class="btn btn-dark" type="submit">{{ $interval === 'year' ? 'Get annually' : 'Get monthly' }}</button>
                                                                 </form>
                                                             @endif
@@ -334,20 +328,29 @@
             <input type="hidden" name="plan_id" id="delivery-plan-id" value="">
             <input type="hidden" name="expected_amount_minor" id="delivery-expected-amount" value="">
             <input type="hidden" name="target_plan_id" id="delivery-target-plan-id" value="">
+            <input type="hidden" name="target_kind" id="delivery-target-kind" value="">
+            <input type="hidden" name="target_type" id="delivery-target-type" value="">
+            <input type="hidden" name="target_delivery_type" id="delivery-target-delivery-type" value="">
             <input type="hidden" name="consented_amount" id="delivery-consented-amount" value="">
             <input type="hidden" name="accept_recurring" id="delivery-annual-consent" value="0">
             <h2 id="delivery-title">Print delivery address</h2>
-            <p>Standard U.S. delivery is included. For international delivery, contact us for a shipping quote before
-                ordering.</p>
-            @foreach (\App\Support\PrintDelivery::FIELDS as $field)
-                <label class="d-block mb-2">
-                    {{ ['name' => 'Recipient name', 'phone' => 'Phone', 'line1' => 'Address line 1', 'line2' => 'Address line 2 (optional)', 'city' => 'City', 'state' => 'State / Province', 'postal_code' => 'Postal code', 'country' => 'Country'][$field] }}
-                    <input class="form-control" name="delivery_address[{{ $field }}]"
-                        value="{{ old('delivery_address.' . $field) }}" maxlength="200"
-                        {{ $field !== 'line2' ? 'required' : '' }}
-                        autocomplete="{{ ['name' => 'shipping name', 'phone' => 'shipping tel', 'line1' => 'shipping address-line1', 'line2' => 'shipping address-line2', 'city' => 'shipping address-level2', 'state' => 'shipping address-level1', 'postal_code' => 'shipping postal-code', 'country' => 'shipping country-name'][$field] }}">
-                </label>
-            @endforeach
+            <p>Standard U.S. delivery is included. International shipping is currently unavailable.</p>
+            <div class="delivery-grid">
+                <label class="delivery-full">Recipient name<input class="form-control" name="delivery_address[name]" value="{{ old('delivery_address.name') }}" maxlength="200" autocomplete="shipping name" required></label>
+                <label>Email<input class="form-control" type="email" name="delivery_address[email]" value="{{ old('delivery_address.email', auth()->user()?->email) }}" maxlength="200" autocomplete="email" required></label>
+                <label>Phone number<input class="form-control" type="tel" name="delivery_address[phone]" value="{{ old('delivery_address.phone') }}" maxlength="200" autocomplete="shipping tel" required></label>
+                <label>Address line 1<input class="form-control" name="delivery_address[line1]" value="{{ old('delivery_address.line1') }}" maxlength="200" autocomplete="shipping address-line1" required></label>
+                <label>Address line 2 (optional)<input class="form-control" name="delivery_address[line2]" value="{{ old('delivery_address.line2') }}" maxlength="200" autocomplete="shipping address-line2"></label>
+                <label>City<input class="form-control" name="delivery_address[city]" value="{{ old('delivery_address.city') }}" maxlength="200" autocomplete="shipping address-level2" required></label>
+                <label>State<select class="form-control" name="delivery_address[state]" autocomplete="shipping address-level1" required>
+                    <option value="">Select a state</option>
+                    @foreach (['AL'=>'Alabama','AK'=>'Alaska','AZ'=>'Arizona','AR'=>'Arkansas','CA'=>'California','CO'=>'Colorado','CT'=>'Connecticut','DE'=>'Delaware','DC'=>'District of Columbia','FL'=>'Florida','GA'=>'Georgia','HI'=>'Hawaii','ID'=>'Idaho','IL'=>'Illinois','IN'=>'Indiana','IA'=>'Iowa','KS'=>'Kansas','KY'=>'Kentucky','LA'=>'Louisiana','ME'=>'Maine','MD'=>'Maryland','MA'=>'Massachusetts','MI'=>'Michigan','MN'=>'Minnesota','MS'=>'Mississippi','MO'=>'Missouri','MT'=>'Montana','NE'=>'Nebraska','NV'=>'Nevada','NH'=>'New Hampshire','NJ'=>'New Jersey','NM'=>'New Mexico','NY'=>'New York','NC'=>'North Carolina','ND'=>'North Dakota','OH'=>'Ohio','OK'=>'Oklahoma','OR'=>'Oregon','PA'=>'Pennsylvania','RI'=>'Rhode Island','SC'=>'South Carolina','SD'=>'South Dakota','TN'=>'Tennessee','TX'=>'Texas','UT'=>'Utah','VT'=>'Vermont','VA'=>'Virginia','WA'=>'Washington','WV'=>'West Virginia','WI'=>'Wisconsin','WY'=>'Wyoming'] as $code => $state)
+                        <option value="{{ $code }}" @selected(old('delivery_address.state') === $code)>{{ $state }}</option>
+                    @endforeach
+                </select></label>
+                <label>ZIP code<input class="form-control" name="delivery_address[postal_code]" value="{{ old('delivery_address.postal_code') }}" pattern="[0-9]{5}(-[0-9]{4})?" autocomplete="shipping postal-code" required></label>
+                <label>Country<input class="form-control" value="United States" readonly><input type="hidden" name="delivery_address[country]" value="US"></label>
+            </div>
             <button class="btn btn-dark" type="submit" id="delivery-submit">Continue to checkout</button>
             <button class="btn btn-outline-secondary" type="button"
                 onclick="document.getElementById('delivery-dialog').close()">Cancel</button>
@@ -396,6 +399,9 @@
             document.getElementById('delivery-plan-id').value = form.querySelector('[name="plan_id"]')?.value || '';
             document.getElementById('delivery-expected-amount').value = form.querySelector('[name="expected_amount_minor"]')?.value || '';
             document.getElementById('delivery-target-plan-id').value = form.querySelector('[name="target_plan_id"]')?.value || '';
+            document.getElementById('delivery-target-kind').value = form.querySelector('[name="target_kind"]')?.value || '';
+            document.getElementById('delivery-target-type').value = form.querySelector('[name="target_type"]')?.value || '';
+            document.getElementById('delivery-target-delivery-type').value = form.querySelector('[name="target_delivery_type"]')?.value || '';
             document.getElementById('delivery-consented-amount').value = form.querySelector('[name="consented_amount"]')?.value || '';
             document.getElementById('delivery-annual-consent').value = form.querySelector('[name="accept_recurring"]')?.checked ? '1' : '0';
             document.getElementById('delivery-submit').textContent = form.querySelector('[name="expected_amount_minor"], [name="consented_amount"]') ? 'Confirm upgrade' : 'Continue to checkout';
@@ -548,7 +554,8 @@
 
         .account-summary {
             margin-bottom: 42px;
-            color: #213f61;
+            color: #727272;
+    font-size: 14px;
         }
 
         .subscription-dashboard-heading {
@@ -557,7 +564,7 @@
 
         .subscription-dashboard-heading h1,
         .subscription-dashboard-heading h2 {
-            margin: 0 0 3px;
+            margin: 0 0 -8px;
             font-size: 30px;
             color: #213f61;
             text-transform: capitalize;
@@ -587,7 +594,7 @@
 
         .current-plan-card {
             padding: 30px;
-            color: #fff;
+            color: #dbdbdb;
             background: #213f61;
             border-color: #213f61;
         }
@@ -597,7 +604,7 @@
             justify-content: space-between;
             align-items: center;
             font-size: 14px;
-text-transform: capitalize;
+text-transform: uppercase;
             font-weight: 600;
         }
 
@@ -606,7 +613,7 @@ text-transform: capitalize;
             padding: 6px 13px;
             color: #176342;
             background: #d8f5e6;
-            font-size: 11px;
+            font-size: 14px;
         }
 
         .plan-status--inactive {
@@ -619,7 +626,7 @@ text-transform: capitalize;
             justify-content: space-between;
             align-items: center;
             gap: 20px;
-            padding: 18px 0;
+            padding: 24px 0;
         }
 
         .current-plan-main h2 {
@@ -631,9 +638,12 @@ text-transform: capitalize;
         }
 
         .current-plan-main p {
-            margin: 0;
+            margin: 0px;
+            margin-top: 0px;
             color: #d6e0eb;
-            font-size: 13px;
+            font-size: 14px;
+            width: 415px;
+
         }
 
         .current-plan-main>strong {
@@ -654,15 +664,18 @@ text-transform: capitalize;
             align-items: center;
             gap: 12px;
             border-top: 1px solid #ffffff35;
-            padding-top: 14px;
+            padding-top: 20px;
             font-size: 14px;
             color: #d6e0eb;
+                text-transform: uppercase;
+    font-weight: 500;
+    letter-spacing: .5px;
         }
 
         .current-plan-bottom span strong {
             display: block;
             margin-top: 2px;
-text-transform: capitalize;
+text-transform: uppercase;
 font-weight: 600 !important;
             color: #fff;
             font-size: 15px;
@@ -680,7 +693,7 @@ font-weight: 600 !important;
     padding: 12px 16px;
     border-radius: 0px;
     text-transform: uppercase;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     letter-spacing: 1px;
         }
@@ -709,9 +722,9 @@ border: 1px solid #ffffff;
         .payment-method-card h2 {
                margin: 0 0 25px;
     color: #213f61;
-    font-size: 18px;
+    font-size: 22px;
     text-transform: capitalize;
-    font-weight: 600;
+    font-weight: 500;
         }
 
         .saved-card-details {
@@ -963,10 +976,8 @@ color:#213f61;
         .selected-magazine-action .btn{
     border-radius: 0px;
     text-transform: uppercase;
-    padding: 12px 16px;
+    padding: 11px 16px;
     margin-top: 15px;
-font-size: 13px;
-font-weight: 600;
     letter-spacing: 1px;
     background: #213f61;
     color: #ffffff;
@@ -1280,9 +1291,9 @@ margin-top: 20px;
         }
 
         .subscription-benefits h3 {
-                font-size: 17px;
+                font-size: 20px;
     font-weight: 600;
-    letter-spacing: 1px;
+   /*  letter-spacing: 1px; */
     text-transform: capitalize;
     margin: 0 0 24px;
     color: #213f61;
@@ -1307,7 +1318,8 @@ margin-top: 20px;
             color: #213f61;
 text-transform: capitalize;
 font-weight: 600;
-            font-size: 15px;
+                font-size: 16px;
+    letter-spacing: -.2px;
         }
 
         .subscription-benefit p {
@@ -1434,16 +1446,19 @@ font-weight: 600;
 
         .plan-selector h3 {
                 color: #213f61;
-    font-size: 25px;
+    font-size: 30px;
     text-transform: capitalize;
     font-weight: 600;
     margin: 0 0 10px;
+      letter-spacing: -.2px;
         }
 
 .plan-selector p.text-muted{
-max-width: 720px;
+max-width: 659px;
 color: #5e6872 !important;
 margin-bottom: 20px;
+font-size: 16px;
+
 }
         .selector-format-fieldset {
             border: 0;
@@ -1455,11 +1470,11 @@ margin-bottom: 20px;
         .selector-format-fieldset legend {
                 float: none;
     width: auto;
-    font-size: 18px;
+    font-size: 20px;
     color: #213f61;
-    text-transform: capitalize;
+    text-transform: none;
     font-weight: 600;
-    margin-bottom: 15px;
+    margin-bottom: 10px;
         }
 
         .selector-formats {
@@ -1514,9 +1529,9 @@ font-weight: 600;
         }
 
         .selector-periods h4 {
-                font-size: 18px;
+                font-size: 21px;
     color: #213f61;
-    text-transform: capitalize;
+    text-transform: none;
     font-weight: 600;
     margin: 0 0 12px;
         }
@@ -1546,22 +1561,26 @@ font-weight: 600;
             color: #697580;
             font-size: 14px;
             font-weight: 400;
+               text-transform: capitalize;
         }
 
         .selector-choice-price {
                 color: #213f61;
     font-weight: 600;
     white-space: nowrap;
+        font-size: 23px !important;
+    letter-spacing: -.2px;
+
         }
 
         .selector-details {
             border-top: 1px solid #e6e1dc;
-            padding: 16px 20px 20px 49px;
+            padding: 16px 20px 30px 49px;
         }
 
         .selector-details .btn {
                border-radius: 0px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     text-transform: uppercase;
     padding: 12px 16px;
@@ -1707,14 +1726,15 @@ font-weight: 600;
 
         .plan-rich-description {
             font-size: 13px;
-            color: #27364a;
+             color: #4f575f;
+
             line-height: 1.5;
             margin-bottom: 14px;
         }
 
-        .trial-badge, .plan-indicator { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; vertical-align: middle; }
+        .trial-badge, .plan-indicator { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 4px; font-size: 15px; font-weight: 600; vertical-align: middle; }
         .trial-badge { color: #213f61; background: #eaf0f6; border: 1px solid #cbd8e4; }
-        .plan-indicator { color: #176b45; background: #e5f5e9; border: 1px solid #b5d9c0; }
+        .plan-indicator { color: #ffffff; background: #223f61; border: 1px solid #b5d9c0; }
 
         .plan-rich-description p {
             margin: 0 0 8px;
@@ -1913,6 +1933,15 @@ color: #ffffff !important;
             font-size: 14px;
         }
 
+        .library-progress { width: 100%; }
+        .library-progress p { margin: 0 0 5px; color: #213f61; }
+        .library-progress-track { height: 5px; background: #e0e4e8; border-radius: 0; overflow: hidden; margin: 6px 0; }
+        .library-progress-track span { display: block; height: 100%; background: #213f61; }
+        .dashboard-empty { width: 100%; padding: 60px 20px; text-align: center; background: #fff; border: 1px solid #ebdfda; box-shadow: 0 10px 35px rgba(66, 37, 30, .05); }
+        .dashboard-empty-icon { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: #fff4e8; color: #e89145; font-size: 1.25rem; margin-bottom: 16px; }
+        .dashboard-empty h3 { font-size: 18px; color: #213f61; font-weight: 600; text-transform: capitalize; }
+        .dashboard-empty p { color: #627184; font-size: 16px; margin: 0; }
+
         .purchased-list {
             display: grid;
             gap: 18px;
@@ -2040,7 +2069,7 @@ color: #ffffff !important;
         }
 
         #delivery-dialog {
-            width: min(95vw, 540px);
+            width: min(95vw, 720px);
             max-height: 90vh;
             overflow-y: auto;
             border: 0;
@@ -2067,9 +2096,13 @@ label.d-block.mb-2 {
 .form-control {
     margin-top: 6px;
 }
+        .delivery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+        .delivery-grid label { font-size: 14px; font-weight: 400; min-width: 0; }
+        .delivery-grid .delivery-full { grid-column: 1 / -1; }
+        @media (max-width: 480px) { .delivery-grid { grid-template-columns: 1fr; } .delivery-grid .delivery-full { grid-column: auto; } }
 form#delivery-form p {
     /* font-size: 16px; */
-    margin-bottom: 28px;
+    margin-bottom: 16px;
 }
 form#delivery-form .btn {
         color: white;

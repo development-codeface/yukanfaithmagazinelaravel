@@ -16,18 +16,24 @@ class PrintDelivery
             return [];
         }
 
-        return self::address($request->input('delivery_address'));
+        return self::address($request->input('delivery_address'), true);
     }
 
-    public static function address($address): array
+    public static function address($address, bool $usOnly = false): array
     {
         $rules = ['delivery_address' => ['required', 'array']];
         foreach (self::FIELDS as $field) {
             $rules['delivery_address.'.$field] = [$field === 'line2' ? 'nullable' : 'required', 'string', 'max:200'];
         }
+        $rules['delivery_address.email'] = ['nullable', 'email', 'max:200'];
+        if ($usOnly) {
+            $rules['delivery_address.country'][] = 'in:US';
+            $rules['delivery_address.state'][] = 'in:AL,AK,AZ,AR,CA,CO,CT,DE,FL,GA,HI,ID,IL,IN,IA,KS,KY,LA,ME,MD,MA,MI,MN,MS,MO,MT,NE,NV,NH,NJ,NM,NY,NC,ND,OH,OK,OR,PA,RI,SC,SD,TN,TX,UT,VT,VA,WA,WV,WI,WY,DC';
+            $rules['delivery_address.postal_code'][] = 'regex:/^\d{5}(-\d{4})?$/';
+        }
         $data = Validator::make(['delivery_address' => $address], $rules)->validate();
 
-        return array_intersect_key($data['delivery_address'], array_flip(self::FIELDS));
+        return array_intersect_key($data['delivery_address'], array_flip([...self::FIELDS, 'email']));
     }
 
     public static function metadata(Request $request, Plan $plan): array
@@ -53,6 +59,7 @@ class PrintDelivery
         foreach (self::FIELDS as $field) {
             $address[$field] = $metadata['delivery_'.$field] ?? null;
         }
+        if (isset($metadata['delivery_email'])) $address['email'] = $metadata['delivery_email'];
         return self::address($address);
     }
 }

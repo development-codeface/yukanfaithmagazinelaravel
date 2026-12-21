@@ -17,6 +17,7 @@ class Article extends Model
 
     protected $fillable = [
         'title',
+        'display_date',
         'is_featured',
         'is_latest_magazine_feature',
         'category_id',
@@ -34,6 +35,11 @@ class Article extends Model
         'buy_button_link',
         'left_image_title'
     ];
+
+    public function getDateLabelAttribute(): ?string
+    {
+        return $this->display_date ?: $this->issue?->date_label ?: $this->published_at?->format('M Y');
+    }
 
     /* Relationships */
     public function scopeInLibraryOf(Builder $query, User $user): Builder

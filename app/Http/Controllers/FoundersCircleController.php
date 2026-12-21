@@ -24,7 +24,10 @@ class FoundersCircleController extends Controller
         $data = $request->validate(['session_id' => 'required|string|regex:/^cs_[a-zA-Z0-9_]+$/']);
         $session = $stripe->stripe('GET', 'checkout/sessions/'.$data['session_id']);
         abort_unless((int) ($session['metadata']['user_id'] ?? 0) === (int) $request->user()->id, 403);
-        $service->confirm($session);
+        $enrollment = $service->confirm($session);
+        if (($session['mode'] ?? '') === 'setup' && $enrollment->status === 'trialing') {
+            return redirect()->route('user.subscriptions')->with('subscription_notice', 'trial_started');
+        }
         return redirect()->route('user.subscriptions')->with('success', ($session['mode'] ?? '') === 'subscription'
             ? 'Payment complete. Your Founders Circle subscription is active.'
             : 'Founders Circle payment setup is complete. Your seven-day trial has started.');
@@ -33,7 +36,9 @@ class FoundersCircleController extends Controller
     public function cancel(Request $request, RecurringEnrollment $enrollment, FoundersCircleService $service)
     {
         abort_unless((int) $enrollment->user_id === (int) $request->user()->id && $enrollment->kind === 'founders', 403);
+        $pendingCheckout = $enrollment->status === 'pending';
         $service->cancel($enrollment);
-        return redirect()->route('user.subscriptions')->with('success', 'Founders Circle recurring payments have been canceled.');
+        if ($pendingCheckout) return redirect()->route('user.subscriptions')->with('success', 'Your pending checkout has been canceled.');
+        return redirect()->route('user.subscriptions')->with('subscription_notice', 'canceled');
     }
 }

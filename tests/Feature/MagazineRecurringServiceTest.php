@@ -131,6 +131,44 @@ class MagazineRecurringServiceTest extends TestCase
             && $r['cancel_at'] === $e->fresh()->period_ends_at->timestamp);
     }
 
+    public function test_canceled_unpaid_trial_can_purchase_a_new_plan_without_another_trial(): void
+    {
+        $old = $this->enrollment();
+        $old->update(['status' => 'canceled', 'cancel_requested' => true]);
+        $plan = Plan::create(['name' => 'Annual print', 'price' => 145, 'duration' => 1, 'duration_type' => 'years']);
+        $selected = PackageSelection::selected($plan, 'both', 145);
+        $address = ['name' => 'Reader', 'line1' => '12 Main St', 'city' => 'Kochi', 'state' => 'Kerala', 'postal_code' => '682001', 'country' => 'India'];
+        Http::fake(['api.stripe.com/v1/checkout/sessions' => Http::response(['id' => 'cs_new', 'url' => 'https://checkout.stripe.test/new', 'mode' => 'subscription'])]);
+
+        app(MagazineRecurringService::class)->checkout($old->user, $selected, $address);
+
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions') && $r['mode'] === 'subscription'
+            && $r['line_items'][0]['price_data']['unit_amount'] === 14500
+            && !isset($r['subscription_data']['trial_period_days']));
+        $this->assertDatabaseHas('recurring_enrollments', ['user_id' => $old->user_id, 'plan_id' => $plan->id, 'status' => 'pending']);
+    }
+
+    public function test_canceled_paid_period_still_blocks_a_new_checkout(): void
+    {
+        $old = $this->enrollment();
+        $old->update(['status' => 'canceled', 'cancel_requested' => true]);
+        RecurringPayment::create(['recurring_enrollment_id' => $old->id, 'stripe_invoice_id' => 'in_paid', 'amount_minor' => 499, 'currency' => 'usd', 'paid_at' => now()]);
+        $this->assertTrue(RecurringEnrollment::whereKey($old->id)->blockingNewCheckout()->exists());
+    }
+
+    public function test_canceled_founders_trial_does_not_block_paid_magazine_checkout(): void
+    {
+        $old = $this->enrollment();
+        $old->update(['kind' => 'founders', 'plan_id' => null, 'delivery_type' => null,
+            'status' => 'canceled', 'cancel_requested' => true]);
+        $plan = Plan::create(['name' => 'Annual digital', 'price' => 49, 'duration' => 1, 'duration_type' => 'years']);
+        $selected = PackageSelection::selected($plan, 'digital', 49);
+        Http::fake(['api.stripe.com/v1/checkout/sessions' => Http::response(['id' => 'cs_digital', 'url' => 'https://checkout.stripe.test/new', 'mode' => 'subscription'])]);
+        app(MagazineRecurringService::class)->checkout($old->user, $selected, []);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions') && $r['mode'] === 'subscription'
+            && $r['line_items'][0]['price_data']['unit_amount'] === 4900);
+    }
+
     public function test_annual_invoice_and_failed_renewal_do_not_grant_unpaid_time(): void
     {
         $e = $this->enrollment('year');

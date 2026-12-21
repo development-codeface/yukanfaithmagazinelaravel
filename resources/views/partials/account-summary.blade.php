@@ -1,7 +1,7 @@
 <section class="account-summary" aria-label="My subscription">
     <header class="subscription-dashboard-heading">
         <h1>My Subscription</h1>
-        <p>Manage your magazine plan and billing in one place.</p>
+        <p>Manage your subscription, review your plan details and access your billing history in one place.</p>
     </header>
 
     <!-- <a href="{{ route('user.payment-history') }}" class="btn btn-outline-light mb-2">Payment History</a> -->
@@ -9,23 +9,26 @@
     <article class="current-plan-card">
         <div class="current-plan-top"><span>Current plan</span>
             @if(isset($magazineEnrollment) && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled', 'prepaid']))
-                <span class="plan-status">{{ auth()->user()->activeMagazineEnrollments()->whereKey($magazineEnrollment->id)->exists() ? 'Active' : 'Inactive' }}</span>
+                <span class="plan-status">{{ auth()->user()->activeMagazineEnrollments()->whereKey($magazineEnrollment->id)->exists() ? ($magazineEnrollment->status === 'trialing' ? 'Free Trial Active' : 'Active') : 'Inactive' }}</span>
             @elseif($subscription || ($foundersEnrollment && auth()->user()->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists()))
-                <span class="plan-status">Active</span>
+                <span class="plan-status">{{ $foundersEnrollment?->status === 'trialing' ? 'Free Trial Active' : 'Active' }}</span>
             @else <span class="plan-status plan-status--inactive">Inactive</span> @endif
         </div>
         @if(isset($magazineEnrollment) && ($magazineEnrollment->stripe_subscription_id || $magazineEnrollment->status === 'prepaid') && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled', 'prepaid']))
-            <div class="current-plan-main"><div><h2>{{ $magazineEnrollment->plan?->name ?? 'Magazine subscription' }}</h2><p>{{ $magazineEnrollment->delivery_type === 'both' ? 'Digital + Print access' : 'Unlimited reading across our digital magazines.' }}</p></div><strong>{{ strtoupper($magazineEnrollment->currency) }} {{ number_format($magazineEnrollment->amount_minor / 100, 2) }} <small>/ {{ $magazineEnrollment->interval }}</small></strong></div>
-            <div class="current-plan-bottom"><span>{{ $magazineEnrollment->status === 'trialing' ? 'Trial ends' : ($magazineEnrollment->cancel_requested ? 'Access until' : 'Next renewal') }}<strong>{{ ($magazineEnrollment->status === 'trialing' ? $magazineEnrollment->trial_ends_at : $magazineEnrollment->period_ends_at)?->format('F j, Y') ?? '—' }}</strong></span><div class="current-plan-actions">@if($canPrepayAnnualMagazine ?? false)<a class="btn btn-light" href="#package-{{ $annualMagazineUpgradePlan->id }}-both">Upgrade Plan</a>@elseif(($annualPrintUpgradePlans ?? collect())->isNotEmpty())<a class="btn btn-light" href="#package-{{ $annualPrintUpgradePlans->first()->id }}-both">Upgrade Plan</a>@elseif($hasTrialUpgradeTargets ?? false)<a class="btn btn-light" href="#memberships">Upgrade Plan</a>@endif @if(!$paidTrialUpgrade && !$annualMagazineUpgrade && !$magazineEnrollment->cancel_requested && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'prepaid']))<form method="POST" action="{{ route('user.magazine-subscription.cancel', $magazineEnrollment) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel Plan</button></form>@elseif($magazineEnrollment->cancel_requested)<span class="cancel-confirmation">Renewal canceled</span>@endif</div></div>
+            <div class="current-plan-main"><div><h2>{{ $magazineEnrollment->plan?->name ?? 'Magazine subscription' }}</h2><p>{{ $magazineEnrollment->delivery_type === 'both' ? 'Enjoy full digital access along with printed editions delivered to your doorstep.' : 'Enjoy unlimited access to our digital editions, exclusive features and magazine archives.' }}</p></div><strong>{{ strtoupper($magazineEnrollment->currency) }} {{ number_format($magazineEnrollment->amount_minor / 100, 2) }} <small>/ {{ $magazineEnrollment->interval }}</small></strong></div>
+            <div class="current-plan-bottom"><span>{{ $magazineEnrollment->status === 'trialing' ? 'Trial ends' : ($magazineEnrollment->cancel_requested ? 'Access until' : 'Next renewal') }}<strong>{{ ($magazineEnrollment->status === 'trialing' ? $magazineEnrollment->trial_ends_at : $magazineEnrollment->period_ends_at)?->format('F j, Y') ?? '—' }}</strong></span><div class="current-plan-actions">@if(($trialUpgradeAvailable || $paidUpgradeAvailable) && !$paidTrialUpgrade && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange)<a class="btn btn-light" href="#memberships">Upgrade Plan</a>@endif @if(!$paidTrialUpgrade && !$annualMagazineUpgrade && !$magazineEnrollment->cancel_requested && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'prepaid']))<form method="POST" action="{{ route('user.magazine-subscription.cancel', $magazineEnrollment) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel Plan</button></form>@elseif($magazineEnrollment->cancel_requested)<span class="cancel-confirmation">Renewal canceled</span>@endif</div></div>
         @elseif($foundersEnrollment && auth()->user()->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists())
             <div class="current-plan-main"><div><h2>Founders Circle</h2><p>Digital magazine access and support for our mission.</p></div><strong>{{ strtoupper($foundersEnrollment->currency) }} {{ number_format($foundersEnrollment->amount_minor / 100, 2) }} <small>/ {{ $foundersEnrollment->interval }}</small></strong></div>
-            <div class="current-plan-bottom"><span>{{ $foundersEnrollment->status === 'trialing' ? 'Trial ends' : ($foundersEnrollment->cancel_requested ? 'Access until' : 'Next renewal') }}<strong>{{ ($foundersEnrollment->status === 'trialing' ? $foundersEnrollment->trial_ends_at : $foundersEnrollment->period_ends_at)?->format('F j, Y') ?? '—' }}</strong></span>@if(!$paidTrialUpgrade && !$foundersEnrollment->cancel_requested)<form method="POST" action="{{ route('user.founders.cancel', $foundersEnrollment) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel Plan</button></form>@elseif($foundersEnrollment->cancel_requested)<span class="cancel-confirmation">Renewal canceled</span>@endif</div>
+            <div class="current-plan-bottom"><span>{{ $foundersEnrollment->status === 'trialing' ? 'Trial ends' : ($foundersEnrollment->cancel_requested ? 'Access until' : 'Next renewal') }}<strong>{{ ($foundersEnrollment->status === 'trialing' ? $foundersEnrollment->trial_ends_at : $foundersEnrollment->period_ends_at)?->format('F j, Y') ?? '—' }}</strong></span><div class="current-plan-actions">@if(($trialUpgradeAvailable || $paidUpgradeAvailable) && !$paidTrialUpgrade && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange)<a class="btn btn-light" href="#memberships">Upgrade Plan</a>@endif @if(!$paidTrialUpgrade && !$foundersEnrollment->cancel_requested)<form method="POST" action="{{ route('user.founders.cancel', $foundersEnrollment) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel Plan</button></form>@elseif($foundersEnrollment->cancel_requested)<span class="cancel-confirmation">Renewal canceled</span>@endif</div></div>
         @elseif($subscription)
             <div class="current-plan-main"><div><h2>{{ $subscription->plan?->name ?? 'Active plan' }}</h2><p>{{ ['digital' => 'Unlimited reading across our digital magazines.', 'print' => 'Print magazine access.', 'both' => 'Digital + Print access.'][$subscription->delivery_type ?? 'digital'] }}</p></div><strong>{{ strtoupper($subscription->currency ?? config('services.stripe.currency', 'usd')) }} {{ number_format((float) ($subscription->amount_paid ?? $subscription->plan?->price ?? 0), 2) }} <small>/ {{ $subscription->plan?->duration }} {{ \Illuminate\Support\Str::plural(rtrim($subscription->plan?->duration_type ?? 'month', 's'), (int) ($subscription->plan?->duration ?? 1)) }}</small></strong></div>
             <div class="current-plan-bottom"><span>Access until<strong>{{ $subscription->end_date?->format('F j, Y') ?? 'No expiry date' }}</strong></span><div class="current-plan-actions"><a class="btn btn-light" href="#memberships">Manage plan</a>@if($trialEnrollment && !$trialAnnualPaid && $trialEnrollment->stripe_subscription_id && !$trialEnrollment->cancel_requested && in_array($trialEnrollment->status, ['trialing', 'active', 'past_due']))<form method="POST" action="{{ route('user.trial.cancel') }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel Plan</button></form>@endif</div></div>
         @else
-            <div class="current-plan-main"><div><h2>No active subscription</h2><p>Choose a magazine plan to get started.</p></div></div>
+            <div class="current-plan-main"><div><h2>No subscription yet</h2><p>Choose a magazine plan to get started.</p></div></div>
             <div class="current-plan-bottom"><span>Explore available plans<strong>Digital and print options</strong></span><a class="btn btn-light" href="#memberships">Choose a plan</a></div>
+        @endif
+        @if(auth()->user()->hasActiveDigitalSubscription())
+            <div class="current-plan-actions mt-3"><a class="btn btn-light" href="{{ route('home') }}#read-magazines">Read Magazines / Articles</a></div>
         @endif
         @if($paidTrialUpgrade ?? false)
             @if($paidTrialUpgrade->status === 'paid')
@@ -39,28 +42,28 @@
             @endif
         @elseif($annualMagazineUpgrade ?? false)
             @if($annualMagazineUpgrade->status === 'paid')
-                <p class="mt-3">Your annual Print + Digital upgrade payment was received. Your plan change is being finalized.</p>
+                <p class="mt-3">Your annual upgrade payment was received. Your plan change is being finalized.</p>
             @else
-                <p class="mt-3">Your annual Print + Digital upgrade is awaiting confirmation or payment. The quoted difference is {{ strtoupper($annualMagazineUpgrade->currency) }} {{ number_format($annualMagazineUpgrade->amount_minor / 100, 2) }}.</p>
-                <a class="btn btn-light" href="#package-{{ $annualMagazineUpgrade->plan_id }}-both">Review upgrade</a>
+                <p class="mt-3">Your annual upgrade is awaiting confirmation or payment. The quoted difference is {{ strtoupper($annualMagazineUpgrade->currency) }} {{ number_format($annualMagazineUpgrade->amount_minor / 100, 2) }}.</p>
+                <a class="btn btn-light" href="{{ route('user.magazine.annual-upgrade.review', $annualMagazineUpgrade) }}">Review upgrade</a>
                 <form class="mt-2" method="POST" action="{{ route('user.magazine.annual-upgrade.cancel', $annualMagazineUpgrade) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel pending upgrade</button></form>
             @endif
         @elseif($prepaidMagazineChange ?? false)
             @if($prepaidMagazineChange->status === 'pending')
-                <p class="mt-3">Annual Print + Digital checkout is pending. Your annual plan will begin {{ $prepaidMagazineChange->starts_at->format('F j, Y') }} after payment is complete.</p>
-                <a href="#package-{{ $prepaidMagazineChange->target_plan_id }}-both" class="btn btn-light">Continue annual checkout</a>
+                <p class="mt-3">Your plan checkout is pending. Your new plan will begin {{ $prepaidMagazineChange->starts_at->format('F j, Y') }} after payment is complete.</p>
+                <a href="#package-{{ $prepaidMagazineChange->target_plan_id }}-{{ $prepaidMagazineChange->target_delivery_type ?? 'both' }}" class="btn btn-light">Continue checkout</a>
                 <form class="mt-2" method="POST" action="{{ route('user.magazine.prepaid.cancel', $prepaidMagazineChange) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel pending checkout</button></form>
             @elseif($prepaidMagazineChange->status === 'paid')
-                <p class="mt-3">Annual Print + Digital payment received. Your change for {{ $prepaidMagazineChange->starts_at->format('F j, Y') }} is being finalized.</p>
+                <p class="mt-3">Payment received. Your plan change for {{ $prepaidMagazineChange->starts_at->format('F j, Y') }} is being finalized.</p>
                 @if($prepaidMagazineTarget && !$prepaidMagazineTarget->cancel_requested)
                     <form method="POST" action="{{ route('user.magazine-subscription.cancel', $prepaidMagazineTarget) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel annual renewal</button></form>
                 @endif
             @else
-                <p class="mt-3">Annual Print + Digital is paid and begins {{ $prepaidMagazineChange->starts_at->format('F j, Y') }}. Your paid year ends {{ $prepaidMagazineChange->ends_at->format('F j, Y') }}.</p>
+                <p class="mt-3">Your new plan is paid and begins {{ $prepaidMagazineChange->starts_at->format('F j, Y') }}. Your paid period ends {{ $prepaidMagazineChange->ends_at->format('F j, Y') }}.</p>
                 @if($prepaidMagazineTarget && !$prepaidMagazineTarget->cancel_requested)
                     <form method="POST" action="{{ route('user.magazine-subscription.cancel', $prepaidMagazineTarget) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel annual renewal</button></form>
                 @elseif($prepaidMagazineTarget)
-                    <p>Annual renewal is canceled. Your paid year will remain available.</p>
+                    <p>Renewal is canceled. Your paid period will remain available.</p>
                 @endif
             @endif
         @elseif($scheduledFoundersChange ?? false)
@@ -75,23 +78,23 @@
             @endif
         @elseif($prepaidFoundersChange ?? false)
             @if($prepaidFoundersChange->status === 'pending')
-                <p class="mt-3">Annual Founders Circle checkout is pending for {{ $prepaidFoundersChange->starts_at->format('F j, Y') }}. No plan change is confirmed until payment is complete.</p>
-                <a href="#founders-year" class="btn btn-light">Continue annual checkout</a>
+                <p class="mt-3">Founders Circle checkout is pending for {{ $prepaidFoundersChange->starts_at->format('F j, Y') }}. No plan change is confirmed until payment is complete.</p>
+                <a href="#founders-{{ $prepaidFoundersChange->target_interval ?? 'year' }}" class="btn btn-light">Continue checkout</a>
                 <form class="mt-2" method="POST" action="{{ route('user.founders.prepaid.cancel', $prepaidFoundersChange) }}">@csrf
                     <button class="btn btn-outline-light" type="submit">Cancel pending checkout</button>
                 </form>
             @else
                 @if($prepaidFoundersChange->status === 'paid')
-                    <p class="mt-3">Annual Founders Circle payment received. Your change for {{ $prepaidFoundersChange->starts_at->format('F j, Y') }} is being finalized; your current plan's renewal has not yet been confirmed as canceled.</p>
+                    <p class="mt-3">Founders Circle payment received. Your change for {{ $prepaidFoundersChange->starts_at->format('F j, Y') }} is being finalized; your current plan's renewal has not yet been confirmed as canceled.</p>
                 @else
-                <p class="mt-3">Annual Founders Circle is paid and begins {{ $prepaidFoundersChange->starts_at->format('F j, Y') }}. Your paid year ends {{ $prepaidFoundersChange->ends_at->format('F j, Y') }}.</p>
+                <p class="mt-3">Founders Circle is paid and begins {{ $prepaidFoundersChange->starts_at->format('F j, Y') }}. Your paid period ends {{ $prepaidFoundersChange->ends_at->format('F j, Y') }}.</p>
                 @endif
                 @if($prepaidFoundersTarget && !$prepaidFoundersTarget->cancel_requested)
                     <form method="POST" action="{{ route('user.founders.cancel', $prepaidFoundersTarget) }}">@csrf
                         <button class="btn btn-outline-light" type="submit">Cancel Founders Circle renewal</button>
                     </form>
                 @elseif($prepaidFoundersTarget)
-                    <p>Founders Circle renewal is canceled. Your paid year will remain available.</p>
+                    <p>Founders Circle renewal is canceled. Your paid period will remain available.</p>
                 @endif
             @endif
         @elseif($canScheduleFoundersChange ?? false)
@@ -100,7 +103,7 @@
     </article>
     <article class="payment-method-card">
         <h2>Billing history</h2>
-        <p>View your payments and receipts.</p>
+        <p>View your previous payments, transaction details and receipts.</p>
         <a href="{{ route('user.payment-history') }}" class="btn btn-outline-dark">View payment history</a>
     </article>
 </div>

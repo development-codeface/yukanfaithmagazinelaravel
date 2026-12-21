@@ -237,8 +237,3 @@ display: inline-flex;
     text-decoration: none;
     transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
-
-
-.container {
-    max-width: 1440px;
-}

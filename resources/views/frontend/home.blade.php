@@ -69,6 +69,7 @@
                 <div class="p-5 text-white"
                      style="background-color: #243f63;">
 
+                        @if($latestIssue->date_label)<p class="magazine-date-label">{{ $latestIssue->date_label }}</p>@endif
                         <h3 class="feature-title">
                             {{ $latestIssue->title }}
                         </h3>
@@ -106,6 +107,7 @@
                     <article class="past-magazine-card h-100">
                         <img src="{{ asset($article->article_featured_image_url ?: $article->featured_image_url ?: 'images/mag.jpg') }}" alt="{{ $article->title }}">
                         <div class="past-magazine-card-body">
+                            @if($article->date_label)<p class="magazine-date-label">{{ $article->date_label }}</p>@endif
                             <h5>{{ $article->title }}</h5>
                             @include('partials.home-magazine-actions', ['article' => $article])
                         </div>
@@ -116,7 +118,7 @@
     </div>
 </section>
 @endif
-<section class="past-magazines-section">
+<section class="past-magazines-section" id="read-magazines">
 <div class="container">
 
     <div class="past-magazines-heading text-center">
@@ -139,6 +141,7 @@
                                      alt="{{ $issue->title }}">
 
                                 <div class="past-magazine-card-body">
+                                    @if($issue->date_label)<p class="magazine-date-label">{{ $issue->date_label }}</p>@endif
                                     <h5>{{ $issue->title }}</h5>
 
                                     @if($issue->homepageArticle && $issue->homepageArticle->status === 'published')
@@ -441,7 +444,7 @@ letter-spacing: -.2px;
         /* min-height: 70px; */
         margin: 0 0 15px;
         color: #000000;
-        font-size: 22px;
+        font-size: 20px;
 letter-spacing: -.2px;
         font-weight: 500;
         line-height: 1.35;
@@ -473,6 +476,7 @@ text-transform: uppercase;
         font-weight: 600;
         line-height: 1.35;
         text-align: center;
+        letter-spacing: .5px;
         text-decoration: none;
         transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
     }

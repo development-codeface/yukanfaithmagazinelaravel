@@ -10,54 +10,60 @@ use App\Models\ScheduledMembershipChange;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
-/** Full annual payment now, Print + Digital access after the paid monthly period. */
+/** Pay for a new magazine plan now; begin it after the paid monthly period. */
 class PrepaidMagazineChangeService
 {
     public function __construct(private TrialBillingService $stripe) {}
 
-    public function start(User $user, RecurringEnrollment $source, int $targetPlanId, int $consentedAmount, array $address = []): PrepaidMagazineChange
+    public function start(User $user, RecurringEnrollment $source, int $targetPlanId, int $consentedAmount, array $address = [], string $deliveryType = 'both'): PrepaidMagazineChange
     {
-        return DB::transaction(function () use ($user, $source, $targetPlanId, $consentedAmount, $address) {
+        return DB::transaction(function () use ($user, $source, $targetPlanId, $consentedAmount, $address, $deliveryType) {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $source = RecurringEnrollment::lockForUpdate()->findOrFail($source->id);
             abort_unless((int) $source->user_id === (int) $user->id, 403);
-            $address = $address ?: $source->delivery_address;
+            $address = $deliveryType === 'both' ? ($address ?: $source->delivery_address) : [];
             $target = Plan::findOrFail($targetPlanId);
-            $sourcePlan = $source->plan;
-            $annualPrice = (int) round((float) $target->both_price * 100);
+            abort_unless(in_array($deliveryType, ['digital', 'both'], true), 422);
+            $price = $target->getAttribute($deliveryType.'_price');
+            $targetInterval = ($target->duration_type === 'months' && (int) $target->duration === 1) ? 'month' : 'year';
+            $amount = (int) round((float) $price * 100);
             abort_unless($target->status && !$target->isTrial()
-                && $target->both_price !== null && $annualPrice > 0 && $annualPrice === $consentedAmount
+                && $price !== null && $amount > 0 && $amount === $consentedAmount
                 && (($target->duration_type === 'years' && (int) $target->duration === 1)
-                    || ($target->duration_type === 'months' && (int) $target->duration === 12))
-                && $sourcePlan && $sourcePlan->offering_key && $sourcePlan->offering_key === $target->offering_key,
-                422, 'The annual Print + Digital plan is unavailable or its price changed.');
-            abort_unless($source->kind === 'magazine' && $source->interval === 'month'
-                && strtolower($source->currency) === 'usd' && $source->delivery_type === 'both'
-                && !empty($address)
-                && in_array($source->status, ['active', 'past_due', 'canceled'], true)
-                && $source->stripe_subscription_id && $source->period_ends_at?->gt(now()->addMinutes(35))
-                && RecurringPayment::where('recurring_enrollment_id', $source->id)->where('amount_minor', '>', 0)->exists(), 422, 'A paid monthly Print + Digital subscription is required.');
+                    || ($target->duration_type === 'months' && in_array((int) $target->duration, [1, 12], true)))
+                && ($deliveryType !== 'both' || !empty($address)),
+                422, 'The selected plan or delivery address is unavailable, or the price changed.');
+            abort_unless(in_array($source->kind, ['magazine', 'founders'], true) && $source->interval === 'month'
+                && strtolower($source->currency) === 'usd'
+                && in_array($source->status, ['active', 'past_due', 'canceled', 'prepaid'], true)
+                && ($source->stripe_subscription_id || $source->stripe_schedule_id) && $source->period_ends_at?->gt(now()->addMinutes(35))
+                && (!$source->starts_at || $source->starts_at->lte(now()))
+                && RecurringPayment::where('recurring_enrollment_id', $source->id)->where('amount_minor', '>', 0)->exists(), 422, 'A paid monthly subscription is required.');
+            abort_if($source->kind === 'magazine' && $source->interval === $targetInterval
+                && (int) $source->plan_id === $targetPlanId && $source->delivery_type === $deliveryType, 422, 'This is already your current plan.');
             abort_if(ScheduledMembershipChange::where('source_enrollment_id', $source->id)->whereIn('status', ['pending', 'scheduled', 'canceling'])->exists(), 422, 'A plan change is already in progress.');
             $existing = PrepaidMagazineChange::where('source_enrollment_id', $source->id)->first();
             abort_if(\App\Models\PrepaidFoundersChange::where('source_enrollment_id', $source->id)->whereIn('status', ['pending', 'paid', 'scheduled'])->exists(), 422, 'A plan change is already in progress.');
             if ($existing) {
                 if ($existing->status === 'canceled' && !$existing->target_enrollment_id && !$existing->payment_intent_id) {
                     $start = CarbonImmutable::instance($source->period_ends_at);
-                    $existing->update(['status' => 'pending', 'target_plan_id' => $targetPlanId, 'delivery_address' => $address, 'amount_minor' => $consentedAmount, 'currency' => $source->currency,
-                        'starts_at' => $start, 'ends_at' => $start->addYearNoOverflow(), 'customer_id' => null]);
+                    $existing->update(['status' => 'pending', 'target_plan_id' => $targetPlanId, 'target_delivery_type' => $deliveryType, 'target_interval' => $targetInterval, 'delivery_address' => $address, 'amount_minor' => $consentedAmount, 'currency' => $source->currency,
+                        'starts_at' => $start, 'ends_at' => $targetInterval === 'year' ? $start->addYearNoOverflow() : $start->addMonthNoOverflow(), 'customer_id' => null]);
                     return $existing;
                 }
                 abort_unless($existing->status === 'pending' && (int) $existing->target_plan_id === $targetPlanId && $existing->amount_minor === $consentedAmount
-                    && $existing->delivery_address === $address
+                    && $existing->delivery_address === $address && $existing->target_delivery_type === $deliveryType && $existing->target_interval === $targetInterval
                     && $existing->starts_at->equalTo($source->period_ends_at), 422, 'A plan change is already in progress.');
                 return $existing;
             }
             $start = CarbonImmutable::instance($source->period_ends_at);
             return PrepaidMagazineChange::create([
-                'user_id' => $user->id, 'source_enrollment_id' => $source->id, 'target_plan_id' => $targetPlanId, 'delivery_address' => $address,
+                'user_id' => $user->id, 'source_enrollment_id' => $source->id, 'target_plan_id' => $targetPlanId, 'target_delivery_type' => $deliveryType, 'target_interval' => $targetInterval, 'delivery_address' => $address,
+                'stripe_idempotency_token' => (string) Str::uuid(),
                 'amount_minor' => $consentedAmount, 'currency' => $source->currency,
-                'starts_at' => $start, 'ends_at' => $start->addYearNoOverflow(),
+                'starts_at' => $start, 'ends_at' => $targetInterval === 'year' ? $start->addYearNoOverflow() : $start->addMonthNoOverflow(),
             ]);
         });
     }
@@ -78,7 +84,9 @@ class PrepaidMagazineChangeService
             $change->update(['checkout_session_id' => null, 'checkout_attempt' => $change->checkout_attempt + 1]);
         }
         abort_unless($source->period_ends_at?->equalTo($change->starts_at) && $change->starts_at->gt(now()->addMinutes(35)), 422, 'The current subscription has changed or is ending soon.');
-        $subscription = $this->stripe->stripe('GET', 'subscriptions/'.$source->stripe_subscription_id);
+        $subscription = $source->stripe_subscription_id
+            ? $this->stripe->stripe('GET', 'subscriptions/'.$source->stripe_subscription_id)
+            : $this->stripe->stripe('GET', 'subscription_schedules/'.$source->stripe_schedule_id);
         $customer = is_array($subscription['customer'] ?? null) ? ($subscription['customer']['id'] ?? '') : ($subscription['customer'] ?? '');
         abort_unless(str_starts_with($customer, 'cus_'), 422, 'Unable to find your payment account.');
         $metadata = ['purchase_type' => 'prepaid_magazine_change', 'change_id' => (string) $change->id,
@@ -91,8 +99,8 @@ class PrepaidMagazineChangeService
             'invoice_creation' => ['enabled' => 'true'],
             'payment_intent_data' => ['setup_future_usage' => 'off_session', 'metadata' => $metadata],
             'line_items' => [['quantity' => 1, 'price_data' => ['currency' => $change->currency,
-                'unit_amount' => $change->amount_minor, 'product_data' => ['name' => 'Print + Digital - first year']]]],
-        ], 'magazine-prepay-checkout-'.$change->id.'-'.$change->checkout_attempt);
+                'unit_amount' => $change->amount_minor, 'product_data' => ['name' => ($change->target_delivery_type === 'both' ? 'Print + Digital' : 'Digital').' - first '.$change->target_interval]]]],
+        ], 'magazine-prepay-checkout-'.($change->stripe_idempotency_token ?: $change->id).'-'.$change->checkout_attempt);
         abort_unless(str_starts_with($session['id'] ?? '', 'cs_') && !empty($session['url']), 502);
         $change->update(['checkout_session_id' => $session['id'], 'customer_id' => $customer]);
         return $session;
@@ -113,7 +121,7 @@ class PrepaidMagazineChangeService
                 abort_if(($session['status'] ?? '') === 'complete', 422, 'Payment is complete and is being processed. Refresh your account.');
                 if (($session['status'] ?? '') === 'open') {
                     $session = $this->stripe->stripe('POST', 'checkout/sessions/'.$change->checkout_session_id.'/expire', [],
-                        'magazine-prepay-expire-'.$change->id.'-'.$change->checkout_attempt);
+                        'magazine-prepay-expire-'.($change->stripe_idempotency_token ?: $change->id).'-'.$change->checkout_attempt);
                 }
                 abort_unless(($session['status'] ?? '') === 'expired', 422, 'Unable to close checkout. Please try again.');
             }
@@ -146,7 +154,7 @@ class PrepaidMagazineChangeService
             $locked = PrepaidMagazineChange::lockForUpdate()->findOrFail($change->id);
             if ($locked->status !== 'pending') return;
             $target = RecurringEnrollment::create([
-                'user_id' => $locked->user_id, 'kind' => 'magazine', 'plan_id' => $locked->target_plan_id, 'delivery_type' => 'both', 'delivery_address' => $locked->delivery_address, 'interval' => 'year',
+                'user_id' => $locked->user_id, 'kind' => 'magazine', 'plan_id' => $locked->target_plan_id, 'delivery_type' => $locked->target_delivery_type, 'delivery_address' => $locked->delivery_address, 'interval' => $locked->target_interval,
                 'amount_minor' => $locked->amount_minor, 'currency' => $locked->currency,
                 'status' => 'prepaid', 'starts_at' => $locked->starts_at, 'period_ends_at' => $locked->ends_at,
             ]);
@@ -173,18 +181,37 @@ class PrepaidMagazineChangeService
             'The previous renewal could not be confirmed before the transition. Please contact support about your payment.');
         // Stop the old renewal first. If the new schedule cannot be created,
         // retry finalization without leaving the old plan renewing in parallel.
-        app(MagazineRecurringService::class)->cancel($source);
+        app($source->kind === 'founders' ? FoundersCircleService::class : MagazineRecurringService::class)->cancel($source);
         $metadata = ['magazine_enrollment_id' => (string) $target->id, 'user_id' => (string) $target->user_id];
         $price = $this->stripe->stripe('POST', 'prices', [
             'currency' => $change->currency, 'unit_amount' => $change->amount_minor,
-            'recurring' => ['interval' => 'year'], 'product_data' => ['name' => 'Print + Digital - annual renewal'],
-        ], 'magazine-prepay-price-'.$change->id);
+            'recurring' => ['interval' => $change->target_interval], 'product_data' => ['name' => ($change->target_delivery_type === 'both' ? 'Print + Digital' : 'Digital').' - renewal'],
+        ], 'magazine-prepay-price-'.($change->stripe_idempotency_token ?: $change->id));
         abort_unless(str_starts_with($price['id'] ?? '', 'price_'), 502);
+        $phases = [['items' => [['price' => $price['id'], 'quantity' => 1]], 'iterations' => 1, 'metadata' => $metadata]];
+        $start = CarbonImmutable::instance($change->starts_at);
+        $firstRenewal = CarbonImmutable::instance($change->ends_at);
+        if ($change->target_interval === 'month' && $start->day !== $firstRenewal->day) {
+            // Bridge the short month so the next renewal returns to the
+            // original day, instead of remaining on February's last day.
+            $secondRenewal = $start->addMonthsNoOverflow(2);
+            $days = (int) (($secondRenewal->timestamp - $firstRenewal->timestamp) / 86400);
+            $bridge = $this->stripe->stripe('POST', 'prices', [
+                'currency' => $change->currency, 'unit_amount' => $change->amount_minor,
+                'recurring' => ['interval' => 'day', 'interval_count' => $days],
+                'product_data' => ['name' => 'Magazine monthly renewal'],
+            ], 'magazine-prepay-bridge-'.($change->stripe_idempotency_token ?: $change->id));
+            abort_unless(str_starts_with($bridge['id'] ?? '', 'price_'), 502);
+            $phases = [
+                ['items' => [['price' => $bridge['id'], 'quantity' => 1]], 'end_date' => $secondRenewal->timestamp, 'metadata' => $metadata],
+                ['items' => [['price' => $price['id'], 'quantity' => 1]], 'iterations' => 1, 'metadata' => $metadata],
+            ];
+        }
         $schedule = $this->stripe->stripe('POST', 'subscription_schedules', [
             'customer' => $change->customer_id, 'start_date' => $change->ends_at->timestamp, 'end_behavior' => 'release',
             'default_settings' => ['default_payment_method' => $change->payment_method_id], 'metadata' => $metadata,
-            'phases' => [['items' => [['price' => $price['id'], 'quantity' => 1]], 'iterations' => 1, 'metadata' => $metadata]],
-        ], 'magazine-prepay-schedule-'.$change->id);
+            'phases' => $phases,
+        ], 'magazine-prepay-schedule-'.($change->stripe_idempotency_token ?: $change->id));
         abort_unless(str_starts_with($schedule['id'] ?? '', 'sub_sched_') && ($schedule['status'] ?? '') === 'not_started', 502);
         $target->update(['stripe_schedule_id' => $schedule['id']]);
         // A previous attempt may have created the remote schedule before the

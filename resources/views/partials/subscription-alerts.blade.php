@@ -9,18 +9,24 @@
     </div>
 </dialog>
 <noscript>
+    @if(session('subscription_notice') === 'trial_started')<div class="alert alert-success" role="status"><strong>You’re All Set! <br>Free Trial Activated</strong><p>Your payment method has been successfully added, and your 7-day free trial has begun. Enjoy unlimited access to our magazines.</p><a href="{{ route('home') }}">Start reading</a></div>@endif
+    @if(session('subscription_notice') === 'upgraded')<div class="alert alert-success" role="status">Your subscription has been successfully updated. You can review your updated plan details in your account.</div>@endif
+    @if(session('subscription_notice') === 'canceled')<div class="alert alert-success" role="status">Your automatic renewal has been canceled. Thank you for being part of the YuKanFaith family. We hope to welcome you back soon.</div>@endif
     @if(session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="alert alert-danger" role="alert">{{ session('error') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 </noscript>
 <style>
-    .subscription-alert-dialog { width: min(90vw, 480px); border: 0; border-radius: 12px; padding: 0; color: #17243a; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+    .subscription-alert-dialog { width: min(90vw, 480px); border: 0; border-radius: 0px; padding: 0; color: #17243a; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
     .subscription-alert-dialog::backdrop { background: rgba(12, 23, 38, .65); }
     .subscription-alert-content { padding: 30px; }
-    .subscription-alert-content h2 { font-size: 23px; font-weight: 700; margin: 0 0 14px; }
-    .subscription-alert-content p { margin: 0 0 10px; line-height: 1.5; overflow-wrap: anywhere; }
+    .subscription-alert-content h2 { font-size: 25px;     width: 71%; font-weight: 600; margin: 0 0 10px; }
+    .subscription-alert-content p { margin: 0 0 10px;     font-size: 15px;
+    width: 85%;line-height: 1.5; overflow-wrap: anywhere; }
     .subscription-alert-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
-    .subscription-alert-actions button { border-radius: 5px; padding: 10px 18px; font-weight: 600; cursor: pointer; }
+    .subscription-alert-actions button { border-radius: 0px; padding: 10px 18px; font-weight: 600; cursor: pointer; text-transform: uppercase;
+    font-size: 14px;
+    letter-spacing: .5px;}
     .subscription-alert-primary { background: #213f61; border: 1px solid #213f61; color: #fff; }
     .subscription-alert-secondary { background: #fff; border: 1px solid #8191a0; color: #213f61; }
     .subscription-alert-secondary[hidden] { display: none; }
@@ -35,10 +41,12 @@
     const approved = new WeakSet();
     const flashSuccess = @json(session('success'));
     const flashError = @json(session('error'));
+    const subscriptionNotice = @json(session('subscription_notice'));
+    const readingUrl = @json(route('home'));
     const validationErrors = @json($errors->all());
     let onConfirm = null;
 
-    function showPopup(heading, messages, confirmation, callback) {
+    function showPopup(heading, messages, confirmation, callback, confirmLabel = null, cancelLabel = null) {
         if (typeof dialog.showModal !== 'function') {
             const text = messages.join('\n');
             if (confirmation ? window.confirm(text) : (window.alert(text), false)) callback?.();
@@ -48,7 +56,8 @@
         message.replaceChildren();
         messages.forEach(text => { const line = document.createElement('p'); line.textContent = text; message.appendChild(line); });
         cancel.hidden = !confirmation;
-        confirm.textContent = confirmation ? 'Confirm' : 'OK';
+        confirm.textContent = confirmLabel || (confirmation ? 'Confirm' : 'OK');
+        cancel.textContent = cancelLabel || 'Cancel';
         onConfirm = callback || null;
         dialog.showModal();
         (confirmation ? cancel : confirm).focus();
@@ -68,16 +77,26 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         const submitter = event.submitter;
-        showPopup(isCancel ? 'Confirm cancellation' : 'Confirm plan change', [isCancel
-            ? 'Do you want to cancel this plan or scheduled change? Check the dates shown on your account.'
-            : 'Do you want to continue with this plan change? Please review the price and billing dates shown.'], true, () => {
+        const isPlanCancellation = /\/(?:magazine-subscription|founders-circle)\/[^/]+\/cancel$/.test(path);
+        showPopup(isPlanCancellation ? 'Confirm Cancellation' : (isCancel ? 'Confirm cancellation' : 'Confirm Plan Upgrade'), [isPlanCancellation
+            ? 'Are you sure you want to cancel your subscription? Your subscription will no longer renew automatically.'
+            : (isCancel ? 'Do you want to cancel this plan or scheduled change? Check the dates shown on your account.'
+                : 'Are you sure you want to upgrade your subscription? Your new plan benefits and updated billing terms will apply once the upgrade takes effect.')], true, () => {
                 approved.add(form);
                 if (submitter && submitter.form === form) form.requestSubmit(submitter);
                 else form.requestSubmit();
-            });
+            }, isPlanCancellation ? 'Confirm Cancellation' : (isCancel ? 'Confirm' : 'Confirm Upgrade'),
+            isPlanCancellation ? 'Keep My Subscription' : (isCancel ? 'Keep current plan' : 'Keep Current Plan'));
     }, true);
 
     const messages = [flashError, ...validationErrors, flashSuccess].filter(Boolean);
     if (messages.length) showPopup(flashError || validationErrors.length ? 'Please check' : 'Success', messages, false);
+    else if (subscriptionNotice === 'trial_started') showPopup('You’re All Set ! Free Trial Activated',
+        ['Your payment method has been successfully added, and your 7-day free trial has begun. Enjoy unlimited access to our magazines.'],
+        false, () => { window.location.href = readingUrl; }, 'START READING');
+    else if (subscriptionNotice === 'upgraded') showPopup('You’re All Set! Subscription Updated',
+        ['Your subscription has been successfully updated. You can review your updated plan details in your account.'], false);
+    else if (subscriptionNotice === 'canceled') showPopup('We’ll Miss You!',
+        ['Your automatic renewal has been canceled. Thank you for being part of the YuKanFaith family. We hope to welcome you back soon.'], false);
 })();
 </script>

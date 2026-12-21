@@ -20,6 +20,7 @@ class ArticleResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
+            'display_date' => $this->resource->date_label,
             'is_featured' => $this->is_featured,
             'summary' => $this->summary,
             'content' => $canRead ? $this->content : null,
