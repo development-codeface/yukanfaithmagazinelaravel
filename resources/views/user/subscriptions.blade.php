@@ -235,7 +235,7 @@
                                                                     @csrf
                                                                     <input type="hidden" name="interval" value="{{ $interval }}">
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic renewal on {{ $foundersTrialRenewal->format('d M Y') }}, then every {{ $interval }} until I cancel.</label>
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} today and authorize automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ $foundersTrialRenewal->format('F j, Y') }}, until I cancel my subscription.</label>
                                                                     <button class="btn btn-dark" type="submit">Upgrade</button>
                                                                 </form>
                                                             @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
@@ -285,7 +285,7 @@
                                                                         value="{{ $foundersSetting->annual_amount_minor }}">
                                                                     <label class="d-block mb-3"><input type="checkbox"
                                                                             name="accept_recurring" value="1" required>
-                                                                        @if($trialEligible) I agree to be charged USD {{ number_format($amount / 100, 2) }} after the seven-day trial, then every {{ $interval }} from my signup date until I cancel. The trial is included in the first billing period.
+                                                                        @if($trialEligible) I agree to pay USD {{ number_format($amount / 100, 2) }} after my seven-day free trial and authorize automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($interval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. The trial is included in the first billing period.
                                                                         @else I agree to pay USD {{ number_format($amount / 100, 2) }} today and authorize automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($interval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. @endif</label>
                                                                     <button class="btn btn-dark" type="submit">{{ $interval === 'year' ? 'Get annually' : 'Get monthly' }}</button>
                                                                 </form>
