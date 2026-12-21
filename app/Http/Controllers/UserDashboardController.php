@@ -43,24 +43,25 @@ class UserDashboardController extends Controller
                 ->orderByRaw('CASE WHEN starts_at IS NOT NULL AND starts_at > ? THEN 1 ELSE 0 END', [now()])
                 ->latest()->first()
             : null;
+        $changeSource = $magazineEnrollment ?: $foundersEnrollment;
         $scheduledFoundersChange = $magazineEnrollment && \Illuminate\Support\Facades\Schema::hasTable('scheduled_membership_changes')
             ? \App\Models\ScheduledMembershipChange::with('target')->where('source_enrollment_id', $magazineEnrollment->id)
                 ->whereIn('status', ['pending', 'scheduled', 'canceling'])->latest()->first()
             : null;
-        $prepaidFoundersChange = $magazineEnrollment && \Illuminate\Support\Facades\Schema::hasTable('prepaid_founders_changes')
-            ? \App\Models\PrepaidFoundersChange::where('source_enrollment_id', $magazineEnrollment->id)
+        $prepaidFoundersChange = $changeSource && \Illuminate\Support\Facades\Schema::hasTable('prepaid_founders_changes')
+            ? \App\Models\PrepaidFoundersChange::where('source_enrollment_id', $changeSource->id)
                 ->whereIn('status', ['pending', 'paid', 'scheduled'])->latest()->first()
             : null;
         $prepaidFoundersTarget = $prepaidFoundersChange?->target_enrollment_id
             ? \App\Models\RecurringEnrollment::find($prepaidFoundersChange->target_enrollment_id) : null;
-        $prepaidMagazineChange = $magazineEnrollment && \Illuminate\Support\Facades\Schema::hasTable('prepaid_magazine_changes')
-            ? \App\Models\PrepaidMagazineChange::where('source_enrollment_id', $magazineEnrollment->id)
+        $prepaidMagazineChange = $changeSource && \Illuminate\Support\Facades\Schema::hasTable('prepaid_magazine_changes')
+            ? \App\Models\PrepaidMagazineChange::where('source_enrollment_id', $changeSource->id)
                 ->whereIn('status', ['pending', 'paid', 'scheduled'])->latest()->first()
             : null;
         $prepaidMagazineTarget = $prepaidMagazineChange?->target_enrollment_id
             ? \App\Models\RecurringEnrollment::find($prepaidMagazineChange->target_enrollment_id) : null;
-        $annualMagazineUpgrade = $magazineEnrollment && \Illuminate\Support\Facades\Schema::hasTable('annual_magazine_upgrades')
-            ? \App\Models\AnnualMagazineUpgrade::where('enrollment_id', $magazineEnrollment->id)
+        $annualMagazineUpgrade = $changeSource && \Illuminate\Support\Facades\Schema::hasTable('annual_magazine_upgrades')
+            ? \App\Models\AnnualMagazineUpgrade::where('enrollment_id', $changeSource->id)
                 ->whereIn('status', ['pending', 'paid'])->latest()->first() : null;
         $paidTrialUpgrade = $request->user() && \Illuminate\Support\Facades\Schema::hasTable('paid_trial_upgrades')
             ? \App\Models\PaidTrialUpgrade::where('user_id', $request->user()->id)

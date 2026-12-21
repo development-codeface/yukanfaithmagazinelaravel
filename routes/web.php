@@ -152,6 +152,7 @@ Route::middleware('auth')->prefix('user')->name('user.')->group(function () {
     Route::post('/magazine-subscription/prepaid/{change}/cancel', [\App\Http\Controllers\PrepaidMagazineChangeController::class, 'cancelPending'])->name('magazine.prepaid.cancel');
     Route::post('/magazine-subscription/{enrollment}/annual-upgrade', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'prepare'])->name('magazine.annual-upgrade.prepare');
     Route::post('/magazine-subscription/annual-upgrade/{upgrade}/checkout', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'checkout'])->name('magazine.annual-upgrade.checkout');
+    Route::get('/magazine-subscription/annual-upgrade/{upgrade}/review', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'review'])->name('magazine.annual-upgrade.review');
     Route::post('/magazine-subscription/annual-upgrade/{upgrade}/cancel', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'cancelPending'])->name('magazine.annual-upgrade.cancel');
     Route::get('/magazine-subscription/annual-upgrade/success', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'success'])->name('magazine.annual-upgrade.success');
     Route::post('/founders-circle/{enrollment}/cancel', [\App\Http\Controllers\FoundersCircleController::class, 'cancel'])->name('founders.cancel');

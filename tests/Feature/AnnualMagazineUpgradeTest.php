@@ -19,12 +19,14 @@ class AnnualMagazineUpgradeTest extends TestCase
         parent::setUp();
         $this->travelTo(\Carbon\Carbon::parse('2026-07-01 12:00:00', 'UTC'));
         Schema::create('users', function (Blueprint $t) { $t->id(); $t->string('name'); $t->string('email'); $t->string('password'); $t->softDeletes(); $t->timestamps(); });
-        Schema::create('plans', function (Blueprint $t) { $t->id(); $t->string('name'); $t->string('duration_type'); $t->integer('duration'); $t->decimal('both_price')->nullable(); $t->boolean('status'); $t->boolean('is_trial')->default(false); $t->timestamps(); });
+        Schema::create('plans', function (Blueprint $t) { $t->id(); $t->string('name'); $t->string('duration_type'); $t->integer('duration'); $t->decimal('both_price')->nullable(); $t->decimal('digital_price')->nullable(); $t->boolean('status'); $t->boolean('is_trial')->default(false); $t->timestamps(); });
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
         (require database_path('migrations/2026_12_17_000002_create_scheduled_membership_changes_table.php'))->up();
         (require database_path('migrations/2026_12_17_000003_create_prepaid_founders_changes_table.php'))->up();
         (require database_path('migrations/2026_12_17_000005_create_prepaid_magazine_changes_table.php'))->up();
         (require database_path('migrations/2026_12_18_000001_create_annual_magazine_upgrades_table.php'))->up();
+        (require database_path('migrations/2026_12_20_000002_generalize_annual_magazine_upgrades.php'))->up();
+        (require database_path('migrations/2026_12_16_000001_create_founders_circle_settings_table.php'))->up();
         config(['services.stripe.secret' => 'sk_test']);
     }
 
@@ -128,5 +130,118 @@ class AnnualMagazineUpgradeTest extends TestCase
         $service->cancelPending($user, $change);
         $this->assertSame('canceled', $change->fresh()->status);
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions/cs_recovered/expire'));
+    }
+
+    public function test_annual_founders_upgrade_preserves_a_canceled_renewal(): void
+    {
+        [$user, $plan, $source] = $this->fixture();
+        $source->update(['cancel_requested' => true]);
+        $service = app(AnnualMagazineUpgradeService::class);
+        $change = $service->prepare($user, $source, null, 14900, [], 'founders', 'digital');
+        $change->update(['status' => 'paid']);
+        Http::fake(function ($request) use ($source) {
+            if (str_ends_with($request->url(), '/prices')) return Http::response(['id' => 'price_founders']);
+            if ($request->method() === 'GET' && str_ends_with($request->url(), '/subscriptions/sub_annual')) return Http::response([
+                'id' => 'sub_annual', 'status' => 'active', 'cancel_at_period_end' => true,
+                'current_period_end' => $source->period_ends_at->timestamp, 'items' => ['data' => [['id' => 'si_old']]],
+            ]);
+            if ($request->method() === 'POST' && str_ends_with($request->url(), '/subscriptions/sub_annual')) return Http::response([
+                'id' => 'sub_annual', 'items' => ['data' => [['price' => 'price_founders']]],
+            ]);
+            return Http::response([], 500);
+        });
+        $service->process($change);
+        $this->assertSame('founders', $source->fresh()->kind);
+        $this->assertTrue($source->fresh()->cancel_requested);
+        $this->assertSame(14900, $source->fresh()->amount_minor);
+        Http::assertSent(fn ($r) => $r->method() === 'POST' && str_ends_with($r->url(), '/subscriptions/sub_annual')
+            && $r['metadata']['founders_enrollment_id'] === (string) $source->id && $r['metadata']['magazine_enrollment_id'] === ''
+            && !isset($r['cancel_at_period_end']) && !isset($r['cancel_at']) && $r['proration_behavior'] === 'none');
+    }
+
+    public function test_prepaid_annual_upgrade_changes_only_future_renewal_schedule(): void
+    {
+        [$user, $plan, $source] = $this->fixture();
+        $source->update(['kind' => 'founders', 'amount_minor' => 10000, 'status' => 'prepaid',
+            'stripe_subscription_id' => null, 'stripe_schedule_id' => 'sub_sched_future']);
+        $service = app(AnnualMagazineUpgradeService::class);
+        $change = $service->prepare($user, $source, $plan, 14500, ['line1' => 'Main'], 'magazine', 'both');
+        $change->update(['status' => 'paid']);
+        Http::fake(function ($request) use ($source) {
+            if (str_ends_with($request->url(), '/prices')) return Http::response(['id' => 'price_new']);
+            if ($request->method() === 'GET' && str_ends_with($request->url(), '/subscription_schedules/sub_sched_future')) return Http::response([
+                'id' => 'sub_sched_future', 'status' => 'not_started',
+                'phases' => [['start_date' => $source->period_ends_at->timestamp, 'items' => [['price' => 'price_old', 'quantity' => 1]]]],
+            ]);
+            if ($request->method() === 'POST' && str_ends_with($request->url(), '/subscription_schedules/sub_sched_future')) return Http::response([
+                'id' => 'sub_sched_future', 'phases' => [['items' => [['price' => 'price_new']]]],
+            ]);
+            return Http::response([], 500);
+        });
+        $service->process($change);
+        $this->assertSame('magazine', $source->fresh()->kind);
+        $this->assertSame('both', $source->fresh()->delivery_type);
+        $this->assertSame('prepaid', $source->fresh()->status);
+        Http::assertSent(fn ($r) => $r->method() === 'POST' && str_ends_with($r->url(), '/subscription_schedules/sub_sched_future')
+            && (int) $r['phases'][0]['start_date'] === $source->period_ends_at->timestamp
+            && $r['metadata']['magazine_enrollment_id'] === (string) $source->id && $r['metadata']['founders_enrollment_id'] === '');
+    }
+
+    public function test_annual_upgrade_rejects_cheaper_or_same_price(): void
+    {
+        [$user, $plan, $source] = $this->fixture();
+        $source->update(['kind' => 'founders', 'amount_minor' => 14900]);
+        try {
+            app(AnnualMagazineUpgradeService::class)->prepare($user, $source, $plan, 14500, ['line1' => 'Main'], 'magazine', 'both');
+            $this->fail('A cheaper annual plan is not an upgrade.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $this->assertSame(422, $e->getStatusCode());
+        }
+    }
+
+    public function test_canceled_renewal_with_active_schedule_is_rejected_before_payment(): void
+    {
+        [$user, $plan, $source] = $this->fixture();
+        $source->update(['stripe_schedule_id' => 'sub_sched_annual', 'cancel_requested' => true]);
+        $service = app(AnnualMagazineUpgradeService::class);
+        $change = $service->prepare($user, $source, $plan, 14500, ['line1' => 'Main']);
+        Http::fake(function ($request) use ($source) {
+            if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_annual')) return Http::response([
+                'id' => 'sub_sched_annual', 'status' => 'active', 'subscription' => 'sub_annual',
+                'current_phase' => ['start_date' => now()->subDays(20)->timestamp, 'end_date' => $source->period_ends_at->timestamp],
+            ]);
+            if (str_ends_with($request->url(), '/subscriptions/sub_annual')) return Http::response([
+                'id' => 'sub_annual', 'status' => 'active', 'cancel_at_period_end' => true, 'customer' => 'cus_source',
+            ]);
+            return Http::response([], 500);
+        });
+        try { $service->checkout($user, $change); $this->fail('Must not charge until Stripe state is consistent.'); }
+        catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) { $this->assertSame(422, $e->getStatusCode()); }
+        Http::assertNotSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions'));
+    }
+
+    public function test_checkout_for_canceled_annual_renewal_keeps_cancellation_and_uses_unique_retry_key(): void
+    {
+        [$user, $plan, $source] = $this->fixture();
+        $source->update(['cancel_requested' => true]);
+        $service = app(AnnualMagazineUpgradeService::class);
+        $change = $service->prepare($user, $source, null, 14900, [], 'founders', 'digital');
+        Http::fake(function ($request) use ($source) {
+            if ($request->method() === 'GET' && str_ends_with($request->url(), '/subscriptions/sub_annual')) return Http::response([
+                'id' => 'sub_annual', 'status' => 'active', 'cancel_at' => $source->period_ends_at->timestamp,
+                'customer' => 'cus_source', 'current_period_end' => $source->period_ends_at->timestamp,
+                'items' => ['data' => [['id' => 'si_old']]],
+            ]);
+            if ($request->method() === 'POST' && str_ends_with($request->url(), '/checkout/sessions')) return Http::response([
+                'id' => 'cs_test_upgrade', 'url' => 'https://checkout.example/test', 'status' => 'open',
+            ]);
+            return Http::response([], 500);
+        });
+        $session = $service->checkout($user, $change);
+        $this->assertSame('cs_test_upgrade', $session['id']);
+        $this->assertSame('digital', $source->fresh()->delivery_type);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkout/sessions')
+            && $r->header('Idempotency-Key')[0] === 'annual-upgrade-checkout-'.$change->idempotency_token
+            && $r['line_items'][0]['price_data']['unit_amount'] === $change->amount_minor);
     }
 }

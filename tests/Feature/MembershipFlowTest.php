@@ -15,6 +15,43 @@ use Tests\TestCase;
 
 class MembershipFlowTest extends TestCase
 {
+    public function test_founders_monthly_trial_displays_other_plan_upgrade_options(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $monthly = $this->plan();
+        $monthly->update(['offering_key' => 'digital-options', 'digital_price' => 4.99, 'both_price' => 24.17]);
+        $annual = Plan::create(['name' => 'Annual', 'offering_key' => 'annual-options', 'duration' => 1,
+            'duration_type' => 'years', 'price' => 49, 'digital_price' => 49, 'both_price' => 145, 'status' => 1]);
+        $source = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'month',
+            'amount_minor' => 1500, 'currency' => 'usd', 'status' => 'trialing', 'stripe_subscription_id' => 'sub_founders_trial',
+            'stripe_schedule_id' => 'sub_sched_founders_trial', 'starts_at' => now()->subDay(),
+            'trial_ends_at' => now()->addDays(6), 'period_ends_at' => now()->addDays(6)]);
+        $html = $this->actingAs($user)->get(route('user.subscriptions'))->assertOk()->getContent();
+        $this->assertStringContainsString(route('user.recurring-upgrade.trial', $source), $html);
+        $this->assertStringContainsString(route('user.founders.trial-change', $source), $html);
+        $this->assertStringContainsString('Upgrade Plan', $html);
+    }
+
+    public function test_canceled_paid_annual_founders_only_offers_higher_annual_targets(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $monthly = $this->plan();
+        $monthly->update(['offering_key' => 'monthly-choice', 'digital_price' => 4.99, 'both_price' => 24.17]);
+        $annual = Plan::create(['name' => 'Annual', 'offering_key' => 'annual-choice', 'duration' => 1,
+            'duration_type' => 'years', 'price' => 49, 'digital_price' => 49, 'both_price' => 200, 'status' => 1]);
+        $source = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'year',
+            'amount_minor' => 14900, 'currency' => 'usd', 'status' => 'active', 'cancel_requested' => true,
+            'stripe_subscription_id' => 'sub_founders_paid', 'starts_at' => now()->subDays(10), 'period_ends_at' => now()->addDays(355)]);
+        \App\Models\RecurringPayment::create(['recurring_enrollment_id' => $source->id, 'stripe_invoice_id' => 'in_founders_paid',
+            'amount_minor' => 14900, 'currency' => 'usd', 'paid_at' => now()->subDays(10)]);
+        $html = $this->actingAs($user)->get(route('user.subscriptions'))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, route('user.magazine.annual-upgrade.prepare', $source)));
+        $this->assertStringNotContainsString(route('user.magazine.prepaid.start', $source), $html);
+        $this->assertStringContainsString('Renewal canceled', $html);
+    }
+
     public function test_canceled_digital_trial_offers_paid_magazine_and_founders_checkout(): void
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
@@ -70,7 +107,7 @@ class MembershipFlowTest extends TestCase
         $response = $this->actingAs($user)->get(route('user.subscriptions'))->assertOk()->assertViewHas('canPrepayAnnualMagazine', true);
         $html = $response->getContent();
         $this->assertStringContainsString(route('user.magazine.prepaid.start', $source), $html);
-        $this->assertStringContainsString('Upgrade to annual', $html);
+        $this->assertStringContainsString('Upgrade plan', $html);
         $this->assertStringContainsString('name="consented_amount" value="14500"', $html);
         $this->assertStringContainsString('Pay the full annual price now', $html);
 
@@ -78,7 +115,7 @@ class MembershipFlowTest extends TestCase
             'target_plan_id' => $annual->id, 'delivery_address' => ['name' => 'Reader', 'line1' => '123 Main Street'], 'amount_minor' => 14500, 'currency' => 'usd', 'starts_at' => $end,
             'ends_at' => $end->copy()->addYear(), 'status' => 'pending']);
         $html = $this->get(route('user.subscriptions'))->assertOk()->assertViewHas('canPrepayAnnualMagazine', false)->getContent();
-        $this->assertStringContainsString('Continue annual checkout', $html);
+        $this->assertStringContainsString('Continue checkout', $html);
         $this->assertStringContainsString(route('user.magazine.prepaid.cancel', $change), $html);
 
         $source->update(['cancel_requested' => true]);
@@ -89,7 +126,7 @@ class MembershipFlowTest extends TestCase
         $change->update(['status' => 'scheduled', 'target_enrollment_id' => $target->id]);
         $response = $this->get(route('user.subscriptions'))->assertOk()->assertViewHas('magazineEnrollment', fn ($current) => $current->id === $source->id);
         $html = $response->getContent();
-        $this->assertStringContainsString('Annual Print + Digital is paid and begins', $html);
+        $this->assertStringContainsString('Your new plan is paid and begins', $html);
         $this->assertStringContainsString(route('user.magazine-subscription.cancel', $target), $html);
 
         $this->travelTo($end->copy()->addMinute());
@@ -119,7 +156,7 @@ class MembershipFlowTest extends TestCase
         $this->assertStringContainsString('Pay the full Founders Circle price now', $html);
         $source->update(['interval' => 'year']);
         $html = $this->get(route('user.subscriptions'))->assertOk()->getContent();
-        $this->assertStringNotContainsString(route('user.founders.trial-change', $source), $html);
+        $this->assertSame(1, substr_count($html, route('user.founders.trial-change', $source)));
     }
 
     public function test_paid_monthly_dashboard_offers_founders_changes_and_displays_scheduled_status(): void
@@ -140,10 +177,8 @@ class MembershipFlowTest extends TestCase
         config(['services.stripe.secret' => null]);
         $response = $this->actingAs($user)->get(route('user.subscriptions'))->assertOk()->assertViewHas('canScheduleFoundersChange', true);
         $html = $response->getContent();
-        $this->assertStringContainsString(route('user.membership.founders-upgrade'), $html);
         $this->assertStringContainsString(route('user.founders.prepaid.start', $source), $html);
-        $this->assertStringContainsString('Schedule Founders Circle', $html);
-        $this->assertStringContainsString('Continue to annual payment', $html);
+        $this->assertStringContainsString('Upgrade plan', $html);
         $this->assertStringContainsString('name="consented_amount" value="1500"', $html);
         $this->assertStringContainsString('name="consented_amount" value="14900"', $html);
 
@@ -166,7 +201,7 @@ class MembershipFlowTest extends TestCase
         $prepaid = \App\Models\PrepaidFoundersChange::create(['user_id' => $user->id, 'source_enrollment_id' => $source->id,
             'amount_minor' => 14900, 'currency' => 'usd', 'starts_at' => $end, 'ends_at' => $end->copy()->addYear(), 'status' => 'pending']);
         $html = $this->get(route('user.subscriptions'))->assertOk()->getContent();
-        $this->assertStringContainsString('Continue annual checkout', $html);
+        $this->assertStringContainsString('Continue checkout', $html);
         $this->assertStringContainsString(route('user.founders.prepaid.cancel', $prepaid), $html);
         $annualTarget = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'year',
             'amount_minor' => 14900, 'currency' => 'usd', 'status' => 'prepaid', 'starts_at' => $end, 'period_ends_at' => $end->copy()->addYear()]);
@@ -176,7 +211,7 @@ class MembershipFlowTest extends TestCase
         $this->assertStringContainsString('is being finalized', $html);
         $prepaid->update(['status' => 'scheduled']);
         $html = $this->get(route('user.subscriptions'))->assertOk()->getContent();
-        $this->assertStringContainsString('Annual Founders Circle is paid and begins', $html);
+        $this->assertStringContainsString('Founders Circle is paid and begins', $html);
         $this->assertStringContainsString(route('user.founders.cancel', $annualTarget), $html);
     }
 
@@ -953,7 +988,7 @@ class MembershipFlowTest extends TestCase
         $this->assertFalse($user->hasActiveDigitalSubscription());
     }
 
-    public function test_founders_trial_cancellation_keeps_access_for_trial_and_stops_other_plan_checkout(): void
+    public function test_founders_trial_cancellation_keeps_access_and_allows_paid_checkout(): void
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
         $user = $this->user(); $plan = $this->plan();
@@ -961,11 +996,12 @@ class MembershipFlowTest extends TestCase
         \Illuminate\Support\Facades\Http::fake(function ($request) {
             if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_trial')) return \Illuminate\Support\Facades\Http::response(['status' => 'active']);
             if (str_ends_with($request->url(), '/subscription_schedules/sub_sched_trial/cancel')) return \Illuminate\Support\Facades\Http::response(['status' => 'canceled']);
+            if (str_ends_with($request->url(), '/checkout/sessions')) return \Illuminate\Support\Facades\Http::response(['id' => 'cs_new', 'url' => 'https://checkout.stripe.test/new', 'mode' => 'subscription']);
             throw new \RuntimeException('Unexpected Stripe request');
         });
         $this->actingAs($user)->post(route('user.founders.cancel', $e))->assertRedirect(route('user.subscriptions'));
         $this->assertTrue($user->hasActiveDigitalSubscription());
-        $this->post(route('user.subscribe', $plan), ['delivery_type' => 'digital', 'accept_recurring_billing' => '1'])->assertUnprocessable();
+        $this->post(route('user.subscribe', $plan), ['delivery_type' => 'digital', 'accept_recurring_billing' => '1'])->assertRedirect('https://checkout.stripe.test/new');
         $this->travel(8)->days();
         $this->assertFalse($user->hasActiveDigitalSubscription());
     }

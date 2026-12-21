@@ -25,7 +25,7 @@ class PaidTrialUpgradeService
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $source = RecurringEnrollment::lockForUpdate()->findOrFail($source->id);
             abort_unless((int) $source->user_id === (int) $user->id, 403);
-            abort_unless($source->kind === 'magazine' && $source->status === 'trialing' && !$source->cancel_requested
+            abort_unless(in_array($source->kind, ['magazine', 'founders'], true) && $source->status === 'trialing' && !$source->cancel_requested
                 && $source->starts_at && $source->trial_ends_at?->gt(now()->addMinutes(95))
                 && $source->stripe_schedule_id && $source->stripe_subscription_id && strtolower($source->currency) === 'usd'
                 && !RecurringPayment::where('recurring_enrollment_id', $source->id)->where('amount_minor', '>', 0)->exists(), 422,
@@ -34,7 +34,7 @@ class PaidTrialUpgradeService
             if ($kind === 'founders') {
                 $setting = FoundersCircleSetting::find(1);
                 $price = $interval === 'month' ? $setting?->monthly_amount_minor : $setting?->annual_amount_minor;
-                abort_unless($source->interval === 'month' && $setting?->is_active && $price > 0 && (int) $price === $amount, 422, 'This Founders Circle price or upgrade is unavailable.');
+                abort_unless($setting?->is_active && $price > 0 && (int) $price === $amount, 422, 'This Founders Circle price or upgrade is unavailable.');
                 $plan = null; $type = null; $address = [];
             } else {
                 $price = $plan?->prices()[$type] ?? null;
@@ -46,11 +46,13 @@ class PaidTrialUpgradeService
                 };
                 abort_unless($plan && $plan->status && !$plan->isTrial() && in_array($type, ['digital', 'both'], true)
                     && $targetInterval === $interval && $price !== null && (int) round((float) $price * 100) === $amount && $amount > 0, 422, 'This plan or price is unavailable.');
-                $eligible = ($source->interval === 'month' && (($source->delivery_type === 'digital' && ($interval === 'year' || ($type === 'both' && $amount > $source->amount_minor)))
-                    || ($source->delivery_type === 'both' && $type === 'both' && $interval === 'year')))
-                    || ($source->interval === 'year' && $source->delivery_type === 'digital' && $interval === 'year' && $type === 'both' && $amount > $source->amount_minor);
-                abort_unless($eligible && ($type !== 'both' || $address), 422, 'Choose an eligible upgrade and provide a delivery address.');
+                abort_unless($type !== 'both' || $address, 422, 'Provide a print delivery address.');
             }
+            $samePlan = $source->kind === $kind && ($kind === 'founders' || $source->delivery_type === $type);
+            $eligible = !($samePlan && $source->interval === $interval)
+                && ($source->interval === 'month'
+                    || ($source->interval === 'year' && $interval === 'year' && $amount > $source->amount_minor));
+            abort_unless($eligible, 422, 'Choose a different eligible plan. Annual plans can only change to a higher-priced annual plan.');
             abort_if(\App\Models\RecurringTrialChange::where('recurring_enrollment_id', $source->id)->where('status', 'pending')->exists()
                 || \App\Models\FoundersTrialChange::where('recurring_enrollment_id', $source->id)->where('status', 'pending')->exists(), 422, 'Another plan change is in progress.');
             $existing = PaidTrialUpgrade::where('source_enrollment_id', $source->id)->whereIn('status', ['guarding', 'pending', 'paid'])->first();

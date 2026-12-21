@@ -2,36 +2,22 @@
 @section('title', 'Subscriptions & Magazines')
 @section('content')
     @php
-        $canChangeTrialToFounders = isset($magazineEnrollment) && !$paidTrialUpgrade && !$foundersEnrollment && !$subscription
-            && $foundersSetting?->is_active && \Illuminate\Support\Facades\Schema::hasTable('founders_trial_changes')
-            && $magazineEnrollment->status === 'trialing' && !$magazineEnrollment->cancel_requested
-            && $magazineEnrollment->interval === 'month' && in_array($magazineEnrollment->delivery_type, ['digital', 'both'], true)
-            && strtolower($magazineEnrollment->currency) === 'usd' && $magazineEnrollment->starts_at
-            && $magazineEnrollment->stripe_schedule_id && $magazineEnrollment->stripe_subscription_id
-            && $magazineEnrollment->trial_ends_at?->isFuture()
-            && !\App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->exists();
-        $hasTrialUpgradeTargets = isset($magazineEnrollment) && !$paidTrialUpgrade && $magazineEnrollment->status === 'trialing'
-            && !$magazineEnrollment->cancel_requested && $magazineEnrollment->stripe_schedule_id
-            && $magazineEnrollment->stripe_subscription_id && $magazineEnrollment->starts_at
-            && $magazineEnrollment->trial_ends_at?->isFuture()
-            && !\App\Models\RecurringPayment::where('recurring_enrollment_id', $magazineEnrollment->id)->where('amount_minor', '>', 0)->exists()
-            && in_array($magazineEnrollment->delivery_type, ['digital', 'both'], true)
-            && $plans->contains(function ($plan) use ($magazineEnrollment) {
-                if ($plan->isTrial() || (int) $plan->status !== 1 || (int) $plan->duration !== 1 || !in_array($plan->duration_type, ['months', 'years'])) {
-                    return false;
-                }
-                foreach ($plan->prices() as $type => $price) {
-                    if (($magazineEnrollment->interval === 'month' && $magazineEnrollment->delivery_type === 'digital' && in_array($type, ['digital', 'both'], true)
-                            && ($plan->duration_type === 'years' || ($type === 'both' && (int) round((float) $price * 100) > $magazineEnrollment->amount_minor)))
-                        || ($magazineEnrollment->interval === 'month' && $magazineEnrollment->delivery_type === 'both' && $type === 'both' && $plan->duration_type === 'years')
-                        || ($magazineEnrollment->interval === 'year' && $magazineEnrollment->delivery_type === 'digital'
-                            && $type === 'both' && $plan->duration_type === 'years' && (int) round((float) $price * 100) > $magazineEnrollment->amount_minor)) {
-                        return true;
-                    }
-                }
-                return false;
-            });
-        $hasTrialUpgradeTargets = $hasTrialUpgradeTargets || $canChangeTrialToFounders;
+        $upgradeSource = $magazineEnrollment ?: $foundersEnrollment;
+        $trialUpgradeAvailable = $upgradeSource && !$paidTrialUpgrade && !$subscription
+            && $upgradeSource->status === 'trialing' && !$upgradeSource->cancel_requested
+            && $upgradeSource->stripe_schedule_id && $upgradeSource->stripe_subscription_id && $upgradeSource->starts_at
+            && $upgradeSource->trial_ends_at?->gt(now()->addMinutes(95))
+            && strtolower($upgradeSource->currency) === 'usd'
+            && !\App\Models\RecurringPayment::where('recurring_enrollment_id', $upgradeSource->id)->where('amount_minor', '>', 0)->exists();
+        $hasTrialUpgradeTargets = (bool) $trialUpgradeAvailable;
+        $paidUpgradeAvailable = $upgradeSource && !$paidTrialUpgrade && !$subscription
+            && in_array($upgradeSource->status, ['active', 'past_due', 'canceled', 'prepaid'], true)
+            && (!$upgradeSource->starts_at || $upgradeSource->starts_at->lte(now()))
+            && $upgradeSource->period_ends_at?->gt(now()->addMinutes(35))
+            && ($upgradeSource->stripe_subscription_id || $upgradeSource->stripe_schedule_id
+                || ($upgradeSource->status === 'prepaid' && $upgradeSource->interval === 'year' && $upgradeSource->cancel_requested))
+            && strtolower($upgradeSource->currency) === 'usd'
+            && \App\Models\RecurringPayment::where('recurring_enrollment_id', $upgradeSource->id)->where('amount_minor', '>', 0)->exists();
     @endphp
     <div class="pricing-page">
         <div class="container">
@@ -191,6 +177,9 @@
                                                         $interval === 'month'
                                                             ? $foundersSetting->monthly_amount_minor
                                                             : $foundersSetting->annual_amount_minor;
+                                                    $canChangeTrialToFounders = $trialUpgradeAvailable && $amount > 0
+                                                        && !($upgradeSource->kind === 'founders' && $upgradeSource->interval === $interval)
+                                                        && ($upgradeSource->interval === 'month' || ($interval === 'year' && $amount > $upgradeSource->amount_minor));
                                                     $foundersCurrent =
                                                         $foundersEnrollment &&
                                                         ($foundersEnrollment->stripe_schedule_id || $foundersEnrollment->stripe_subscription_id) &&
@@ -231,17 +220,50 @@
                                                             @elseif ($scheduledFoundersChange)
                                                                 <p>@if($scheduledFoundersChange->status === 'canceling') Cancellation of your scheduled Founders Circle change is pending. @else A Founders Circle change is {{ $scheduledFoundersChange->status === 'scheduled' ? 'scheduled' : 'being processed' }} for {{ $scheduledFoundersChange->starts_at?->format('d M Y') }}. @endif Your current access continues until then.</p>
                                                             @elseif($prepaidFoundersChange)
-                                                                @if($prepaidFoundersChange->status === 'pending' && $interval === 'year')
-                                                                    <p>Your annual Founders Circle checkout is pending. It will start on {{ $prepaidFoundersChange->starts_at->format('d M Y') }} after your current plan ends.</p>
-                                                                    <form method="POST" action="{{ route('user.founders.prepaid.start', $magazineEnrollment) }}">
+                                                                @if($prepaidFoundersChange->status === 'pending' && $interval === ($prepaidFoundersChange->target_interval ?? 'year'))
+                                                                    <p>Your Founders Circle checkout is pending. It will start on {{ $prepaidFoundersChange->starts_at->format('d M Y') }} after your current plan ends.</p>
+                                                                    <form method="POST" action="{{ route('user.founders.prepaid.start', $upgradeSource) }}" data-confirm-upgrade>
                                                                         @csrf
+                                                                        <input type="hidden" name="interval" value="{{ $interval }}">
                                                                         <input type="hidden" name="consented_amount" value="{{ $prepaidFoundersChange->amount_minor }}">
-                                                                        <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($prepaidFoundersChange->amount_minor / 100, 2) }} now for one year starting {{ $prepaidFoundersChange->starts_at->format('d M Y') }}, and to annual renewal until I cancel.</label>
-                                                                        <button class="btn btn-dark" type="submit">Continue annual checkout</button>
+                                                                        <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($prepaidFoundersChange->amount_minor / 100, 2) }} now for the period starting {{ $prepaidFoundersChange->starts_at->format('d M Y') }}, and to {{ $interval === 'year' ? 'annual' : 'monthly' }} renewal until I cancel.</label>
+                                                                        <button class="btn btn-dark" type="submit">Continue checkout</button>
                                                                     </form>
                                                                 @else
-                                                                    <p>Your Founders Circle annual change is {{ $prepaidFoundersChange->status === 'pending' ? 'awaiting payment' : ($prepaidFoundersChange->status === 'paid' ? 'being finalized' : 'scheduled') }} to start on {{ $prepaidFoundersChange->starts_at->format('d M Y') }}.</p>
+                                                                    <p>Your Founders Circle change is {{ $prepaidFoundersChange->status === 'pending' ? 'awaiting payment' : ($prepaidFoundersChange->status === 'paid' ? 'being finalized' : 'scheduled') }} to start on {{ $prepaidFoundersChange->starts_at->format('d M Y') }}.</p>
                                                                 @endif
+                                                            @elseif($canChangeTrialToFounders)
+                                                                @php
+                                                                    $foundersTrialRenewal = \App\Support\RecurringBillingSchedule::forStart(\Carbon\CarbonImmutable::instance($upgradeSource->starts_at), $interval)['first_renewal'];
+                                                                @endphp
+                                                                <p>Pay the full Founders Circle price now. Your trial ends and Founders Circle becomes active after payment.</p>
+                                                                <form method="POST" action="{{ route('user.founders.trial-change', $upgradeSource) }}">
+                                                                    @csrf
+                                                                    <input type="hidden" name="interval" value="{{ $interval }}">
+                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic renewal on {{ $foundersTrialRenewal->format('d M Y') }}, then every {{ $interval }} until I cancel.</label>
+                                                                    <button class="btn btn-dark" type="submit">Upgrade</button>
+                                                                </form>
+                                                            @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
+                                                                && $upgradeSource->interval === 'month' && !($upgradeSource->kind === 'founders' && $upgradeSource->interval === $interval))
+                                                                <p>Pay the full {{ $interval === 'year' ? 'annual' : 'monthly' }} price now. Founders Circle starts on {{ $upgradeSource->period_ends_at->format('d M Y') }}, after your current paid period ends.</p>
+                                                                <form method="POST" action="{{ route('user.founders.prepaid.start', $upgradeSource) }}" data-confirm-upgrade>
+                                                                    @csrf
+                                                                    <input type="hidden" name="interval" value="{{ $interval }}">
+                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewal after the new plan starts until I cancel.</label>
+                                                                    <button class="btn btn-dark" type="submit">Upgrade plan</button>
+                                                                </form>
+                                                            @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
+                                                                && $upgradeSource->interval === 'year' && $upgradeSource->status !== 'past_due' && $upgradeSource->starts_at && $interval === 'year'
+                                                                && $upgradeSource->kind !== 'founders' && $amount > $upgradeSource->amount_minor)
+                                                                <p>Founders Circle starts after payment. Review the prorated difference for the rest of your current period.</p>
+                                                                <form method="POST" action="{{ route('user.magazine.annual-upgrade.prepare', $upgradeSource) }}" data-confirm-upgrade>
+                                                                    @csrf
+                                                                    <input type="hidden" name="target_kind" value="founders">
+                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
+                                                                    <button class="btn btn-dark" type="submit">Review upgrade</button>
+                                                                </form>
                                                             @elseif ($foundersCurrent)
                                                                 <p>Your agreed price:
                                                                     {{ strtoupper($foundersEnrollment->currency) }}
@@ -255,39 +277,8 @@
                                                                     package</button>@else<p>Cancel your current Founders
                                                                         Circle subscription before choosing another period.</p>
                                                                 @endif
-                                                            @elseif($canChangeTrialToFounders && $amount > 0)
-                                                                @php
-                                                                    $foundersTrialRenewal = \App\Support\RecurringBillingSchedule::forStart(\Carbon\CarbonImmutable::instance($magazineEnrollment->starts_at), $interval)['first_renewal'];
-                                                                @endphp
-                                                                <p>Pay the full Founders Circle price now. Your trial ends and Founders Circle becomes active after payment.</p>
-                                                                <form method="POST" action="{{ route('user.founders.trial-change', $magazineEnrollment) }}">
-                                                                    @csrf
-                                                                    <input type="hidden" name="interval" value="{{ $interval }}">
-                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic renewal on {{ $foundersTrialRenewal->format('d M Y') }}, then every {{ $interval }} until I cancel.</label>
-                                                                    <button class="btn btn-dark" type="submit">Upgrade</button>
-                                                                </form>
-                                                            @elseif($interval === 'month' && $canScheduleFoundersChange)
-                                                                <p>Your current plan continues until {{ $magazineEnrollment->period_ends_at->format('d M Y') }}. Its renewal will be canceled and Founders Circle begins then, subject to successful payment.</p>
-                                                                <form method="POST" action="{{ route('user.membership.founders-upgrade') }}">
-                                                                    @csrf
-                                                                    <input type="hidden" name="enrollment_id" value="{{ $magazineEnrollment->id }}">
-                                                                    <input type="hidden" name="interval" value="month">
-                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="consent" value="1" required> I agree to be charged USD {{ number_format($amount / 100, 2) }} when Founders Circle starts on {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, then every month until I cancel.</label>
-                                                                    <button class="btn btn-dark" type="submit">Upgrade</button>
-                                                                </form>
-                                                            @elseif($interval === 'year' && $canScheduleFoundersChange && \Illuminate\Support\Facades\Schema::hasTable('prepaid_founders_changes') && $magazineEnrollment->period_ends_at->gt(now()->addMinutes(35)))
-                                                                <p>Pay for the first year now. Founders Circle begins {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, after your current access period ends. Your current plan's renewal will be canceled.</p>
-                                                                <form method="POST" action="{{ route('user.founders.prepaid.start', $magazineEnrollment) }}">
-                                                                    @csrf
-                                                                    <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now for one year starting {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, and to annual renewal until I cancel.</label>
-                                                                    <button class="btn btn-dark" type="submit">Upgrade</button>
-                                                                </form>
                                                             @elseif($magazineInProgress || $subscription)
-                                                                <p>Cancel your current subscription and wait until its access
-                                                                    period ends before choosing another plan.</p>
+                                                                <p>@if($magazineEnrollment?->status === 'trialing' && $magazineEnrollment?->trial_ends_at?->lte(now()->addMinutes(95))) This trial is close to ending; please choose a plan after it ends or after canceling it. @elseif($magazineEnrollment?->interval === 'year') Annual plans can change only to a higher-priced annual plan. @else This change is unavailable close to the end of the current period. You can choose a plan after it ends. @endif</p>
                                                             @else
                                                                 <form method="POST"
                                                                     action="{{ route('user.founders.checkout') }}">
@@ -337,6 +328,9 @@
             <input type="hidden" name="plan_id" id="delivery-plan-id" value="">
             <input type="hidden" name="expected_amount_minor" id="delivery-expected-amount" value="">
             <input type="hidden" name="target_plan_id" id="delivery-target-plan-id" value="">
+            <input type="hidden" name="target_kind" id="delivery-target-kind" value="">
+            <input type="hidden" name="target_type" id="delivery-target-type" value="">
+            <input type="hidden" name="target_delivery_type" id="delivery-target-delivery-type" value="">
             <input type="hidden" name="consented_amount" id="delivery-consented-amount" value="">
             <input type="hidden" name="accept_recurring" id="delivery-annual-consent" value="0">
             <h2 id="delivery-title">Print delivery address</h2>
@@ -405,6 +399,9 @@
             document.getElementById('delivery-plan-id').value = form.querySelector('[name="plan_id"]')?.value || '';
             document.getElementById('delivery-expected-amount').value = form.querySelector('[name="expected_amount_minor"]')?.value || '';
             document.getElementById('delivery-target-plan-id').value = form.querySelector('[name="target_plan_id"]')?.value || '';
+            document.getElementById('delivery-target-kind').value = form.querySelector('[name="target_kind"]')?.value || '';
+            document.getElementById('delivery-target-type').value = form.querySelector('[name="target_type"]')?.value || '';
+            document.getElementById('delivery-target-delivery-type').value = form.querySelector('[name="target_delivery_type"]')?.value || '';
             document.getElementById('delivery-consented-amount').value = form.querySelector('[name="consented_amount"]')?.value || '';
             document.getElementById('delivery-annual-consent').value = form.querySelector('[name="accept_recurring"]')?.checked ? '1' : '0';
             document.getElementById('delivery-submit').textContent = form.querySelector('[name="expected_amount_minor"], [name="consented_amount"]') ? 'Confirm upgrade' : 'Continue to checkout';
