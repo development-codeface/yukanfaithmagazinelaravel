@@ -72,7 +72,7 @@
                 @forelse($articles as $article)
                 <tr>
                     <td>{{ $article->id }}</td>
-                    <td>{{ $article->title }}</td>
+                    <td>@if($article->date_label){{ $article->date_label }}: @endif{{ $article->title }}</td>
                     <td>
                         {{ $article->categories->pluck('category_name')->join(', ') ?: ($article->category->category_name ?? '-') }}
                     </td>

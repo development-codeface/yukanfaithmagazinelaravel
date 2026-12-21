@@ -1,7 +1,7 @@
 @php
     $current = auth()->user()?->hasCurrentPackage($plan->id, $type);
     $durationLabel = $plan->duration . ' ' . \Illuminate\Support\Str::plural(rtrim($plan->duration_type, 's'), (int) $plan->duration);
-    $pricePeriodLabel = (int) $plan->duration === 1 ? rtrim($plan->duration_type, 's') : $durationLabel;
+    $pricePeriodLabel = (int) $plan->duration === 1 ? ($plan->duration_type === 'years' ? 'yr' : rtrim($plan->duration_type, 's')) : $durationLabel;
     $recurringActive = isset($magazineEnrollment) && (($magazineEnrollment->stripe_subscription_id && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled']))
         || ($magazineEnrollment->status === 'prepaid' && $magazineEnrollment->starts_at?->lte(now()) && $magazineEnrollment->period_ends_at?->isFuture()));
     $otherCheckoutPending = isset($magazineEnrollment) && $magazineEnrollment->status === 'pending' && ((int) $magazineEnrollment->plan_id !== (int) $plan->id || $magazineEnrollment->delivery_type !== $type);
@@ -16,8 +16,8 @@
 <article class="selector-choice" id="package-{{ $plan->id }}-{{ $type }}">
     <label class="selector-choice-label">
         <input type="radio" name="plan_period_{{ $type }}" value="{{ $plan->id }}" @checked($loop->first)>
-        <span class="selector-choice-name">{{ $plan->offering_key ? ($plan->duration_type === 'months' ? 'Monthly' : 'Annual') : $plan->name }} @if($current)<span class="plan-indicator">Active</span>@elseif($trialEligible && !$recurringActive && !$foundersInProgress)<span class="trial-badge">7-day trial</span>@endif<small>{{ $plan->offering_key ? $plan->name : $durationLabel }}</small></span>
-        <span class="selector-choice-price">{{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} / {{ $pricePeriodLabel }}</span>
+        <span class="selector-choice-name">{{ $plan->offering_key ? ($plan->duration_type === 'months' ? 'Monthly subscription' : 'Annual plan') : $plan->name }} @if($current)<span class="plan-indicator">Active</span>@elseif($trialEligible && !$recurringActive && !$foundersInProgress)<span class="trial-badge">7-day trial</span>@endif<small>{{ $plan->offering_key ? $plan->name : $durationLabel }}</small></span>
+        <span class="selector-choice-price">{{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} <small>/ {{ $pricePeriodLabel }}</small></span>
     </label>
     <div class="selector-details">
         <div class="plan-rich-description">{!! \App\Support\PlanDescription::render($plan->formatContent($type)['description']) !!}</div>
@@ -58,7 +58,7 @@
                 <p>Complete or cancel your pending annual upgrade before choosing another plan.</p>
             @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
                 && $targetInterval && !$sameTrialPlan && $upgradeSource->interval === 'month')
-                <p>Pay the full {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} price now. The new plan starts on {{ $upgradeSource->period_ends_at->format('d M Y') }}, after your current paid period ends.</p>
+                <!-- <p>Pay the full {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} price now. The new plan starts on {{ $upgradeSource->period_ends_at->format('d M Y') }}, after your current paid period ends.</p> -->
                 <form method="POST" action="{{ route('user.magazine.prepaid.start', $upgradeSource) }}" data-confirm-upgrade @if($type === 'both') onsubmit="return openDeliveryDialog(this)" @endif>
                     @csrf
                     <input type="hidden" name="target_plan_id" value="{{ $plan->id }}">

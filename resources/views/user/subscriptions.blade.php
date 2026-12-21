@@ -80,12 +80,6 @@
                 @endif
 
                 <section id="memberships">
-                    @if (
-                        $trialEnrollment &&
-                            !$trialEnrollment->cancel_requested &&
-                            in_array($trialEnrollment->status, ['pending', 'trialing']))
-                        <p class="small text-muted">Choosing another package automatically cancels trial auto-debit.</p>
-                    @endif
                     {{-- <div class="pricing-section-heading">
                         <div>
                             <h2>Choose your plan</h2>
@@ -171,7 +165,7 @@
                                     @if ($foundersAvailable)
                                         <div class="selector-periods" data-plan-format="founders">
                                             <h4>Select a Billing Cycle</h4>
-                                            @foreach (['month' => 'Monthly', 'year' => 'Annual'] as $interval => $periodLabel)
+                                            @foreach (['month' => 'Monthly subscription', 'year' => 'Annual plan'] as $interval => $periodLabel)
                                                 @php
                                                     $amount =
                                                         $interval === 'month'
@@ -202,7 +196,7 @@
                                                             value="{{ $interval }}" @checked($loop->first)>
                                                         <span class="selector-choice-name">{{ $periodLabel }} @if($foundersCurrent && $foundersEnrollment->interval === $interval && auth()->user()?->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists())<span class="plan-indicator">Active</span>@elseif($trialEligible && !$magazineInProgress && !$foundersCurrent)<span class="trial-badge">7-day trial</span>@endif<small>Founders
                                                                 Circle</small></span>
-                                                        <span class="selector-choice-price">USD {{ number_format($amount / 100, 2) }} / {{ $interval }}</span>
+                                                        <span class="selector-choice-price">USD {{ number_format($amount / 100, 2) }} <small>/ {{ $interval === 'year' ? 'yr' : 'month' }}</small></span>
                                                     </label>
                                                     <div class="selector-details">
                                                         <div class="plan-rich-description"><ul>
@@ -246,7 +240,7 @@
                                                                 </form>
                                                             @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
                                                                 && $upgradeSource->interval === 'month' && !($upgradeSource->kind === 'founders' && $upgradeSource->interval === $interval))
-                                                                <p>Pay the full {{ $interval === 'year' ? 'annual' : 'monthly' }} price now. Founders Circle starts on {{ $upgradeSource->period_ends_at->format('d M Y') }}, after your current paid period ends.</p>
+                                                                <!-- <p>Pay the full {{ $interval === 'year' ? 'annual' : 'monthly' }} price now. Founders Circle starts on {{ $upgradeSource->period_ends_at->format('d M Y') }}, after your current paid period ends.</p> -->
                                                                 <form method="POST" action="{{ route('user.founders.prepaid.start', $upgradeSource) }}" data-confirm-upgrade>
                                                                     @csrf
                                                                     <input type="hidden" name="interval" value="{{ $interval }}">
@@ -1592,6 +1586,10 @@ font-weight: 600;
         font-size: 23px !important;
     letter-spacing: -.2px;
 
+        }
+
+        .selector-choice-price small {
+            font-size: 0.7em;
         }
 
         .selector-details {

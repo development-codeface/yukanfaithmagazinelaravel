@@ -76,7 +76,7 @@ class FrontendController extends Controller
                     });
             })
             ->orderByIssueTitleDate()
-            ->paginate(10);
+            ->paginate(12);
 
         return view('frontend.category', compact('category','articles'));
     }

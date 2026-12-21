@@ -192,7 +192,7 @@ class ArticleController extends Controller
             ->when($request->filled('category_id'), fn ($query) => $this->applyCategoryFilter($query, $request->category_id))
             ->with($this->articleRelations())
             ->latest('published_at')->latest('id')
-            ->paginate((int) $request->input('per_page', 10))->withQueryString();
+            ->paginate((int) $request->input('per_page', 12))->withQueryString();
 
         return ArticleResource::collection($articles);
     }
@@ -208,7 +208,7 @@ class ArticleController extends Controller
         $articles = $query
             ->with($this->articleRelations())
             ->latest('published_at')
-            ->paginate(10);
+            ->paginate(12);
 
         return ArticleResource::collection($articles);
     }
@@ -239,7 +239,7 @@ class ArticleController extends Controller
         $articles = $query
             ->with($this->articleRelations())
             ->latest('published_at')
-            ->paginate(10);
+            ->paginate(12);
 
         return ArticleResource::collection($articles);
     }
