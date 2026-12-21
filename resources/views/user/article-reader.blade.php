@@ -41,6 +41,24 @@
         padding-bottom: 40px;
     }
 
+.reader-content .btn{
+    color: #213f61;
+    max-width: fit-content;
+    padding: 12px 16px;
+    border-radius: 0px;
+    text-transform: uppercase;
+    font-size: 13px;
+    background: #fff;
+    border: 1px solid #213f61;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+.reader-content .btn:hover{
+background: #e89145;
+    color: #fff;
+    border-color: transparent;
+}
     .reader-content > h1 {
         color: #201918;
         font-size: 39px;

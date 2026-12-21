@@ -12,7 +12,23 @@
         .history-heading {
             margin-bottom: 30px;
         }
+.history-heading .btn{
+    color: #213f61;
+    max-width: fit-content;
+    padding: 12px 16px;
+    border-radius: 0px;
+    text-transform: uppercase;
+    font-size: 13px;
+    border: 1px solid #213f61;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
 
+.history-heading .btn:hover{
+background: #e89145;
+    color: #fff;
+    border-color: transparent;
+}
         .history-heading .eyebrow {
             color: #e89145;
             font-size: .75rem;

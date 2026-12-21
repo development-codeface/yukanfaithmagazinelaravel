@@ -220,7 +220,7 @@
                                                                         @csrf
                                                                         <input type="hidden" name="interval" value="{{ $interval }}">
                                                                         <input type="hidden" name="consented_amount" value="{{ $prepaidFoundersChange->amount_minor }}">
-                                                                        <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($prepaidFoundersChange->amount_minor / 100, 2) }} now for the period starting {{ $prepaidFoundersChange->starts_at->format('d M Y') }}, and to {{ $interval === 'year' ? 'annual' : 'monthly' }} renewal until I cancel.</label>
+                                                                        <label class="d-block mb-3 checking-mark"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($prepaidFoundersChange->amount_minor / 100, 2) }} now for the period starting {{ $prepaidFoundersChange->starts_at->format('d M Y') }}, and to {{ $interval === 'year' ? 'annual' : 'monthly' }} renewal until I cancel.</label>
                                                                         <button class="btn btn-dark" type="submit">Continue checkout</button>
                                                                     </form>
                                                                 @else
@@ -235,7 +235,7 @@
                                                                     @csrf
                                                                     <input type="hidden" name="interval" value="{{ $interval }}">
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic renewal on {{ $foundersTrialRenewal->format('d M Y') }}, then every {{ $interval }} until I cancel.</label>
+                                                                    <label class="d-block mb-3 checking-mark"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic renewal on {{ $foundersTrialRenewal->format('d M Y') }}, then every {{ $interval }} until I cancel.</label>
                                                                     <button class="btn btn-dark" type="submit">Upgrade</button>
                                                                 </form>
                                                             @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
@@ -245,7 +245,7 @@
                                                                     @csrf
                                                                     <input type="hidden" name="interval" value="{{ $interval }}">
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewal after the new plan starts until I cancel.</label>
+                                                                    <label class="d-block mb-3 checking-mark"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewal after the new plan starts until I cancel.</label>
                                                                     <button class="btn btn-dark" type="submit">Upgrade plan</button>
                                                                 </form>
                                                             @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
@@ -256,6 +256,7 @@
                                                                     @csrf
                                                                     <input type="hidden" name="target_kind" value="founders">
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
+                                                                    <label class="d-block mb-3 checking-mark"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewal after the new plan starts until I cancel.</label>
                                                                     <button class="btn btn-dark" type="submit">Review upgrade</button>
                                                                 </form>
                                                             @elseif ($foundersCurrent)
@@ -283,7 +284,7 @@
                                                                         value="{{ $foundersSetting->monthly_amount_minor }}">
                                                                     <input type="hidden" name="annual_amount_minor"
                                                                         value="{{ $foundersSetting->annual_amount_minor }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox"
+                                                                    <label class="d-block mb-3 checking-mark"><input type="checkbox"
                                                                             name="accept_recurring" value="1" required>
                                                                         @if($trialEligible) I agree to be charged USD {{ number_format($amount / 100, 2) }} after the seven-day trial, then every {{ $interval }} from my signup date until I cancel. The trial is included in the first billing period.
                                                                         @else I agree to pay USD {{ number_format($amount / 100, 2) }} today and authorize automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($interval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. @endif</label>
@@ -1278,6 +1279,12 @@ margin-top: 20px;
             border: 1px solid #e1e5e8;
             border-radius: 0px;
         }
+.plan-selector p {
+    max-width: 640px;
+    font-size: 14px;
+    color: #3d4f5f;
+    margin-top: 3px;
+}
 
         .subscription-layout {
             display: grid;
@@ -1751,7 +1758,7 @@ font-weight: 600;
             margin-bottom: 14px;
         }
 
-        .trial-badge, .plan-indicator { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 4px; font-size: 15px; font-weight: 600; vertical-align: middle; }
+        .trial-badge, .plan-indicator { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 0px; font-size: 15px; font-weight: 600; vertical-align: middle; }
         .trial-badge { color: #213f61; background: #eaf0f6; border: 1px solid #cbd8e4; }
         .plan-indicator { color: #ffffff; background: #223f61; border: 1px solid #b5d9c0; }
 
@@ -2175,5 +2182,15 @@ form#delivery-form .btn:hover {
                 padding: 10px 16px;
             }
         }
+
+label.d-block.mb-3 {
+    font-size: 14px;
+    color: #3d4f5f;
+    margin-left: 0px;
+    max-width: 630px;
+}
+label.d-block.mb-3 input {
+    margin-right: 8px;
+}
     </style>
 @endpush

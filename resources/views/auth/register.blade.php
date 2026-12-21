@@ -43,7 +43,11 @@
 
                     <div class="mb-3">
                         <label for="password" class="form-label ">Password</label>
-                        <div class="password-control"><input id="password" type="password" class="form-control form-control-lg @error('password') is-invalid @enderror" name="password" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-target="password" aria-label="Show password" aria-pressed="false">&#128065;</button></div>
+                        <div class="password-control"><input id="password" type="password" class="form-control form-control-lg @error('password') is-invalid @enderror" name="password" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-target="password" aria-label="Show password" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="currentColor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+    <path d="M19.439 15.439C20.3636 14.5212 21.0775 13.6091 21.544 12.955C21.848 12.5287 22 12.3155 22 12C22 11.6845 21.848 11.4713 21.544 11.045C20.1779 9.12944 16.6892 5 12 5C11.0922 5 10.2294 5.15476 9.41827 5.41827M6.74742 6.74742C4.73118 8.1072 3.24215 9.94266 2.45604 11.045C2.15201 11.4713 2 11.6845 2 12C2 12.3155 2.15201 12.5287 2.45604 12.955C3.8221 14.8706 7.31078 19 12 19C13.9908 19 15.7651 18.2557 17.2526 17.2526" stroke-linejoin="round"></path>
+    <path d="M9.85786 10C9.32783 10.53 9 11.2623 9 12.0711C9 13.6887 10.3113 15 11.9289 15C12.7377 15 13.47 14.6722 14 14.1421"></path>
+    <path d="M3 3L21 21" stroke-linejoin="round"></path>
+</svg></button></div>
                         <small class="form-text text-muted">Use at least 6 characters, including uppercase and lowercase letters.</small>
 
                         @error('password')
@@ -53,7 +57,11 @@
 
                     <div class="mb-4">
                         <label for="password-confirm" class="form-label ">Confirm password</label>
-                        <div class="password-control"><input id="password-confirm" type="password" class="form-control form-control-lg" name="password_confirmation" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-target="password-confirm" aria-label="Show password" aria-pressed="false">&#128065;</button></div>
+                        <div class="password-control"><input id="password-confirm" type="password" class="form-control form-control-lg" name="password_confirmation" required autocomplete="new-password"><button type="button" class="password-toggle" data-password-target="password-confirm" aria-label="Show password" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="currentColor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+    <path d="M19.439 15.439C20.3636 14.5212 21.0775 13.6091 21.544 12.955C21.848 12.5287 22 12.3155 22 12C22 11.6845 21.848 11.4713 21.544 11.045C20.1779 9.12944 16.6892 5 12 5C11.0922 5 10.2294 5.15476 9.41827 5.41827M6.74742 6.74742C4.73118 8.1072 3.24215 9.94266 2.45604 11.045C2.15201 11.4713 2 11.6845 2 12C2 12.3155 2.15201 12.5287 2.45604 12.955C3.8221 14.8706 7.31078 19 12 19C13.9908 19 15.7651 18.2557 17.2526 17.2526" stroke-linejoin="round"></path>
+    <path d="M9.85786 10C9.32783 10.53 9 11.2623 9 12.0711C9 13.6887 10.3113 15 11.9289 15C12.7377 15 13.47 14.6722 14 14.1421"></path>
+    <path d="M3 3L21 21" stroke-linejoin="round"></path>
+</svg></button></div>
                     </div>
 
                     <button type="submit" class="btn btn-dark btn-lg w-100">

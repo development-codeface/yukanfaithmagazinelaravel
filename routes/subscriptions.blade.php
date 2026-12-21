@@ -1718,7 +1718,7 @@ font-weight: 600;
             margin-bottom: 14px;
         }
 
-        .trial-badge, .plan-indicator { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; vertical-align: middle; }
+        .trial-badge, .plan-indicator { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 0px; font-size: 11px; font-weight: 600; vertical-align: middle; }
         .trial-badge { color: #213f61; background: #eaf0f6; border: 1px solid #cbd8e4; }
         .plan-indicator {
     color: #ffffff;
