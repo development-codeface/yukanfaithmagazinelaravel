@@ -1720,7 +1720,14 @@ font-weight: 600;
 
         .trial-badge, .plan-indicator { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; vertical-align: middle; }
         .trial-badge { color: #213f61; background: #eaf0f6; border: 1px solid #cbd8e4; }
-        .plan-indicator { color: #ffffff; background: #e5f5e9; border: 1px solid #b5d9c0; }
+        .plan-indicator {
+    color: #ffffff;
+    font-size: 13px;
+    background: #223f61;
+    border: 1px solid #b5d9c0;
+    border-radius: 0px;
+
+             }
 
         .plan-rich-description p {
             margin: 0 0 8px;

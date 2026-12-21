@@ -237,3 +237,14 @@ display: inline-flex;
     text-decoration: none;
     transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
+
+.container{
+max-width: 1440px;
+}
+
+p.magazine-date-label {
+    font-weight: 600;
+margin-bottom: 0px;
+    text-transform: uppercase;
+    color: #d17c34;
+}

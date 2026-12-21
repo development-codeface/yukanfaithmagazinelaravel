@@ -1,8 +1,14 @@
 <section class="account-summary" aria-label="My subscription">
     <header class="subscription-dashboard-heading">
+<div class="heder-subscr">
         <h1>My Subscription</h1>
-        <p>Manage your subscription, review your plan details and access your billing history in one place.</p>
-    </header>
+    <p>Manage your subscription, review your plan details and access your billing history in one place.</p>
+</div>
+@if(auth()->user()->hasActiveDigitalSubscription())
+            <div class="current-plan-actions mt-3"><a class="btn btn-light" href="{{ route('home') }}#read-magazines">Read Magazines / Articles</a></div>
+        @endif
+
+</header>
 
     <!-- <a href="{{ route('user.payment-history') }}" class="btn btn-outline-light mb-2">Payment History</a> -->
 <div class="subscription-dashboard-grid">
@@ -27,9 +33,7 @@
             <div class="current-plan-main"><div><h2>No subscription yet</h2><p>Choose a magazine plan to get started.</p></div></div>
             <div class="current-plan-bottom"><span>Explore available plans<strong>Digital and print options</strong></span><a class="btn btn-light" href="#memberships">Choose a plan</a></div>
         @endif
-        @if(auth()->user()->hasActiveDigitalSubscription())
-            <div class="current-plan-actions mt-3"><a class="btn btn-light" href="{{ route('home') }}#read-magazines">Read Magazines / Articles</a></div>
-        @endif
+
         @if($paidTrialUpgrade ?? false)
             @if($paidTrialUpgrade->status === 'paid')
                 <p class="mt-3">Your upgrade payment was received. Your plan change is being finalized.</p>
@@ -143,18 +147,18 @@
         <div class="mt-3">
             <div>Founders Circle: {{ ucfirst(str_replace('_', ' ', $foundersEnrollment->status)) }}{{ $foundersEnrollment->status === 'pending' ? '' : ' · '.strtoupper($foundersEnrollment->currency).' '.number_format($foundersEnrollment->amount_minor / 100, 2).' / '.$foundersEnrollment->interval }}.</div>
             <form method="POST" action="{{ route('user.founders.cancel', $foundersEnrollment) }}" class="mt-2">@csrf
-                <button class="btn btn-outline-light" type="submit">{{ $foundersEnrollment->status === 'pending' ? 'Cancel pending Founders Circle checkout' : ($foundersEnrollment->status === 'trialing' ? 'Cancel Founders Circle trial' : 'Cancel Founders Circle') }}</button>
+                <button class="btn btn-light founter-circle" type="submit">{{ $foundersEnrollment->status === 'pending' ? 'Cancel pending Founders Circle checkout' : ($foundersEnrollment->status === 'trialing' ? 'Cancel Founders Circle trial' : 'Cancel Founders Circle') }}</button>
             </form>
         </div>
    @elseif ($foundersEnrollment && $foundersEnrollment->cancel_requested && $foundersEnrollment->period_ends_at?->isFuture())
          <!-- <div class="mt-3">Founders Circle renewal canceled; access remains until {{ $foundersEnrollment->period_ends_at->format('d M Y') }}.</div>-->
-    @endif 
+    @endif
     @if (!$paidTrialUpgrade && isset($magazineEnrollment) && $magazineEnrollment->status === 'pending' && !$magazineEnrollment->cancel_requested)
         <div class="mt-3">
             <div>Your magazine checkout is pending. Cancel it to choose a different plan.</div>
             <form method="POST" action="{{ route('user.magazine-subscription.cancel', $magazineEnrollment) }}" class="mt-2">
                 @csrf
-                <button class="btn btn-outline-light" type="submit">Cancel pending checkout</button>
+                <button class="btn btn-light founter-circle" type="submit">Cancel pending checkout</button>
             </form>
         </div>
     @elseif (isset($magazineEnrollment) && $magazineEnrollment->stripe_subscription_id)
@@ -188,3 +192,23 @@
     {{-- <a href="#my-library" class="text-white">My Library </a> --}}
     @if($purchasedMagazines->isNotEmpty())<a href="#magazines" class="text-white ms-3">Print orders </a>@endif
 </section>
+
+
+<style>
+button.btn.btn-light.founter-circle{
+    color: #213f61;
+    max-width: fit-content;
+    padding: 12px 16px;
+    border-radius: 0px;
+    text-transform: uppercase;
+    font-size: 13px;
+    border: 1px solid #213f61;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+button.btn.btn-light.founter-circle:hover{
+background-color: #213f61;
+color: #ffffff;
+}
+</style>

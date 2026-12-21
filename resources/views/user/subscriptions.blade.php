@@ -560,6 +560,8 @@
 
         .subscription-dashboard-heading {
             margin: 0 0 22px;
+    display: flex;
+    justify-content: space-between;
         }
 
         .subscription-dashboard-heading h1,
@@ -577,7 +579,23 @@
             color: #627184;
             font-size: 14px;
         }
+.current-plan-actions .btn{
+color: #213f61;
+    max-width: fit-content;
+    padding: 12px 16px;
+    border-radius: 0px;
+    text-transform: uppercase;
+    font-size: 13px;
+        border: 1px solid #213f61 ;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
 
+.current-plan-actions .btn:hover{
+background: #e89145;
+color: #ffffff;
+border-color: #e89145 !important;
+}
         .subscription-dashboard-grid {
             display: grid;
             grid-template-columns: minmax(0, 2fr) minmax(260px, .95fr);
@@ -717,6 +735,8 @@ border: 1px solid #ffffff;
 }
         .payment-method-card {
             padding: 30px;
+    display: flex;
+    flex-direction: column;
         }
 
         .payment-method-card h2 {
@@ -775,6 +795,7 @@ border-color: #e89145;
 
         .payment-method-card .btn {
            color: #213f61;
+           margin-top: auto;
     max-width: fit-content;
     padding: 12px 16px;
     border-radius: 0px;

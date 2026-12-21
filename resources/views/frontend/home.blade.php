@@ -141,17 +141,22 @@
                                      alt="{{ $issue->title }}">
 
                                 <div class="past-magazine-card-body">
-                                    @if($issue->date_label)<p class="magazine-date-label">{{ $issue->date_label }}</p>@endif
+<div class="date-buymag">
+@if($issue->date_label)<p class="magazine-date-label">{{ $issue->date_label }}</p>@endif
+ @if($canBuyPastMagazines && $issue->prices())
+                                        <div class="magazine-actions">
+                                            <a class="magazine-action magazine-action--buy" href="{{ route('user.magazine.buy', $issue) }}">{{ auth()->check() ? 'Buy Magazine' : 'Buy Magazine' }}</a>
+                                        </div>
+                                    @endif
+</div>
+
+
                                     <h5>{{ $issue->title }}</h5>
 
                                     @if($issue->homepageArticle && $issue->homepageArticle->status === 'published')
                                         @include('partials.home-magazine-actions', ['article' => $issue->homepageArticle, 'magazineIssue' => $issue])
                                     @endif
-                                    @if($canBuyPastMagazines && $issue->prices())
-                                        <div class="magazine-actions">
-                                            <a class="magazine-action magazine-action--buy" href="{{ route('user.magazine.buy', $issue) }}">{{ auth()->check() ? 'Buy Magazine' : 'Buy Magazine' }}</a>
-                                        </div>
-                                    @endif
+
                                 </div>
                             </article>
                         </div>
@@ -435,11 +440,14 @@ letter-spacing: -.2px;
         flex: 1;
         /* min-height: 200px; */
         flex-direction: column;
-        padding: 22px;
+        padding: 22px 18px;
         border-top: 4px solid #d5a64b;
         background: #f4f4f4;
     }
 
+    .past-magazine-card-body .magazine-date-label{
+margin-bottom: 20px;
+    }
     .past-magazine-card h5 {
         /* min-height: 70px; */
         margin: 0 0 15px;
@@ -458,7 +466,10 @@ letter-spacing: -.2px;
         margin-top: auto;
         padding-top: 22px;
     }
-    .past-magazine-card .magazine-actions { margin-top: auto; padding-top: 10px; }
+    .past-magazine-card .magazine-actions {
+         margin-top: auto;
+         padding-top: 0px;
+         }
     .magazine-action {
 text-transform: uppercase;
         display: inline-flex;
@@ -631,7 +642,9 @@ justify-content: center;
     .events-next {
         left: 50%;
     }
-
+.date-buymag {
+    display: flex;
+}
     .event-card {
         display: flex;
         flex-direction: column;
@@ -652,7 +665,7 @@ transition: transform .2s ease, box-shadow .2s ease;
 
     .event-card img {
         width: 100%;
-        aspect-ratio: 16 / 9;
+        /* aspect-ratio: 16 / 9; */
         object-fit: cover;
         display: block;
     }
@@ -695,20 +708,20 @@ border-color: #da9103;
         order: 2;
         display: inline;
         align-self: flex-start;
-        margin: 0 0 18px;
+        margin: 0 0 20px;
         color: #131313;
         font-size: 19px;
         font-weight: 500;
         line-height: 1.45;
 letter-spacing: -.2px;
-        padding-bottom: 5px;
+        padding-bottom: 20px;
         border-bottom: 2px solid #e19600;
     }
 
     .event-card h5 {
         order: 1;
         /* min-height: 106px; */
-        margin: 0 0 20px;
+        margin: 0 0 9px;
         color: #153a67;
         font-size: 22px;
 letter-spacing: -.2px;
@@ -835,6 +848,14 @@ position: relative;
 
 .events-section .container{
     max-width: 1440px;
+}
+
+.date-buymag {
+    display: flex;
+justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+gap: 10px;
 }
 </style>
 @endpush

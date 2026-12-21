@@ -147,10 +147,10 @@ color: #1e3a5f;
 margin-right: 5px;
 }
 p#subscription-popup-description {
-    font-weight: 500;
+    font-weight: 400;
     color: #536477;
     margin-bottom: 20px;
-    letter-spacing: .5px;
+    letter-spacing: 0;
     font-size: 18px;
 }
 
@@ -168,11 +168,12 @@ a.btn.btn-dark
         align-items: center;
         justify-content: center;
         gap: 9px;
-        min-height: 46px;
+        /* min-height: 46px; */
         padding: 12px 18px;
         border: 1px solid #243f63;
         border-radius: 0px;
-        font-size: 14px;
+        font-size: 13px;
+letter-spacing: .5px;
         font-weight: 600;
         line-height: 1.35;
         text-align: center;
@@ -192,20 +193,23 @@ a.btn.btn-outline-dark {
         align-items: center;
         justify-content: center;
         gap: 9px;
-        min-height: 46px;
+        /* min-height: 46px; */
         padding: 12px 18px;
         border: 1px solid #243f63;
         border-radius: 0px;
         background: #fff;
         color: #243f63;
-        font-size: 14px;
+        font-size: 13px;
+letter-spacing: .5px;
         font-weight: 600;
         line-height: 1.35;
         text-align: center;
         text-decoration: none;
         transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
-
+p.magazine-date-label{
+margin-bottom: 20px;
+}
                 </style>
                 <script>
                     document.addEventListener('DOMContentLoaded', function () {
