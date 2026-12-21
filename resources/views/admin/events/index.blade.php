@@ -73,7 +73,7 @@ td .action-buttons {
                         {{-- IMAGE --}}
                         <td>
                             @if($event->image)
-                                <img src="{{ asset($event->image) }}"
+                                <img src="{{ \App\Support\VersionedAsset::url($event->image) }}"
                                      width="80">
                             @endif
                         </td>

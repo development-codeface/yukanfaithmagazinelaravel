@@ -46,7 +46,7 @@
 @push('scripts')
 @if($order->status === 'pending' && $order->payment_status === 'pending' && $order->api_checkout && $order->payment_intent_id && $order->payment_flow !== 'hosted' && config('services.stripe.key') && config('services.stripe.secret'))
 <script src="https://js.stripe.com/v3/" defer></script>
-<script src="{{ asset('js/apparel-payment.js') }}" defer></script>
+<script src="{{ \App\Support\VersionedAsset::url('js/apparel-payment.js') }}" defer></script>
 @endif
 @endpush
 

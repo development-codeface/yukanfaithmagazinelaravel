@@ -43,7 +43,7 @@
                             {{-- <p class="pricing-eyebrow">Your selected magazine</p> --}}
 
                             @if ($selectedMagazine->cover_image)
-                                <img src="{{ asset($selectedMagazine->cover_image) }}" alt="" class="library-cover">
+                                <img src="{{ \App\Support\VersionedAsset::url($selectedMagazine->cover_image) }}" alt="" class="library-cover">
                             @endif
 
                         </div>
@@ -97,7 +97,7 @@
                     <div class="subscription-layout">
                         <aside class="subscription-aside" aria-label="About YuKanFaith Magazine subscriptions">
                             <img class="subscription-cover"
-                                src="{{ asset('uploads/articles/covers/1789611763_YukanFaith-Mag-Issue-Final-Nov-1-copy-scaled.jpg') }}"
+                                src="{{ \App\Support\VersionedAsset::url('uploads/articles/covers/1789611763_YukanFaith-Mag-Issue-Final-Nov-1-copy-scaled.jpg') }}"
                                 alt="YuKanFaith Magazine cover" loading="lazy">
                             <div class="subscription-benefits">
                                 <h3>Subscriber Benefits</h3>
@@ -293,8 +293,7 @@
                                                                 </form>
                                                             @endif
                                                         @else
-                                                            <p>Seven days free, then USD {{ number_format($amount / 100, 2) }}
-                                                                per {{ $interval }}. Cancel anytime.</p>
+                                                           
                                                             <a class="btn btn-dark" href="{{ route('register') }}">Sign up</a>
                                                         @endauth
                                                     </div>

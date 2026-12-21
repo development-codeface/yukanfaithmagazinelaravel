@@ -21,7 +21,7 @@
     <label for="image">Image</label>
     @if(!empty($category?->image))
         <div class="mb-2">
-            <img src="{{ asset($category->image) }}" alt="{{ $category->name }}" style="width: 100px; height: 100px; object-fit: cover;">
+            <img src="{{ \App\Support\VersionedAsset::url($category->image) }}" alt="{{ $category->name }}" style="width: 100px; height: 100px; object-fit: cover;">
         </div>
     @endif
     <input class="form-control {{ $errors->has('image') ? 'is-invalid' : '' }}" type="file" name="image" id="image" accept="image/*">

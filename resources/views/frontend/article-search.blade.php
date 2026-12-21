@@ -35,7 +35,7 @@
         @forelse($articles as $article)
             <div class="col-lg-3 col-md-4 col-sm-6 mb-4">
                 <article class="card h-100 shadow-sm border-0">
-                    <img src="{{ asset($article->article_featured_image_url ?: $article->featured_image_url ?: 'images/mag.jpg') }}" alt="" class="card-img-top" style="height: 350px; object-fit: cover;">
+                    <img src="{{ \App\Support\VersionedAsset::url($article->article_featured_image_url ?: $article->featured_image_url ?: 'images/mag.jpg') }}" alt="" class="card-img-top" style="height: 350px; object-fit: cover;">
                     <div class="card-body d-flex flex-column">
 
                        <div class="date-sub">

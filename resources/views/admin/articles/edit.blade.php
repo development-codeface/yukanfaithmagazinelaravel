@@ -81,7 +81,7 @@
                 <div id="left-side-fixed-image-preview" class="mb-2" @if(!$article->featured_image_url) style="display:none" @endif>
 
                     <img id="left-side-fixed-img-tag"
-                         src="{{ $article->featured_image_url ? asset($article->featured_image_url) : '' }}"
+                         src="{{ $article->featured_image_url ? \App\Support\VersionedAsset::url($article->featured_image_url) : '' }}"
                          width="200">
 
                     @if($article->featured_image_url)
@@ -116,7 +116,7 @@
                 <div id="article-featured-image-preview" class="mb-2" @if(!$article->article_featured_image_url) style="display:none" @endif>
 
                     <img id="article-featured-img-tag"
-                         src="{{ $article->article_featured_image_url ? asset($article->article_featured_image_url) : '' }}"
+                         src="{{ $article->article_featured_image_url ? \App\Support\VersionedAsset::url($article->article_featured_image_url) : '' }}"
                          width="200">
 
                     @if($article->article_featured_image_url)
@@ -154,7 +154,7 @@
 
                     <div class="col-md-3 mb-3">
 
-                        <img src="{{ asset($image->image_path) }}"
+                        <img src="{{ \App\Support\VersionedAsset::url($image->image_path) }}"
                              class="img-fluid mb-2">
 
                         <button type="submit"
@@ -228,7 +228,7 @@
                                     <div class="block-img-preview mb-2"
                                          @if(empty($data['image'])) style="display:none" @endif>
 
-                                        <img src="{{ !empty($data['image']) ? asset($data['image']) : '' }}"
+                                        <img src="{{ !empty($data['image']) ? \App\Support\VersionedAsset::url($data['image']) : '' }}"
                                              class="block-img-tag img-fluid mb-2"
                                              width="150">
 
@@ -489,7 +489,7 @@
 
 @section('scripts')
 
-<script src="{{ asset('ckeditor/ckeditor.js') }}"></script>
+<script src="{{ \App\Support\VersionedAsset::url('ckeditor/ckeditor.js') }}"></script>
 
 <script>
 

@@ -58,7 +58,7 @@ $total = $items->sum(fn ($item) => $item['price'] * $item['quantity']);
 @foreach($items as $item)
 @php($image = $item['variant']?->images->first() ?? $item['product']->primaryImage)
 <article class="summary-item">
-<div class="summary-image">@if($image)<img src="{{ asset($image->image_path) }}" alt="{{ $item['product']->name }}">@endif</div>
+<div class="summary-image">@if($image)<img src="{{ \App\Support\VersionedAsset::url($image->image_path) }}" alt="{{ $item['product']->name }}">@endif</div>
 <div><p>{{ $item['product']->name }}</p>
 @if($item['variant'])
 @forelse($item['variant']->optionValues as $value)<small>{{ $value->option->name }}: {{ $value->value }}</small>@empty<small>{{ implode(' / ', array_filter([$item['variant']->color_name, $item['variant']->size, $item['variant']->option_value])) }}</small>@endforelse
@@ -72,4 +72,4 @@ $total = $items->sum(fn ($item) => $item['price'] * $item['quantity']);
 </div></aside>
 </div>
 @endsection
-@push('scripts')<script src="{{ asset('js/apparel-checkout.js') }}" defer></script>@endpush
+@push('scripts')<script src="{{ \App\Support\VersionedAsset::url('js/apparel-checkout.js') }}" defer></script>@endpush

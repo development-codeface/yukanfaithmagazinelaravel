@@ -60,19 +60,19 @@
           rel="stylesheet" />
 
     {{-- ================= CUSTOM CSS ================= --}}
-    <link href="{{ asset('css/custom.css') }}"
+    <link href="{{ \App\Support\VersionedAsset::url('css/custom.css') }}"
           rel="stylesheet" />
 
-    <link href="{{ asset('css/vendor/chartist/css/chartist.min.css') }}"
+    <link href="{{ \App\Support\VersionedAsset::url('css/vendor/chartist/css/chartist.min.css') }}"
           rel="stylesheet" />
 
     {{-- FIXED PATH --}}
-    <link href="{{ asset('css/vendor/bootstrap-select/dist/css/bootstrap-select.min.css') }}"
+    <link href="{{ \App\Support\VersionedAsset::url('css/vendor/bootstrap-select/dist/css/bootstrap-select.min.css') }}"
           rel="stylesheet" />
 
-    <link href="{{ asset('css/style.css') }}"
+    <link href="{{ \App\Support\VersionedAsset::url('css/style.css') }}"
           rel="stylesheet" />
-    <link href="{{ asset('css/site-design.css') }}"
+    <link href="{{ \App\Support\VersionedAsset::url('css/site-design.css') }}"
           rel="stylesheet" />
 
     <style>
@@ -140,7 +140,7 @@
             <span class="navbar-brand-full">
 
                 <img class="w_104"
-                     src="{{ asset('css/img/lg.png') }}"
+                     src="{{ \App\Support\VersionedAsset::url('css/img/lg.png') }}"
                      alt="">
 
             </span>
@@ -200,7 +200,7 @@
                    role="button"
                    data-toggle="dropdown">
 
-                    <img src="{{ asset('css/img/17.jpg') }}"
+                    <img src="{{ \App\Support\VersionedAsset::url('css/img/17.jpg') }}"
                          width="20"
                          alt="" />
 
@@ -356,24 +356,24 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.5.1/min/dropzone.min.js"></script>
 
     {{-- CUSTOM --}}
-    <script src="{{ asset('js/main.js') }}"></script>
+    <script src="{{ \App\Support\VersionedAsset::url('js/main.js') }}"></script>
 
-    <script src="{{ asset('css/vendor/bootstrap-select/dist/js/bootstrap-select.min.js') }}"></script>
+    <script src="{{ \App\Support\VersionedAsset::url('css/vendor/bootstrap-select/dist/js/bootstrap-select.min.js') }}"></script>
 
-    <script src="{{ asset('css/vendor/chart.js/Chart.bundle.min.js') }}"></script>
+    <script src="{{ \App\Support\VersionedAsset::url('css/vendor/chart.js/Chart.bundle.min.js') }}"></script>
 
-    <script src="{{ asset('js/custom.min.js') }}"></script>
+    <script src="{{ \App\Support\VersionedAsset::url('js/custom.min.js') }}"></script>
 
-    <script src="{{ asset('js/deznav-init.js') }}"></script>
+    <script src="{{ \App\Support\VersionedAsset::url('js/deznav-init.js') }}"></script>
 
-    <script src="{{ asset('css/vendor/owl-carousel/owl.carousel.js') }}"></script>
+    <script src="{{ \App\Support\VersionedAsset::url('css/vendor/owl-carousel/owl.carousel.js') }}"></script>
 
-    <script src="{{ asset('css/vendor/peity/jquery.peity.min.js') }}"></script>
+    <script src="{{ \App\Support\VersionedAsset::url('css/vendor/peity/jquery.peity.min.js') }}"></script>
 
-    <script src="{{ asset('css/vendor/apexchart/apexchart.js') }}"></script>
+    <script src="{{ \App\Support\VersionedAsset::url('css/vendor/apexchart/apexchart.js') }}"></script>
 
     {{-- OPTIONAL DASHBOARD --}}
-    {{-- <script src="{{ asset('js/dashboard/dashboard-1.js') }}"></script> --}}
+    {{-- <script src="{{ \App\Support\VersionedAsset::url('js/dashboard/dashboard-1.js') }}"></script> --}}
 
     {{-- ================= DATATABLE CONFIG ================= --}}
     <script>

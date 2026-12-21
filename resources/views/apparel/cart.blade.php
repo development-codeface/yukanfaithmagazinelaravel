@@ -8,7 +8,7 @@
 @foreach($products as $product)
 <a class="product-card" href="{{ route('apparel.product', $product->slug) }}">
     <div class="card-image">@if($product->primaryImage)
-        <img src="{{ asset($product->primaryImage->image_path) }}" alt="{{ $product->name }}">@else<span>
+        <img src="{{ \App\Support\VersionedAsset::url($product->primaryImage->image_path) }}" alt="{{ $product->name }}">@else<span>
         {{ $product->name }}</span>@endif</div>
 <div class="card-details">
         <h2>{{ $product->name }}</h2>

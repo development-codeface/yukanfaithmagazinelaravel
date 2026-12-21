@@ -4,7 +4,7 @@
         <section class="auth-reset-panel">
             <div class="auth-reset-card">
                 <a href="{{ route('home') }}" class="auth-reset-logo" aria-label="Yukan Faith Magazine home">
-                    <img src="{{ asset('uploads/yukan.png') }}" alt="Yukan Faith Magazine">
+                    <img src="{{ \App\Support\VersionedAsset::url('uploads/yukan.png') }}" alt="Yukan Faith Magazine">
                 </a>
 
                 <p class="auth-reset-eyebrow">Account help</p>
@@ -67,7 +67,7 @@
             padding: 92px 18px 56px;
             background:
                 linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(251, 250, 248, .98)),
-                url("{{ asset('images/mag.jpg') }}") center/cover no-repeat;
+                url("{{ \App\Support\VersionedAsset::url('images/mag.jpg') }}") center/cover no-repeat;
         }
 
         .auth-reset-panel {

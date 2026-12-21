@@ -17,7 +17,7 @@
     <link href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" rel="stylesheet"/>
     <link rel="stylesheet"
             href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="{{ asset('css/site-design.css') }}">
+    <link rel="stylesheet" href="{{ \App\Support\VersionedAsset::url('css/site-design.css') }}">
 
 
     <style>
@@ -420,12 +420,12 @@ font-size: 17px;
             @endauth
 
             <a href="{{ route('home') }}" class="site-brand" aria-label="Yukan Faith Magazine home">
-                 <img src="{{ asset('uploads/yukan.png') }}" alt="Yukan Faith Magazine">
+                 <img src="{{ \App\Support\VersionedAsset::url('uploads/yukan.png') }}" alt="Yukan Faith Magazine">
             </a>
 
             @auth
                 <div class="header-tools">
-                    <button class="header-search-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#headerSearchPanel" aria-expanded="{{ $headerSearch ? 'true' : 'false' }}" aria-controls="headerSearchPanel" aria-label="Search articles"><img src="{{ asset('icons/ai-search-01-stroke-rounded.svg') }}" width="24" height="24" alt="" aria-hidden="true"></button>
+                    <button class="header-search-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#headerSearchPanel" aria-expanded="{{ $headerSearch ? 'true' : 'false' }}" aria-controls="headerSearchPanel" aria-label="Search articles"><img src="{{ \App\Support\VersionedAsset::url('icons/ai-search-01-stroke-rounded.svg') }}" width="24" height="24" alt="" aria-hidden="true"></button>
                     <!-- <button class="header-search-toggle"
                             type="button"
                             data-bs-toggle="collapse"
@@ -433,7 +433,7 @@ font-size: 17px;
                             aria-expanded="{{ $headerSearch ? 'true' : 'false' }}"
                             aria-controls="headerSearchPanel"
                             aria-label="Search articles">
-                        <img src="{{ asset('icons/ai-search-01-stroke-rounded.svg') }}" width="24" height="24" alt="" aria-hidden="true">
+                        <img src="{{ \App\Support\VersionedAsset::url('icons/ai-search-01-stroke-rounded.svg') }}" width="24" height="24" alt="" aria-hidden="true">
                     </button> -->
                     <a href="{{ route('apparel.index') }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-dark" aria-label="Apparel (opens in a new tab)">Apparel</a>
 
@@ -460,7 +460,7 @@ font-size: 17px;
                             aria-expanded="{{ $headerSearch ? 'true' : 'false' }}"
                             aria-controls="headerSearchPanel"
                             aria-label="Search articles">
-                        <img src="{{ asset('icons/ai-search-01-stroke-rounded.svg') }}" width="24" height="24" alt="" aria-hidden="true">
+                        <img src="{{ \App\Support\VersionedAsset::url('icons/ai-search-01-stroke-rounded.svg') }}" width="24" height="24" alt="" aria-hidden="true">
                     </button>
                     <a href="{{ route('apparel.index') }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-dark" aria-label="Apparel (opens in a new tab)">Apparel</a>
 
@@ -485,7 +485,7 @@ font-size: 17px;
                         class="form-control"
                         placeholder="Search articles">
                     <button class="btn btn-dark" type="submit" aria-label="Submit search">
-                        <img src="{{ asset('icons/ai-search-01-stroke-rounded.svg') }}" width="24" height="24" alt="" aria-hidden="true" style="filter:brightness(0) invert(1)">
+                        <img src="{{ \App\Support\VersionedAsset::url('icons/ai-search-01-stroke-rounded.svg') }}" width="24" height="24" alt="" aria-hidden="true" style="filter:brightness(0) invert(1)">
                     </button>
                     @if($headerSearch)
                         <a href="{{ url('/') }}" class="btn btn-outline-dark" aria-label="Clear search">

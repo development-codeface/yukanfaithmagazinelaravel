@@ -34,7 +34,7 @@
                             <td>{{ $category->id }}</td>
                             <td>
                                 @if($category->image)
-                                    <img src="{{ asset($category->image) }}" alt="{{ $category->name }}" style="width: 58px; height: 58px; object-fit: cover;">
+                                    <img src="{{ \App\Support\VersionedAsset::url($category->image) }}" alt="{{ $category->name }}" style="width: 58px; height: 58px; object-fit: cover;">
                                 @endif
                             </td>
                             <td>{{ $category->name }}</td>

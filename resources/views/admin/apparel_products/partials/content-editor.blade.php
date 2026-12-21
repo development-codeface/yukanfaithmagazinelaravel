@@ -42,4 +42,4 @@
     <template id="measurement-template">@include('admin.apparel_products.partials.measurement-row', ['row' => [], 'index' => 0])</template>
     <template id="detail-template">@include('admin.apparel_products.partials.detail-row', ['row' => [], 'index' => 0])</template>
 </section>
-<script src="{{ asset('js/apparel-content-editor.js') }}" defer></script>
+<script src="{{ \App\Support\VersionedAsset::url('js/apparel-content-editor.js') }}" defer></script>

@@ -19,7 +19,7 @@
             @endphp
             <article class="purchased-card">
                 @if ($magazine->cover_image)
-                    <img src="{{ asset($magazine->cover_image) }}" alt="{{ $magazine->title }} cover" class="purchased-cover" loading="lazy">
+                    <img src="{{ \App\Support\VersionedAsset::url($magazine->cover_image) }}" alt="{{ $magazine->title }} cover" class="purchased-cover" loading="lazy">
                 @else
                     <div class="purchased-cover purchased-cover--empty" aria-hidden="true">YuKanFaith</div>
                 @endif

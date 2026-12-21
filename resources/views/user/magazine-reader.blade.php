@@ -87,7 +87,7 @@
                 $pdfUrl = $magazineIssue->pdf_url;
 
                 if ($pdfUrl && !filter_var($pdfUrl, FILTER_VALIDATE_URL)) {
-                    $pdfUrl = asset(ltrim($pdfUrl, '/'));
+                    $pdfUrl = \App\Support\VersionedAsset::url(ltrim($pdfUrl, '/'));
                 }
             @endphp
 
@@ -132,7 +132,7 @@
                     @endif
 
                     @if($article->article_featured_image_url || $article->featured_image_url)
-                        <img src="{{ asset($article->article_featured_image_url ?: $article->featured_image_url) }}" class="img-fluid w-100 my-4" alt="">
+                        <img src="{{ \App\Support\VersionedAsset::url($article->article_featured_image_url ?: $article->featured_image_url) }}" class="img-fluid w-100 my-4" alt="">
                     @endif
 
                     @foreach($article->blocks as $block)
@@ -145,7 +145,7 @@
                         @endif
 
                         @if(!empty($data['image']))
-                            <img src="{{ asset($data['image']) }}" class="img-fluid w-100 my-4" alt="">
+                            <img src="{{ \App\Support\VersionedAsset::url($data['image']) }}" class="img-fluid w-100 my-4" alt="">
                         @endif
                     @endforeach
                 </article>

@@ -21,7 +21,7 @@
                 <label for="ad-image">Banner image</label>
                 <input id="ad-image" type="file" class="form-control" name="image" accept="image/jpeg,image/png,image/webp" @required(!$apparelBanner->exists)>
                 <small>JPG, PNG or WebP, maximum 4 MB. Use a wide banner image.</small>
-                @if($apparelBanner->image)<div class="mt-2"><img src="{{ asset($apparelBanner->image) }}" alt="Current banner" style="max-width:100%;max-height:180px;"></div>@endif
+                @if($apparelBanner->image)<div class="mt-2"><img src="{{ \App\Support\VersionedAsset::url($apparelBanner->image) }}" alt="Current banner" style="max-width:100%;max-height:180px;"></div>@endif
             </div>
             <div class="form-group">
                 <label for="ad-status">Status</label>

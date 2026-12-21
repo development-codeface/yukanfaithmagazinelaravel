@@ -60,7 +60,7 @@
 
                 @if($event->image)
                     <div class="mb-2">
-                        <img src="{{ asset($event->image) }}"
+                        <img src="{{ \App\Support\VersionedAsset::url($event->image) }}"
                              width="200">
                     </div>
                 @endif
@@ -114,7 +114,7 @@
 
 
 @section('scripts')
-<script src="{{ asset('ckeditor/ckeditor.js') }}"></script>
+<script src="{{ \App\Support\VersionedAsset::url('ckeditor/ckeditor.js') }}"></script>
 
 <script>
 CKEDITOR.replace('editor',{

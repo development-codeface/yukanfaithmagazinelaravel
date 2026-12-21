@@ -9,7 +9,7 @@
 
             {{-- ================= HEADER / OVERVIEW ================= --}}
             <div class="card mb-4"
-                 style="background-image: url('{{ asset('css/img/magazine-bg.jpg') }}');
+                 style="background-image: url('{{ \App\Support\VersionedAsset::url('css/img/magazine-bg.jpg') }}');
                         background-size: cover;">
                 <div class="card-header">
                     <h4 class="card-title">

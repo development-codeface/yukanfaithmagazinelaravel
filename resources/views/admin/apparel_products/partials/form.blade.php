@@ -314,7 +314,7 @@
         <div class="mb-2">
             @foreach($product->images as $image)
                 <label class="product-image-preview">
-                    <img src="{{ asset($image->image_path) }}" alt="{{ $image->alt_text }}">
+                    <img src="{{ \App\Support\VersionedAsset::url($image->image_path) }}" alt="{{ $image->alt_text }}">
                     <span class="small">
                         <input type="checkbox" name="remove_images[]" value="{{ $image->id }}">
                         Remove
@@ -451,7 +451,7 @@
                             <div class="mb-2">
                                 @foreach($variant->images as $image)
                                     <label class="product-image-preview">
-                                        <img src="{{ asset($image->image_path) }}" alt="{{ $image->alt_text }}">
+                                        <img src="{{ \App\Support\VersionedAsset::url($image->image_path) }}" alt="{{ $image->alt_text }}">
                                         <span class="small"><input type="checkbox" name="remove_variant_images[]" value="{{ $image->id }}"> Remove</span>
                                     </label>
                                 @endforeach
@@ -690,4 +690,4 @@
     })();
 </script>
 <script type="application/json" data-product-errors>@json($errors->keys())</script>
-<script src="{{ asset('js/apparel-product-form.js') }}?v={{ filemtime(public_path('js/apparel-product-form.js')) }}" defer></script>
+<script src="{{ \App\Support\VersionedAsset::url('js/apparel-product-form.js') }}?v={{ filemtime(public_path('js/apparel-product-form.js')) }}" defer></script>

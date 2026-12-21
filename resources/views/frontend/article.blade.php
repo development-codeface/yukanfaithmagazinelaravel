@@ -13,7 +13,7 @@
 
             <div class="position-sticky" style="top: 100px;">
 
-                <img src="{{ asset($article->featured_image_url) }}"
+                <img src="{{ \App\Support\VersionedAsset::url($article->featured_image_url) }}"
                      class="img-fluid w-100">
 
                 @if($article->left_image_title)
@@ -83,7 +83,7 @@
 
                 @if(!empty($data['image']))
                     <div class="my-4">
-                        <img src="{{ asset($data['image']) }}"
+                        <img src="{{ \App\Support\VersionedAsset::url($data['image']) }}"
                              class="img-fluid w-100">
                     </div>
                 @endif
@@ -102,7 +102,7 @@
                         $html = $data['content'] ?? '';
                         if (!empty($data['image'])) {
                             $caption = $data['caption'] ?? '';
-                            $html .= '<figure class="article-block-image"><img src="'.e(asset($data['image'])).'" alt="'.e($caption).'">';
+                            $html .= '<figure class="article-block-image"><img src="'.e(\App\Support\VersionedAsset::url($data['image'])).'" alt="'.e($caption).'">';
                             if ($caption !== '') $html .= '<figcaption>'.e($caption).'</figcaption>';
                             $html .= '</figure>';
                         }

@@ -58,7 +58,7 @@
 
                                 <td>{{ $key + 1 }}</td>
                                 <td>
-                                    <img src="{{ asset($banner->image) }}"
+                                    <img src="{{ \App\Support\VersionedAsset::url($banner->image) }}"
                                         style="width:80px;height:50px;object-fit:cover;">
                                 </td>
                                 <td>
@@ -103,7 +103,7 @@
 @endsection
 @section('scripts')
     @parent
-    <script src="{{ asset('css/vendor/global/global.min.js') }}"></script>
+    <script src="{{ \App\Support\VersionedAsset::url('css/vendor/global/global.min.js') }}"></script>
     <script>
         $(function() {
             let dtButtons = $.extend(true, [], $.fn.dataTable.defaults.buttons)

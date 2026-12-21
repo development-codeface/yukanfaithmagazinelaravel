@@ -1,4 +1,4 @@
-<script src="{{ asset('ckeditor/ckeditor.js') }}"></script>
+<script src="{{ \App\Support\VersionedAsset::url('ckeditor/ckeditor.js') }}"></script>
 <script>
     document.querySelectorAll('.plan-description-editor').forEach(function (field) {
         CKEDITOR.replace(field.id, { height: 180, removePlugins: 'exportpdf', toolbar: [

@@ -21,5 +21,5 @@
 </div>
 @endsection
 @push('scripts')
-<script src="{{ asset('js/apparel-catalogue.js') }}" defer></script>
+<script src="{{ \App\Support\VersionedAsset::url('js/apparel-catalogue.js') }}" defer></script>
 @endpush

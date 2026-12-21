@@ -10,7 +10,7 @@
                 <tbody>
                     @forelse($ads as $ad)
                         <tr>
-                            <td><img src="{{ asset($ad->image) }}" alt="{{ $ad->title ?: 'Advertisement' }}" style="max-width:160px;max-height:80px;"></td>
+                            <td><img src="{{ \App\Support\VersionedAsset::url($ad->image) }}" alt="{{ $ad->title ?: 'Advertisement' }}" style="max-width:160px;max-height:80px;"></td>
                             <td>{{ $ad->title ?: '-' }}</td>
                             <td><a href="{{ $ad->link }}" target="_blank" rel="noopener noreferrer">{{ $ad->link }}</a></td>
                             <td>{{ $ad->status ? 'Active' : 'Inactive' }}</td>

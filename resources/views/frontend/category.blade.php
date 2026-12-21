@@ -14,7 +14,7 @@
 
 @if($hasBannerImage)
 <div class="category-hero-wrap">
-    <img src="{{ asset($category->banner_image) }}"
+    <img src="{{ \App\Support\VersionedAsset::url($category->banner_image) }}"
          alt="{{ $category->category_name }}"
          class="category-hero-image">
 </div>
@@ -62,7 +62,7 @@
 
     <div class="card h-100 shadow-sm border-0">
 
-        <img src="{{ asset($article->article_featured_image_url ?: $article->featured_image_url) }}"
+        <img src="{{ \App\Support\VersionedAsset::url($article->article_featured_image_url ?: $article->featured_image_url) }}"
              class="card-img-top"
              style="height:450px; object-fit:cover;">
 
@@ -123,7 +123,7 @@
 <a href="{{ $slider->link }}">
 @endif
 
-<img src="{{ asset($slider->image) }}"
+<img src="{{ \App\Support\VersionedAsset::url($slider->image) }}"
      class="d-block w-100"
      style=" object-fit:cover;">
 

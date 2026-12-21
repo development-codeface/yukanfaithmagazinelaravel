@@ -89,12 +89,11 @@
                 <form method="POST" action="{{ route('user.subscribe', $plan) }}" @if($type === 'both') onsubmit="return openDeliveryDialog(this)" @endif>
                     @csrf
                     <input type="hidden" name="delivery_type" value="{{ $type }}">
-                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> @if($trialEligible) I agree to pay {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} after my seven-day free trial and authorize automatic {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($targetInterval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. The trial is included in the first billing period. @else I agree to pay {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} today and authorize automatic {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($targetInterval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. @endif</label>
+                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring_billing" value="1" required> @if($trialEligible) I agree to pay {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} after my seven-day free trial and authorize automatic {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($targetInterval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. @else I agree to pay {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} today and authorize automatic {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ ($targetInterval === 'year' ? now()->addYearNoOverflow() : now()->addMonthNoOverflow())->format('F j, Y') }}, until I cancel my subscription. @endif</label>
                     <button class="btn btn-dark" type="submit">{{ $targetInterval === 'year' ? 'Get annually' : 'Get monthly' }}</button>
                 </form>
             @endif
         @else
-            <p>Seven days free, then {{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} every {{ $durationLabel }}. Cancel anytime.</p>
             <a class="btn btn-dark" href="{{ route('register') }}">Sign up</a>
         @endauth
     </div>

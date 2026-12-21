@@ -61,7 +61,7 @@
                             <td>{{ $product->id }}</td>
                             <td>
                                 @if($product->primaryImage)
-                                    <img src="{{ asset($product->primaryImage->image_path) }}" alt="{{ $product->name }}" style="width: 64px; height: 64px; object-fit: cover;">
+                                    <img src="{{ \App\Support\VersionedAsset::url($product->primaryImage->image_path) }}" alt="{{ $product->name }}" style="width: 64px; height: 64px; object-fit: cover;">
                                 @endif
                             </td>
                             <td>

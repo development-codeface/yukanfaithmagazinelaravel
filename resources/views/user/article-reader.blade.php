@@ -121,9 +121,9 @@ background: #e89145;
         <div class="col-lg-5">
             <div class="reader-media">
                 @if($article->featured_image_url)
-                    <img src="{{ asset($article->featured_image_url) }}" alt="{{ $article->title }}">
+                    <img src="{{ \App\Support\VersionedAsset::url($article->featured_image_url) }}" alt="{{ $article->title }}">
                 @else
-                    <img src="{{ asset('images/mag.jpg') }}" alt="{{ $article->title }}">
+                    <img src="{{ \App\Support\VersionedAsset::url('images/mag.jpg') }}" alt="{{ $article->title }}">
                 @endif
 
                 @if($article->left_image_title)
@@ -150,7 +150,7 @@ background: #e89145;
                     @endif
 
                     @if(!empty($data['image']))
-                        <img src="{{ asset($data['image']) }}" class="img-fluid w-100 my-4" alt="">
+                        <img src="{{ \App\Support\VersionedAsset::url($data['image']) }}" class="img-fluid w-100 my-4" alt="">
                     @endif
                 @endforeach
                 @if($article->issue && auth()->user()->canReadMagazine($article->issue))

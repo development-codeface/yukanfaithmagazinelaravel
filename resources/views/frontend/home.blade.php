@@ -11,20 +11,20 @@
                 <!-- <div class="swiper-wrapper">
 
             <div class="swiper-slide">
-                <img src="{{ asset('uploads/slider/cover3.jpeg') }}">
+                <img src="{{ \App\Support\VersionedAsset::url('uploads/slider/cover3.jpeg') }}">
             </div>
 
             <div class="swiper-slide">
-                <img src="{{ asset('uploads/slider/cover5.jpeg') }}">
+                <img src="{{ \App\Support\VersionedAsset::url('uploads/slider/cover5.jpeg') }}">
             </div>
 
             <div class="swiper-slide">
-                <img src="{{ asset('uploads/slider/cover4a.jpeg') }}">
+                <img src="{{ \App\Support\VersionedAsset::url('uploads/slider/cover4a.jpeg') }}">
             </div>
 
 
             <div class="swiper-slide">
-                <img src="{{ asset('uploads/slider/cover52.jpg') }}">
+                <img src="{{ \App\Support\VersionedAsset::url('uploads/slider/cover52.jpg') }}">
             </div>
 
 
@@ -34,7 +34,7 @@
 
                     @foreach ($banners as $banner)
                         <div class="swiper-slide">
-                            <img src="{{ asset($banner->image) }}" class="w-100">
+                            <img src="{{ \App\Support\VersionedAsset::url($banner->image) }}" class="w-100">
                         </div>
                     @endforeach
 
@@ -57,7 +57,7 @@
 
                         {{-- LEFT IMAGE --}}
                         <div class="col-lg-5 mb-4 mb-lg-0 feature-image">
-                            <img src="{{ asset($latestIssue->cover_image ?: 'images/mag.jpg') }}"
+                            <img src="{{ \App\Support\VersionedAsset::url($latestIssue->cover_image ?: 'images/mag.jpg') }}"
                                 alt="{{ $latestIssue->title }}" class="img-fluid w-100 shadow">
                         </div>
 
@@ -109,7 +109,7 @@
                         @foreach ($featuredArticles as $article)
                             <div class="col-md-6 col-lg-4">
                                 <article class="past-magazine-card h-100">
-                                    <img src="{{ asset($article->article_featured_image_url ?: $article->featured_image_url ?: 'images/mag.jpg') }}"
+                                    <img src="{{ \App\Support\VersionedAsset::url($article->article_featured_image_url ?: $article->featured_image_url ?: 'images/mag.jpg') }}"
                                         alt="{{ $article->title }}">
                                     <div class="past-magazine-card-body">
                                         @if ($article->date_label)
@@ -145,7 +145,7 @@
                                 @foreach ($pastIssues as $issue)
                                     <div class="swiper-slide">
                                         <article class="past-magazine-card">
-                                            <img src="{{ asset($issue->cover_image ?: 'images/mag.jpg') }}"
+                                            <img src="{{ \App\Support\VersionedAsset::url($issue->cover_image ?: 'images/mag.jpg') }}"
                                                 alt="{{ $issue->title }}">
 
                                             <div class="past-magazine-card-body">
@@ -218,9 +218,9 @@
                                     <article class="event-card">
 
                                         @if ($event->image)
-                                            <img src="{{ asset($event->image) }}" alt="{{ $event->title }}">
+                                            <img src="{{ \App\Support\VersionedAsset::url($event->image) }}" alt="{{ $event->title }}">
                                         @else
-                                            <img src="{{ asset('images/mag.jpg') }}" alt="{{ $event->title }}">
+                                            <img src="{{ \App\Support\VersionedAsset::url('images/mag.jpg') }}" alt="{{ $event->title }}">
                                         @endif
 
                                         <div class="event-card-body">

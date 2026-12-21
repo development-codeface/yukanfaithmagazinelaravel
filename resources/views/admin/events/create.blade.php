@@ -105,7 +105,7 @@
 
 
 @section('scripts')
-<script src="{{ asset('ckeditor/ckeditor.js') }}"></script>
+<script src="{{ \App\Support\VersionedAsset::url('ckeditor/ckeditor.js') }}"></script>
 
 <script>
 CKEDITOR.replace('editor',{

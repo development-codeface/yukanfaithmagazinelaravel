@@ -4,7 +4,7 @@
 <main class="register-page">
     <section class="register-shell">
         <div class="register-media">
-            <img src="{{ asset('images/mag.jpg') }}" alt="Yukan Faith Magazine">
+            <img src="{{ \App\Support\VersionedAsset::url('images/mag.jpg') }}" alt="Yukan Faith Magazine">
             <div class="register-media-copy">
                 <span>Yukan Faith Magazine</span>
                 <h1>Create your reading account</h1>

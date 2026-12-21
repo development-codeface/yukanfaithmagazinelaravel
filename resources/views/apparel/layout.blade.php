@@ -4,9 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'All products') | YukanFaith Apparel</title>
-    <link rel="stylesheet" href="{{ asset('css/apparel.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/site-design.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/apparel-catalogue.css') }}">
+    <link rel="stylesheet" href="{{ \App\Support\VersionedAsset::url('css/apparel.css') }}">
+    <link rel="stylesheet" href="{{ \App\Support\VersionedAsset::url('css/site-design.css') }}">
+    <link rel="stylesheet" href="{{ \App\Support\VersionedAsset::url('css/apparel-catalogue.css') }}">
     <meta name="apparel-currency" content="{{ strtoupper(config('services.stripe.currency', 'inr')) }}">
     @if(request()->routeIs('apparel.cart'))<noscript><style>.cart-panel[hidden]{display:flex}</style></noscript>@endif
 </head>
@@ -14,8 +14,8 @@
 <header class="store-header">
     <div class="store-container header-inner">
         <div class="store-brand-group">
-            {{-- <a class="brand magazine-brand" href="{{ route('home') }}" aria-label="YukanFaith home"><img src="{{ asset('uploads/yukan.png') }}" alt="YukanFaith"></a> --}}
-            <a class="brand apparel-brand" href="{{ route('apparel.index') }}" aria-label="YukanFaith Apparel"><img src="{{ asset('uploads/apparel-logo.png') }}" alt="YukanFaith Apparel"></a>
+            {{-- <a class="brand magazine-brand" href="{{ route('home') }}" aria-label="YukanFaith home"><img src="{{ \App\Support\VersionedAsset::url('uploads/yukan.png') }}" alt="YukanFaith"></a> --}}
+            <a class="brand apparel-brand" href="{{ route('apparel.index') }}" aria-label="YukanFaith Apparel"><img src="{{ \App\Support\VersionedAsset::url('uploads/apparel-logo.png') }}" alt="YukanFaith Apparel"></a>
         </div>
         <nav id="apparel-navigation" aria-label="Apparel categories">
             <a href="{{ route('apparel.index') }}" @if(request()->routeIs('apparel.index')) aria-current="page" @endif>All products</a>
@@ -34,7 +34,7 @@
             @endauth
         </div>
         <a class="cart-link" data-cart-open href="{{ route('apparel.cart') }}" aria-controls="cart-drawer" aria-expanded="false" aria-label="View shopping cart">
-            <img src="{{ asset('icons/shopping-cart-add-01-stroke-rounded.svg') }}" width="30" height="30" alt="" aria-hidden="true">
+            <img src="{{ \App\Support\VersionedAsset::url('icons/shopping-cart-add-01-stroke-rounded.svg') }}" width="30" height="30" alt="" aria-hidden="true">
             <span data-cart-count>{{ collect(session('apparel_cart', []))->sum('quantity') }}</span>
         </a>
     </div>
@@ -48,7 +48,7 @@
 <div id="cart-drawer-root" data-cart-url="{{ route('apparel.cart') }}" data-initial-open="{{ request()->routeIs('apparel.cart') || session('cart_open') ? 'true' : 'false' }}">
     @include('apparel.partials.cart-drawer', ['items' => app(\App\Http\Controllers\ApparelStoreController::class)->cartItems(request())])
 </div>
-<script src="{{ asset('js/apparel.js') }}" defer></script>
+<script src="{{ \App\Support\VersionedAsset::url('js/apparel.js') }}" defer></script>
 @stack('scripts')
 </body>
 </html>

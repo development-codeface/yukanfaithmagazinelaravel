@@ -16,9 +16,9 @@
 @endphp
 <div class="product-layout">
     <section class="gallery" aria-label="Product images">
-        <div class="main-image">@if($initialImage)<img id="main-image" src="{{ asset($initialImage->image_path) }}" alt="{{ $initialImage->alt_text ?: $product->name }}">@else<span>Image coming soon</span>@endif</div>
+        <div class="main-image">@if($initialImage)<img id="main-image" src="{{ \App\Support\VersionedAsset::url($initialImage->image_path) }}" alt="{{ $initialImage->alt_text ?: $product->name }}">@else<span>Image coming soon</span>@endif</div>
         <div class="thumbnails">
-            @foreach($gallery as $image)<button type="button" class="thumbnail" data-image-id="{{ $image->id }}" data-variant-id="{{ $image->apparel_product_variant_id }}" data-image="{{ asset($image->image_path) }}" data-alt="{{ $image->alt_text ?: $product->name }}" aria-label="View product image {{ $loop->iteration }}" aria-pressed="{{ $image->id === $initialImage?->id ? 'true' : 'false' }}"><img src="{{ asset($image->image_path) }}" alt="" loading="lazy"></button>@endforeach
+            @foreach($gallery as $image)<button type="button" class="thumbnail" data-image-id="{{ $image->id }}" data-variant-id="{{ $image->apparel_product_variant_id }}" data-image="{{ \App\Support\VersionedAsset::url($image->image_path) }}" data-alt="{{ $image->alt_text ?: $product->name }}" aria-label="View product image {{ $loop->iteration }}" aria-pressed="{{ $image->id === $initialImage?->id ? 'true' : 'false' }}"><img src="{{ \App\Support\VersionedAsset::url($image->image_path) }}" alt="" loading="lazy"></button>@endforeach
         </div>
     </section>
     <section class="product-info">
@@ -33,7 +33,7 @@
                 <fieldset class="variant-options"><legend>Choose an option</legend>
                 @foreach($product->variants as $variant)
                     @php($label = $variant->optionValues->map(fn ($v) => $v->option->name.': '.$v->value)->implode(' / ') ?: ($variant->option_value ?: trim(($variant->color_name ?? '').' '.($variant->size ?? ''))) ?: 'Standard')
-                    <label class="variant-option"><input type="radio" name="variant_id" value="{{ $variant->id }}" data-price="{{ $variant->price ?? $product->price }}" data-stock="{{ $variant->stock }}" data-image="{{ $variant->images->first() ? asset($variant->images->first()->image_path) : ($gallery->first() ? asset($gallery->first()->image_path) : '') }}" @checked($variant->id === $firstVariant?->id) @disabled($variant->stock < 1) required><span>{{ $label }}{{ $variant->stock < 1 ? ' — Sold out' : '' }}</span></label>
+                    <label class="variant-option"><input type="radio" name="variant_id" value="{{ $variant->id }}" data-price="{{ $variant->price ?? $product->price }}" data-stock="{{ $variant->stock }}" data-image="{{ $variant->images->first() ? \App\Support\VersionedAsset::url($variant->images->first()->image_path) : ($gallery->first() ? \App\Support\VersionedAsset::url($gallery->first()->image_path) : '') }}" @checked($variant->id === $firstVariant?->id) @disabled($variant->stock < 1) required><span>{{ $label }}{{ $variant->stock < 1 ? ' — Sold out' : '' }}</span></label>
                 @endforeach
                 </fieldset>
             @endif
@@ -53,7 +53,7 @@
             @foreach($product->detail_sections as $detail)
             <article class="product-detail-row">
                 @if(!empty($detail['icon_image_path']))
-                    <img class="product-detail-icon product-detail-icon-image" src="{{ asset($detail['icon_image_path']) }}" alt="" loading="lazy" width="60" height="60">
+                    <img class="product-detail-icon product-detail-icon-image" src="{{ \App\Support\VersionedAsset::url($detail['icon_image_path']) }}" alt="" loading="lazy" width="60" height="60">
                 @else
                     @include('apparel.partials.detail-icon', ['icon' => $detail['icon'] ?? 'info'])
                 @endif

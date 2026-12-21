@@ -36,6 +36,13 @@ Route::group([
 ], function () {
     Route::redirect('/', '/admin/report')->name('home');
 
+    Route::get('clear-view-cache', function () {
+        abort_unless(auth()->user()->is_admin, 403);
+        $status = \Illuminate\Support\Facades\Artisan::call('optimize:clear');
+        abort_if($status !== 0, 500, 'Unable to clear Laravel caches.');
+        return response('Laravel application, configuration, route, and view caches cleared successfully.');
+    })->name('view-cache.clear');
+
     // Permissions
     Route::delete('permissions/destroy', [PermissionsController::class, 'massDestroy'])->name('permissions.massDestroy');
     Route::resource('permissions', PermissionsController::class);

@@ -84,7 +84,7 @@
                            @if ($category->banner_image)
                             <img
                                 id="bannerPreview"
-                                src="{{ asset($category->banner_image) }}"
+                                src="{{ \App\Support\VersionedAsset::url($category->banner_image) }}"
                                 class="img-fluid mb-2"
                                 style="max-height:200px;border:1px solid #ddd;"
                                 alt="Banner Image">
@@ -134,7 +134,7 @@
                                     </div>
 
                                     <img class="img-fluid mt-2" style="max-height:100px;"
-                                        src="{{ asset($slider->image) }}">
+                                        src="{{ \App\Support\VersionedAsset::url($slider->image) }}">
                                 </td>
 
                                 <td>

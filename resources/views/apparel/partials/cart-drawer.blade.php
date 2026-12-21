@@ -10,7 +10,7 @@ $image = $item['variant']?->images->first() ?? $item['product']->primaryImage;
 $stock = $item['variant']?->stock ?? $item['product']->stock;
 @endphp
 <article class="cart-row">
-<a class="cart-image" href="{{ route('apparel.product', $item['product']->slug) }}">@if($image)<img src="{{ asset($image->image_path) }}" alt="{{ $item['product']->name }}">@else<span>No image</span>@endif</a>
+<a class="cart-image" href="{{ route('apparel.product', $item['product']->slug) }}">@if($image)<img src="{{ \App\Support\VersionedAsset::url($image->image_path) }}" alt="{{ $item['product']->name }}">@else<span>No image</span>@endif</a>
 <div class="cart-row-details"><a class="cart-product-name" href="{{ route('apparel.product', $item['product']->slug) }}">{{ $item['product']->name }}</a>
 @if($item['variant'])
 @foreach($item['variant']->optionValues as $value)<small>{{ $value->option->name }}: {{ $value->value }}</small>@endforeach

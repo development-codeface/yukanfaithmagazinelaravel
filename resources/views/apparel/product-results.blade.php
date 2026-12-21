@@ -3,7 +3,7 @@
     @php($image = $product->primaryImage ?? $product->variants->where('status', true)->flatMap->images->first())
     <article class="product-card">
     <a href="{{ route('apparel.product', $product->slug) }}">
-        <div class="card-image">@if($image)<img src="{{ asset($image->image_path) }}" alt="{{ $image->alt_text ?: $product->name }}" loading="lazy">@else<span>Image coming soon</span>@endif</div>
+        <div class="card-image">@if($image)<img src="{{ \App\Support\VersionedAsset::url($image->image_path) }}" alt="{{ $image->alt_text ?: $product->name }}" loading="lazy">@else<span>Image coming soon</span>@endif</div>
 
 
 

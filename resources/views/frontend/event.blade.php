@@ -13,7 +13,7 @@
 
             <div class="position-sticky" style="top: 100px;">
 
-                <img src="{{ asset($event->image) }}"
+                <img src="{{ \App\Support\VersionedAsset::url($event->image) }}"
                      class="img-fluid w-100 shadow-sm rounded">
 
                 @if($event->subtitle)

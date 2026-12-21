@@ -10,11 +10,11 @@
     @if (! $isAdminLogin)
         <main class="reader-login-shell">
             <section class="reader-login-hero" aria-label="Yukan Faith Magazine">
-                <img src="{{ asset('images/mag.jpg') }}" alt="Yukan Faith Magazine" class="reader-login-hero-image">
+                <img src="{{ \App\Support\VersionedAsset::url('images/mag.jpg') }}" alt="Yukan Faith Magazine" class="reader-login-hero-image">
                 <div class="reader-login-hero-overlay"></div>
                 <div class="reader-login-hero-content">
                     <a href="{{ route('home') }}" class="reader-login-brand" aria-label="Yukan Faith Magazine home">
-                        <img src="{{ asset('uploads/yukan.png') }}" alt="Yukan Faith Magazine">
+                        <img src="{{ \App\Support\VersionedAsset::url('uploads/yukan.png') }}" alt="Yukan Faith Magazine">
                     </a>
                     <p>Digital magazine access</p>
                     <h1>Read inspiring stories and continue your subscription.</h1>
@@ -24,7 +24,7 @@
             <section class="reader-login-panel">
                 <div class="reader-login-card">
                     <div class="reader-login-header">
-                        <img src="{{ asset('uploads/yukan.png') }}" alt="Yukan Faith Magazine" class="reader-login-logo">
+                        <img src="{{ \App\Support\VersionedAsset::url('uploads/yukan.png') }}" alt="Yukan Faith Magazine" class="reader-login-logo">
                         <p class="reader-login-eyebrow">Member login</p>
                         <h2>{{ $loginHeading }}</h2>
                         <p>{{ $loginSubheading }}</p>
@@ -417,7 +417,7 @@ letter-spacing: 1px;
     <div class="row ">
         <div class="col-md-7 vid">
             <div class="video-container">
-                 <img src="{{ asset('images/mag.jpg') }}" alt="Background Image" class="background-image">
+                 <img src="{{ \App\Support\VersionedAsset::url('images/mag.jpg') }}" alt="Background Image" class="background-image">
 
              </div>
         </div>
@@ -425,7 +425,7 @@ letter-spacing: 1px;
             <div class="row">
                 <div class="card col-lg-7 bg_bl">
                     <div class="card-body p-4">
-                        <p class="cn1z"><img class="w_100" src="{{ asset('css/img/sims1.png') }}" alt=""> </p>
+                        <p class="cn1z"><img class="w_100" src="{{ \App\Support\VersionedAsset::url('css/img/sims1.png') }}" alt=""> </p>
                         <!-- <h1>{{ trans('panel.site_title') }}</h1> -->
                         <div class="in_tex">
                             <p class="p_1">{{ $loginHeading }}</p>
