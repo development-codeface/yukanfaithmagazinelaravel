@@ -58,7 +58,7 @@
                 <p>Complete or cancel your pending annual upgrade before choosing another plan.</p>
             @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
                 && $targetInterval && !$sameTrialPlan && $upgradeSource->interval === 'month')
-                <p>Pay the full {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} price now. The new plan starts on {{ $upgradeSource->period_ends_at->format('d M Y') }}, after your current paid period ends.</p>
+                <!-- <p>Pay the full {{ $targetInterval === 'year' ? 'annual' : 'monthly' }} price now. The new plan starts on {{ $upgradeSource->period_ends_at->format('d M Y') }}, after your current paid period ends.</p> -->
                 <form method="POST" action="{{ route('user.magazine.prepaid.start', $upgradeSource) }}" data-confirm-upgrade @if($type === 'both') onsubmit="return openDeliveryDialog(this)" @endif>
                     @csrf
                     <input type="hidden" name="target_plan_id" value="{{ $plan->id }}">

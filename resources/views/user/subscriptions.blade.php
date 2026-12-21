@@ -240,7 +240,7 @@
                                                                 </form>
                                                             @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
                                                                 && $upgradeSource->interval === 'month' && !($upgradeSource->kind === 'founders' && $upgradeSource->interval === $interval))
-                                                                <p>Pay the full {{ $interval === 'year' ? 'annual' : 'monthly' }} price now. Founders Circle starts on {{ $upgradeSource->period_ends_at->format('d M Y') }}, after your current paid period ends.</p>
+                                                                <!-- <p>Pay the full {{ $interval === 'year' ? 'annual' : 'monthly' }} price now. Founders Circle starts on {{ $upgradeSource->period_ends_at->format('d M Y') }}, after your current paid period ends.</p> -->
                                                                 <form method="POST" action="{{ route('user.founders.prepaid.start', $upgradeSource) }}" data-confirm-upgrade>
                                                                     @csrf
                                                                     <input type="hidden" name="interval" value="{{ $interval }}">
