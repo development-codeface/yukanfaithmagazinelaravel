@@ -1,4 +1,7 @@
 <button type="button" class="btn btn-outline-dark mt-4" aria-haspopup="dialog" onclick="document.getElementById('print-purchase-dialog').showModal()">Buy this Magazine</button>
+@guest
+    <a class="btn btn-dark mt-4 ms-2" href="{{ route('register') }}">Sign up</a>
+@endguest
 <dialog id="print-purchase-dialog" aria-labelledby="print-purchase-title">
     <div class="print-purchase-heading">
         <div><p class="print-purchase-eyebrow">PRINT EDITION</p><h2 id="print-purchase-title">{{ $magazineIssue->title }}</h2></div>
