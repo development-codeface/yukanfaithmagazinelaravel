@@ -16,7 +16,7 @@
 <article class="selector-choice" id="package-{{ $plan->id }}-{{ $type }}">
     <label class="selector-choice-label">
         <input type="radio" name="plan_period_{{ $type }}" value="{{ $plan->id }}" @checked($loop->first)>
-        <span class="selector-choice-name">{{ $plan->offering_key ? ($plan->duration_type === 'months' ? 'Monthly subscription' : 'Annual plan') : $plan->name }} @if($current)<span class="plan-indicator">Active</span>@elseif($trialEligible && !$recurringActive && !$foundersInProgress)<span class="trial-badge">7-day trial</span>@endif<small>{{ $plan->offering_key ? $plan->name : $durationLabel }}</small></span>
+        <span class="selector-choice-name">{{ $plan->offering_key ? ($plan->duration_type === 'months' ? 'Monthly subscription' : 'Annual Subscription') : $plan->name }} @if($current)<span class="plan-indicator">Active</span>@elseif($trialEligible && !$recurringActive && !$foundersInProgress)<span class="trial-badge">7-day trial</span>@endif<small>{{ $plan->offering_key ? $plan->name : $durationLabel }}</small></span>
         <span class="selector-choice-price">{{ strtoupper(config('services.stripe.currency', 'usd')) }} {{ number_format((float) $price, 2) }} <small>/ {{ $pricePeriodLabel }}</small></span>
     </label>
     <div class="selector-details">

@@ -630,6 +630,23 @@ class MembershipFlowTest extends TestCase
             ->assertSee('onsubmit="return openDeliveryDialog(this)"', false);
     }
 
+    public function test_annual_upgrade_quote_preserves_local_subscription_end_and_expires_stale_quote(): void
+    {
+        foreach (['2026_12_14_000002_create_recurring_enrollments_table', '2026_12_17_000002_create_scheduled_membership_changes_table', '2026_12_17_000003_create_prepaid_founders_changes_table', '2026_12_17_000005_create_prepaid_magazine_changes_table', '2026_12_18_000001_create_annual_magazine_upgrades_table', '2026_12_20_000002_generalize_annual_magazine_upgrades'] as $migration) {
+            (require database_path('migrations/'.$migration.'.php'))->up();
+        }
+        $user = $this->user();
+        $plan = $this->plan();
+        $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $plan->id, 'kind' => 'magazine', 'interval' => 'year', 'delivery_type' => 'both', 'amount_minor' => 14500, 'currency' => 'usd', 'status' => 'active', 'starts_at' => now()->subMonth(), 'period_ends_at' => now()->addMonths(11)->startOfSecond(), 'stripe_subscription_id' => 'sub_timezone']);
+        \App\Models\RecurringPayment::create(['recurring_enrollment_id' => $enrollment->id, 'stripe_invoice_id' => 'in_timezone', 'amount_minor' => 14500, 'currency' => 'usd', 'paid_at' => now()]);
+        $service = app(\App\Services\AnnualMagazineUpgradeService::class);
+        $upgrade = $service->prepare($user, $enrollment, null, 14900, [], 'founders', 'digital');
+        $this->assertTrue($upgrade->fresh()->period_end->equalTo($enrollment->fresh()->period_ends_at));
+        $upgrade->update(['period_end' => $enrollment->period_ends_at->copy()->subHours(2)]);
+        $this->assertSame(['expired' => true], $service->checkout($user, $upgrade));
+        $this->assertSame('expired', $upgrade->fresh()->status);
+    }
+
     public function test_annual_upgrade_review_opens_confirmation_on_subscription_page(): void
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();

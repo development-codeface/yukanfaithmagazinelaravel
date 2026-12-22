@@ -168,7 +168,7 @@
                                     @if ($foundersAvailable)
                                         <div class="selector-periods" data-plan-format="founders">
                                             <h4>Select a Billing Cycle</h4>
-                                            @foreach (['month' => 'Monthly subscription', 'year' => 'Annual plan'] as $interval => $periodLabel)
+                                            @foreach (['month' => 'Monthly subscription', 'year' => 'Annual Subscription'] as $interval => $periodLabel)
                                                 @php
                                                     $amount =
                                                         $interval === 'month'
