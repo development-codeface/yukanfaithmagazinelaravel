@@ -1,6 +1,6 @@
 <section id="magazines" class="purchased-magazines" aria-labelledby="library-title">
     <header class="subscription-dashboard-heading">
-        <h2 id="library-title">Purchased magazines</h2>
+        <!-- <h2 id="library-title">Purchased magazines</h2> -->
 
     </header>
 
