@@ -51,7 +51,8 @@ class PaidTrialUpgradeService
             $samePlan = $source->kind === $kind && ($kind === 'founders' || $source->delivery_type === $type);
             $eligible = !($samePlan && $source->interval === $interval)
                 && ($source->interval === 'month'
-                    || ($source->interval === 'year' && $interval === 'year' && $amount > $source->amount_minor));
+                    || ($source->interval === 'year' && $interval === 'year' && $amount > $source->amount_minor
+                        && \App\Support\SubscriptionUpgradeRules::allowsAnnualTarget($source, $kind, $type)));
             abort_unless($eligible, 422, 'Choose a different eligible plan. Annual plans can only change to a higher-priced annual plan.');
             abort_if(\App\Models\RecurringTrialChange::where('recurring_enrollment_id', $source->id)->where('status', 'pending')->exists()
                 || \App\Models\FoundersTrialChange::where('recurring_enrollment_id', $source->id)->where('status', 'pending')->exists(), 422, 'Another plan change is in progress.');

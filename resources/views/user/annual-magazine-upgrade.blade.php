@@ -10,7 +10,6 @@
             <p>Your renewal remains canceled. Your upgraded access ends on {{ $upgrade->period_end->format('d M Y') }} and no renewal will be charged.</p>
         @else
             <p>Your next annual renewal on {{ $upgrade->period_end->format('d M Y') }} will be {{ strtoupper($upgrade->currency) }} {{ number_format($upgrade->target_amount_minor / 100, 2) }} until you cancel.</p>
-            <p>The renewal will use the payment method already saved for your current subscription. The card you use for this upgrade payment does not change it.</p>
         @endif
         <form method="POST" action="{{ route('user.magazine.annual-upgrade.checkout', $upgrade) }}">
             @csrf

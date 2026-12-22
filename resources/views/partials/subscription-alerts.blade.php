@@ -68,7 +68,7 @@
 
     document.addEventListener('submit', event => {
         const form = event.target;
-        if (!(form instanceof HTMLFormElement) || form.id === 'delivery-form') return;
+        if (!(form instanceof HTMLFormElement) || form.id === 'delivery-form' || form.hasAttribute('data-confirmed-upgrade')) return;
         if (approved.has(form)) { approved.delete(form); return; }
         const path = new URL(form.action, location.href).pathname;
         const isCancel = /cancel/.test(path);

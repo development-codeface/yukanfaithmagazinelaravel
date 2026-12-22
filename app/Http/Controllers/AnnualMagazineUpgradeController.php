@@ -16,7 +16,7 @@ class AnnualMagazineUpgradeController extends Controller
     {
         abort_unless((int) $upgrade->user_id === (int) $request->user()->id, 403);
         abort_unless($upgrade->status === 'pending', 422, 'This upgrade is no longer awaiting payment.');
-        return view('user.annual-magazine-upgrade', ['upgrade' => $upgrade]);
+        return redirect()->route('user.subscriptions', ['annual_upgrade' => $upgrade->id]);
     }
 
     public function prepare(Request $request, RecurringEnrollment $enrollment, AnnualMagazineUpgradeService $service)
@@ -32,7 +32,7 @@ class AnnualMagazineUpgradeController extends Controller
         $target = $kind === 'magazine' ? Plan::findOrFail($data['target_plan_id'] ?? 0) : null;
         $address = $type === 'both' ? PrintDelivery::address($request->input('delivery_address'), true) : [];
         $upgrade = $service->prepare($request->user(), $enrollment, $target, (int) $data['consented_amount'], $address, $kind, $type);
-        return view('user.annual-magazine-upgrade', ['upgrade' => $upgrade]);
+        return redirect()->route('user.subscriptions', ['annual_upgrade' => $upgrade->id]);
     }
 
     public function checkout(Request $request, AnnualMagazineUpgrade $upgrade, AnnualMagazineUpgradeService $service)

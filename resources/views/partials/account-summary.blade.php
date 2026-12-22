@@ -49,7 +49,7 @@
                 <p class="mt-3">Your annual upgrade payment was received. Your plan change is being finalized.</p>
             @else
                 <p class="mt-3">Your annual upgrade is awaiting confirmation or payment. The quoted difference is {{ strtoupper($annualMagazineUpgrade->currency) }} {{ number_format($annualMagazineUpgrade->amount_minor / 100, 2) }}.</p>
-                <a class="btn btn-light" href="{{ route('user.magazine.annual-upgrade.review', $annualMagazineUpgrade) }}">Review upgrade</a>
+                <a class="btn btn-light" href="{{ route('user.magazine.annual-upgrade.review', $annualMagazineUpgrade) }}">Upgrade</a>
                 <form class="mt-2" method="POST" action="{{ route('user.magazine.annual-upgrade.cancel', $annualMagazineUpgrade) }}">@csrf<button class="btn btn-outline-light" type="submit">Cancel pending upgrade</button></form>
             @endif
         @elseif($prepaidMagazineChange ?? false)

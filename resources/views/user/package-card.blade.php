@@ -9,7 +9,7 @@
     $targetInterval = ((int) $plan->duration === 1 && $plan->duration_type === 'months') ? 'month' : (((int) $plan->duration === 1 && $plan->duration_type === 'years') ? 'year' : null);
     $sameTrialPlan = $upgradeSource && $upgradeSource->kind === 'magazine' && (int) $upgradeSource->plan_id === (int) $plan->id && $upgradeSource->delivery_type === $type && $upgradeSource->interval === $targetInterval;
     $canUpgradeTrial = $trialUpgradeAvailable && $targetInterval && !$sameTrialPlan
-        && ($upgradeSource->interval === 'month' || ($targetInterval === 'year' && (int) round((float) $price * 100) > $upgradeSource->amount_minor));
+        && ($upgradeSource->interval === 'month' || ($targetInterval === 'year' && (int) round((float) $price * 100) > $upgradeSource->amount_minor && \App\Support\SubscriptionUpgradeRules::allowsAnnualTarget($upgradeSource, 'magazine', $type)));
     $needsTrialDeliveryAddress = $type === 'both' && (($upgradeSource?->delivery_type ?? null) !== 'both' || !$upgradeSource?->delivery_address);
     $trialUpgradeRenewal = $canUpgradeTrial ? \App\Support\RecurringBillingSchedule::forStart(\Carbon\CarbonImmutable::instance($upgradeSource->starts_at), $targetInterval)['first_renewal'] : null;
 @endphp
@@ -69,7 +69,7 @@
                 </form>
             @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
                 && $upgradeSource->interval === 'year' && $upgradeSource->status !== 'past_due' && $upgradeSource->starts_at && $targetInterval === 'year'
-                && !$sameTrialPlan && (int) round((float) $price * 100) > $upgradeSource->amount_minor)
+                && !$sameTrialPlan && (int) round((float) $price * 100) > $upgradeSource->amount_minor && \App\Support\SubscriptionUpgradeRules::allowsAnnualTarget($upgradeSource, 'magazine', $type))
                 <p>Your new plan starts after payment. Review the prorated difference for the rest of your current period.</p>
                 <form method="POST" action="{{ route('user.magazine.annual-upgrade.prepare', $upgradeSource) }}" data-confirm-upgrade @if($type === 'both') onsubmit="return openDeliveryDialog(this)" @endif>
                     @csrf
@@ -77,7 +77,7 @@
                     <input type="hidden" name="target_type" value="{{ $type }}">
                     <input type="hidden" name="target_plan_id" value="{{ $plan->id }}">
                     <input type="hidden" name="consented_amount" value="{{ (int) round((float) $price * 100) }}">
-                    <button class="btn btn-dark" type="submit">Review upgrade</button>
+                    <button class="btn btn-dark" type="submit">Upgrade</button>
                 </form>
             @elseif($foundersInProgress)
                 <p>@if($foundersEnrollment->status === 'trialing' && $foundersEnrollment->trial_ends_at?->lte(now()->addMinutes(95))) This trial is close to ending; please choose a plan after it ends or after canceling it. @elseif($foundersEnrollment->interval === 'year') Annual plans can change only to a higher-priced annual plan. @else This change is unavailable close to the end of the current period. You can choose a plan after it ends. @endif</p>

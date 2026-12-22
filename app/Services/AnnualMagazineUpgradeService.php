@@ -39,6 +39,7 @@ class AnnualMagazineUpgradeService
                 $targetAmount = (int) round((float) $target->getAttribute($type.'_price') * 100);
             }
             abort_unless($targetAmount > $source->amount_minor && $targetAmount === $consentedAmount, 422, 'The annual price has changed or is not higher than your current plan.');
+            abort_unless(\App\Support\SubscriptionUpgradeRules::allowsAnnualTarget($source, $kind, $type), 422, 'This annual plan change is not an upgrade.');
             abort_unless(in_array($source->kind, ['magazine', 'founders'], true) && $source->interval === 'year'
                 && in_array($source->status, ['active', 'canceled', 'prepaid'], true) && ($source->stripe_subscription_id || $source->stripe_schedule_id || ($source->cancel_requested && $this->prepaidCustomer($source)))
                 && $source->starts_at && $source->starts_at->lte(now()) && $source->period_ends_at?->gt(now()->addMinutes(35)) && ($type !== 'both' || !empty($address))

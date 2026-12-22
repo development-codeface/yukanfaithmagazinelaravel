@@ -23,6 +23,9 @@
         <div class="container">
             @include('partials.subscription-alerts')
             @auth
+                @if($annualMagazineUpgrade && $annualMagazineUpgrade->status === 'pending' && (string) request('annual_upgrade') === (string) $annualMagazineUpgrade->id)
+                    @include('user.annual-magazine-upgrade-dialog', ['upgrade' => $annualMagazineUpgrade])
+                @endif
                 <nav class="dashboard-tabs" role="tablist" aria-label="Account sections">
                     <button type="button" role="tab" id="tab-subscription" aria-controls="panel-subscription"
                         aria-selected="true">My Subscription</button>
@@ -173,7 +176,7 @@
                                                             : $foundersSetting->annual_amount_minor;
                                                     $canChangeTrialToFounders = $trialUpgradeAvailable && $amount > 0
                                                         && !($upgradeSource->kind === 'founders' && $upgradeSource->interval === $interval)
-                                                        && ($upgradeSource->interval === 'month' || ($interval === 'year' && $amount > $upgradeSource->amount_minor));
+                                                        && ($upgradeSource->interval === 'month' || ($interval === 'year' && $amount > $upgradeSource->amount_minor && \App\Support\SubscriptionUpgradeRules::allowsAnnualTarget($upgradeSource, 'founders', null)));
                                                     $foundersCurrent =
                                                         $foundersEnrollment &&
                                                         ($foundersEnrollment->stripe_schedule_id || $foundersEnrollment->stripe_subscription_id) &&
@@ -235,8 +238,7 @@
                                                                     @csrf
                                                                     <input type="hidden" name="interval" value="{{ $interval }}">
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} today and authorize automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ $foundersTrialRenewal->format('F j, Y') }}, until I cancel my subscription.</label>
-                                                                    <label class="d-block mb-3 checking-mark"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic renewal on {{ $foundersTrialRenewal->format('d M Y') }}, then every {{ $interval }} until I cancel.</label>
+                                                                    <label class="d-block mb-3 checking-mark"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} today and authorize automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewals beginning on {{ $foundersTrialRenewal->format('F j, Y') }}, until I cancel my subscription.</label>
                                                                     <button class="btn btn-dark" type="submit">Upgrade</button>
                                                                 </form>
                                                             @elseif($paidUpgradeAvailable && !$annualMagazineUpgrade && !$prepaidMagazineChange && !$prepaidFoundersChange && !$scheduledFoundersChange
@@ -258,7 +260,7 @@
                                                                     <input type="hidden" name="target_kind" value="founders">
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
                                                                     <label class="d-block mb-3 checking-mark"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic {{ $interval === 'year' ? 'annual' : 'monthly' }} renewal after the new plan starts until I cancel.</label>
-                                                                    <button class="btn btn-dark" type="submit">Review upgrade</button>
+                                                                    <button class="btn btn-dark" type="submit">Upgrade</button>
                                                                 </form>
                                                             @elseif ($foundersCurrent)
                                                                 <p>Your agreed price:

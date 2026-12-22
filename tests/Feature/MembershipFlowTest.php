@@ -431,6 +431,26 @@ class MembershipFlowTest extends TestCase
         $this->post(route('user.recurring-upgrade.trial', $enrollment), $body)->assertStatus(422);
     }
 
+    public function test_annual_digital_trial_upgrade_charges_full_print_price(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        (require database_path('migrations/2026_12_17_000001_create_recurring_trial_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_17_000004_create_founders_trial_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
+        (require database_path('migrations/2026_12_19_000004_add_stripe_token_to_paid_trial_upgrades.php'))->up();
+        $user = $this->user();
+        $current = $this->plan();
+        $target = Plan::create(['name' => 'Annual Print', 'duration' => 1, 'duration_type' => 'years', 'price' => 145, 'both_price' => 145, 'status' => 1]);
+        $start = now()->subDay();
+        $trialEnd = $start->copy()->addDays(7);
+        $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $current->id, 'kind' => 'magazine', 'interval' => 'year', 'delivery_type' => 'digital', 'amount_minor' => 4900, 'currency' => 'usd', 'status' => 'trialing', 'stripe_subscription_id' => 'sub_upgrade', 'stripe_schedule_id' => 'sub_sched_upgrade', 'starts_at' => $start, 'trial_ends_at' => $trialEnd]);
+        $this->fakePaidTrialCheckout($start, $trialEnd);
+        $address = array_merge($this->address(), ['city' => 'New York', 'state' => 'NY', 'postal_code' => '10001', 'country' => 'US']);
+        $this->actingAs($user)->post(route('user.recurring-upgrade.trial', $enrollment), ['plan_id' => $target->id, 'delivery_type' => 'both', 'delivery_address' => $address, 'expected_amount_minor' => 14500, 'accept_recurring_billing' => 1])->assertRedirect('https://checkout.stripe.test/session');
+        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => str_ends_with($request->url(), '/checkout/sessions') && $request['line_items'][0]['price_data']['unit_amount'] === 14500);
+        $this->assertSame(14500, \App\Models\PaidTrialUpgrade::firstOrFail()->amount_minor);
+    }
+
     public function test_trial_upgrade_guards_old_schedule_and_anchors_annual_renewal_to_original_start(): void
     {
         (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
@@ -608,6 +628,19 @@ class MembershipFlowTest extends TestCase
             ->assertSee('Pay the full new plan price now')->assertSee('I agree to pay USD 145.00 now')
             ->assertSee('automatic renewal on '.$enrollment->starts_at->copy()->addYearNoOverflow()->format('d M Y'))
             ->assertSee('onsubmit="return openDeliveryDialog(this)"', false);
+    }
+
+    public function test_annual_upgrade_review_opens_confirmation_on_subscription_page(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        (require database_path('migrations/2026_12_18_000001_create_annual_magazine_upgrades_table.php'))->up();
+        $user = $this->user();
+        $plan = $this->plan();
+        $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $plan->id, 'kind' => 'magazine', 'interval' => 'year', 'delivery_type' => 'digital', 'amount_minor' => 4900, 'currency' => 'usd', 'status' => 'active', 'starts_at' => now()->subMonth(), 'period_ends_at' => now()->addMonths(11), 'stripe_subscription_id' => 'sub_popup']);
+        $upgrade = \App\Models\AnnualMagazineUpgrade::create(['user_id' => $user->id, 'enrollment_id' => $enrollment->id, 'target_kind' => 'founders', 'target_type' => 'digital', 'amount_minor' => 392, 'target_amount_minor' => 14900, 'currency' => 'usd', 'period_end' => $enrollment->period_ends_at, 'status' => 'pending']);
+        $url = route('user.subscriptions', ['annual_upgrade' => $upgrade->id]);
+        $this->actingAs($user)->get(route('user.magazine.annual-upgrade.review', $upgrade))->assertRedirect($url);
+        $this->get($url)->assertOk()->assertSee('annual-upgrade-dialog', false)->assertSee('USD 3.92')->assertSee('USD 149.00')->assertSee('name="accept_upgrade"', false)->assertSee('data-confirmed-upgrade', false);
     }
 
     public function test_paid_annual_digital_shows_print_upgrade_review_and_delivery_dialog(): void
