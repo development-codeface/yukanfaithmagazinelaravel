@@ -63,7 +63,7 @@ class AnnualMagazineUpgradeService
             abort_unless($quote['amount_due_now'] >= 50, 422, 'Too little time remains to process this upgrade.');
             return AnnualMagazineUpgrade::create(['user_id' => $user->id, 'enrollment_id' => $source->id,
                 'plan_id' => $target?->id, 'target_kind' => $kind, 'target_type' => $type, 'idempotency_token' => (string) Str::uuid(), 'delivery_address' => $address, 'amount_minor' => $quote['amount_due_now'],
-                'target_amount_minor' => $targetAmount, 'currency' => $source->currency, 'period_end' => $end]);
+                'target_amount_minor' => $targetAmount, 'currency' => $source->currency, 'period_end' => $source->period_ends_at]);
         });
     }
 
@@ -73,6 +73,11 @@ class AnnualMagazineUpgradeService
             $source = RecurringEnrollment::lockForUpdate()->findOrFail($change->enrollment_id);
             $change = AnnualMagazineUpgrade::lockForUpdate()->findOrFail($change->id);
             abort_unless((int) $change->user_id === (int) $user->id, 403);
+            if ($change->status === 'pending' && !$change->checkout_session_id && !$change->checkout_expires_at
+                && !$source->period_ends_at?->equalTo($change->period_end)) {
+                $change->update(['status' => 'expired']);
+                return ['expired' => true];
+            }
             abort_unless($change->status === 'pending' && in_array($source->status, ['active', 'canceled', 'prepaid'], true)
                 && $source->period_ends_at?->equalTo($change->period_end)
                 && $change->period_end->gt(now()->addMinutes(35)), 422, 'This upgrade is no longer available.');

@@ -234,7 +234,7 @@ margin-bottom: 20px;
                     @if(auth()->check() && auth()->user()->canReadMagazine($article->issue))
                         <a href="{{ route('user.subscriptions') }}" class="btn btn-outline-dark mb-3">Read from My Dashboard</a>
                     @endif
-                    @if(auth()->check() && !auth()->user()->hasActiveSubscription() && $article->issue->prices())
+                    @if($article->issue->prices() && (auth()->guest() || !auth()->user()->hasActiveSubscription()))
                     @include('partials.magazine-purchase-popup', ['magazineIssue' => $article->issue])
                     @endif
                 </div>
