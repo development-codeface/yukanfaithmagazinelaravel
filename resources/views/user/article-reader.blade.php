@@ -134,10 +134,13 @@ background: #e89145;
 
         <div class="col-lg-7">
             <div class="reader-content" data-reading-progress>
-                <h1>{{ $article->title }}</h1>
+                @if($article->date_label)
+                    <p class="magazine-date-label" style="margin-bottom: 20px;";>{{ $article->date_label }}</p>
+                @endif
+                <!-- <h1>{{ $article->title }}</h1> -->
 
                 @if($article->summary)
-                    <p class="reader-summary">{{ $article->summary }}</p>
+                    <p class="class="article-editor-content"">{{ $article->summary }}</p>
                 @endif
 
                 @foreach($article->blocks as $block)

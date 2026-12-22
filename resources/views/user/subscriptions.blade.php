@@ -96,6 +96,14 @@
                             fn($type) => $paidPlans->contains(fn($plan) => array_key_exists($type, $plan->prices())),
                         );
                         $foundersAvailable = $foundersSetting && $foundersSetting->is_active;
+                        $currentFormat = auth()->check() ? $availableFormats->first(
+                            fn($type) => $paidPlans->contains(fn($plan) => array_key_exists($type, $plan->prices()) && auth()->user()->hasCurrentPackage($plan->id, $type))
+                        ) : null;
+                        if (!$currentFormat && $foundersAvailable && $foundersEnrollment && auth()->user()?->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists()) {
+                            $currentFormat = 'founders';
+                        }
+                        $initialFormat = request()->filled('type') && $availableFormats->contains($selectedType)
+                            ? $selectedType : ($currentFormat ?? $availableFormats->first() ?? ($foundersAvailable ? 'founders' : null));
                     @endphp
                     <div class="subscription-layout">
                         <aside class="subscription-aside" aria-label="About YuKanFaith Magazine subscriptions">
@@ -141,14 +149,14 @@
                                             @foreach ($availableFormats as $type)
                                                 <label class="selector-format">
                                                     <input type="radio" name="plan_format" value="{{ $type }}"
-                                                        @checked($type === ($availableFormats->contains($selectedType) ? $selectedType : $availableFormats->first()))>
-                                                    <span><strong>{{ $type === 'digital' ? 'Digital' : 'Print + Digital' }} @if(auth()->check() && $paidPlans->contains(fn($plan) => array_key_exists($type, $plan->prices()) && auth()->user()->hasCurrentPackage($plan->id, $type)))<span class="plan-indicator">Active</span>@endif</strong><small>{{ $type === 'digital' ? 'Enjoy unlimited access to our digital editions and archives.' : 'Enjoy full digital access along with printed editions delivered to your doorstep.' }}</small></span>
+                                                        @checked($type === $initialFormat)>
+                                                    <span><strong>{{ $type === 'digital' ? 'Digital Plan' : 'Print + Digital Plan' }} @if(auth()->check() && $paidPlans->contains(fn($plan) => array_key_exists($type, $plan->prices()) && auth()->user()->hasCurrentPackage($plan->id, $type)))<span class="plan-indicator">Active</span>@endif</strong><small>{{ $type === 'digital' ? 'Enjoy unlimited access to our digital editions and archives.' : 'Enjoy full digital access along with printed editions delivered to your doorstep.' }}</small></span>
                                                 </label>
                                             @endforeach
                                             @if ($foundersAvailable)
                                                 <label class="selector-format">
                                                     <input type="radio" name="plan_format" value="founders"
-                                                        @checked($availableFormats->isEmpty())>
+                                                        @checked($initialFormat === 'founders')>
                                                     <span><strong>Founders Circle @if($foundersEnrollment && ($foundersEnrollment->stripe_schedule_id || $foundersEnrollment->stripe_subscription_id) && (!$foundersEnrollment->cancel_requested || $foundersEnrollment->period_ends_at?->isFuture()) && auth()->user()?->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists())<span class="plan-indicator">Active</span>@endif</strong><small>Enjoy unlimited digital access while supporting the mission of YuKanFaith Magazine.</small></span>
                                                 </label>
                                             @endif
@@ -182,6 +190,7 @@
                                                         ($foundersEnrollment->stripe_schedule_id || $foundersEnrollment->stripe_subscription_id) &&
                                                         (!$foundersEnrollment->cancel_requested ||
                                                             $foundersEnrollment->period_ends_at?->isFuture());
+                                                    $hasCurrentFoundersChoice = $foundersCurrent && auth()->user()?->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists();
                                                     $magazineInProgress =
                                                         $magazineEnrollment &&
                                                         in_array($magazineEnrollment->status, [
@@ -196,7 +205,7 @@
                                                 <article class="selector-choice" id="founders-{{ $interval }}">
                                                     <label class="selector-choice-label">
                                                         <input type="radio" name="plan_period_founders"
-                                                            value="{{ $interval }}" @checked($loop->first)>
+                                                            value="{{ $interval }}" @checked(($hasCurrentFoundersChoice && $foundersEnrollment->interval === $interval) || (!$hasCurrentFoundersChoice && $loop->first))>
                                                         <span class="selector-choice-name">{{ $periodLabel }} @if($foundersCurrent && $foundersEnrollment->interval === $interval && auth()->user()?->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists())<span class="plan-indicator">Active</span>@elseif($trialEligible && !$magazineInProgress && !$foundersCurrent)<span class="trial-badge">7-day trial</span>@endif<small>Founders
                                                                 Circle</small></span>
                                                         <span class="selector-choice-price">USD {{ number_format($amount / 100, 2) }} <small>/ {{ $interval === 'year' ? 'yr' : 'month' }}</small></span>
