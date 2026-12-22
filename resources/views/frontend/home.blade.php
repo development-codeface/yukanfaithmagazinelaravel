@@ -432,7 +432,7 @@
         .past-magazine-card {
             display: flex;
             flex-direction: column;
-            height: 100%;
+            height: max-content;
             overflow: hidden;
             border: 1px solid #e6ded4;
             /* border-radius: 0px; */
@@ -456,7 +456,7 @@
         .past-magazine-card-body {
             display: flex;
             flex: 1;
-            /* min-height: 200px; */
+            min-height: 200px;
             flex-direction: column;
             padding: 22px 18px;
             border-top: 4px solid #d5a64b;

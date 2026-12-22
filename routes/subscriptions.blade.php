@@ -1564,7 +1564,11 @@ font-weight: 600;
             border-top: 1px solid #e6e1dc;
             padding: 16px 20px 20px 49px;
         }
-
+.selector-details p {
+    padding: 10px;
+    max-width: fit-content;
+    border: 1px solid #213f618c;
+}
         .selector-details .btn {
                border-radius: 0px;
     font-size: 13px;
@@ -1854,10 +1858,10 @@ color: #ffffff !important;
             margin-bottom: 0px;
             width: 100%;
             max-width: 240px;
-            aspect-ratio: 4 / 4;
+            /* aspect-ratio: 4 / 4; */
             object-fit: cover;
             border-radius: 0px;
-            height: 400px;
+            /* height: 400px; */
             max-width: 100%;
         }
 

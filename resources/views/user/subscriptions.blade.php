@@ -565,7 +565,9 @@
         }
 
         .subscription-dashboard-heading {
-            margin: 0 0 22px;
+               gap: 50px;
+    flex-wrap: wrap;
+    margin: 0 0 22px;
     display: flex;
     justify-content: space-between;
         }
@@ -662,9 +664,11 @@ text-transform: uppercase;
         }
 
         .current-plan-main p {
-            margin: 0px;
-            margin-top: 0px;
-            color: #d6e0eb;
+                margin: 0px;
+    margin-top: 6px;
+    text-transform: uppercase;
+    color: #d6e0eb;
+    letter-spacing: .2px;
             font-size: 14px;
             width: 415px;
 
@@ -708,6 +712,7 @@ font-weight: 600 !important;
         .current-plan-actions {
             display: flex;
             flex-wrap: wrap;
+            margin-right: auto;
             gap: 8px;
         }
 
@@ -721,6 +726,10 @@ font-weight: 600 !important;
     font-weight: 600;
     letter-spacing: 1px;
         }
+        .heder-subscr {
+    max-width: 916px;
+    width: 100%;
+}
 
 .account-summary .btn.btn-outline-light{
  color: #ffffff;
@@ -1614,7 +1623,11 @@ font-weight: 600;
             border-top: 1px solid #e6e1dc;
             padding: 16px 20px 30px 49px;
         }
-
+.selector-details p {
+    padding: 10px;
+    max-width: fit-content;
+    border: 1px solid #213f618c;
+}
         .selector-details .btn {
                border-radius: 0px;
     font-size: 14px;
@@ -1898,10 +1911,10 @@ color: #ffffff !important;
             margin-bottom: 0px;
             width: 100%;
             max-width: 240px;
-            aspect-ratio: 4 / 4;
+            /* aspect-ratio: 4 / 4; */
             object-fit: cover;
             border-radius: 0px;
-            height: 400px;
+            /* height: 400px; */
             max-width: 100%;
         }
 

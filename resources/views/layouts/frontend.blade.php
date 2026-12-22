@@ -213,9 +213,9 @@ letter-spacing: 1px;
         }
 
         .user-menu form {
-            margin-top:0px;
+            margin-top:14px;
 padding-top: 14px;
- border-top: 1px solid #213e60;
+ border-top: 2px solid #3b4d5d38;
         }
         .user-menu .dropdown-menu {
              min-width: 240px;

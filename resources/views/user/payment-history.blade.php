@@ -10,7 +10,11 @@
         }
 
         .history-heading {
-            margin-bottom: 30px;
+                display: flex;
+    margin-bottom: 30px;
+    gap: 40px;
+    align-items: center;
+    justify-content: space-between;
         }
 .history-heading .btn{
     color: #213f61;
@@ -189,8 +193,11 @@ color: #627184;
         <div class="container">
             <header class="history-heading">
                 {{-- <p class="eyebrow">My account</p> --}}
-                <h1>Payment History</h1>
+<div class="history-heder">
+ <h1>Payment History</h1>
                 <p>View your successful subscription, magazine, article, and apparel payments.</p>
+
+</div>
                 <a class="btn btn-outline-dark mt-3" href="{{ route('user.subscriptions') }}">Back to My Subscription</a>
             </header>
             <section class="history-card" aria-labelledby="history-heading">
