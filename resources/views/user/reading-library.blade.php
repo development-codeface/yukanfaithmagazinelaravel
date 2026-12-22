@@ -1,7 +1,7 @@
 @auth
 <section id="my-library" class="single-magazine-section" aria-labelledby="reading-library-title">
     <header class="subscription-dashboard-heading">
-        <h2 id="reading-library-title">My Library</h2>
+        <!-- <h2 id="reading-library-title">My Library</h2> -->
 
         {{-- <span>Recently read</span> --}}
     </header>

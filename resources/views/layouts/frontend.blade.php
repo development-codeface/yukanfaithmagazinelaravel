@@ -598,7 +598,7 @@ font-size: 17px;
 
     {{-- ================= COPYRIGHT ================= --}}
     <p class=" small mt-3">
-        Copyright © {{ date('Y') }} - All rights reserved
+        © 2026 YuKanFaith Magazine. All rights reserved.
     </p>
     </div>
 
