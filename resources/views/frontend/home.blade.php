@@ -400,8 +400,8 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            gap: 9px;
-            margin-top: 18px;
+            gap: 12px;
+            margin-top: 30px;
         }
 
         .past-magazines-pagination-bullet {

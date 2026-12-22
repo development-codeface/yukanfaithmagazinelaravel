@@ -213,13 +213,13 @@ letter-spacing: 1px;
         }
 
         .user-menu form {
-            margin-top:20px;
+            margin-top:0px;
 padding-top: 14px;
  border-top: 1px solid #213e60;
         }
         .user-menu .dropdown-menu {
              min-width: 240px;
-             padding: 30px 10px;
+             padding: 20px 10px;
              border: 1px solid #eadcd4;
              box-shadow: 0 10px 30px rgba(0,0,0,.1);
              }
@@ -292,6 +292,7 @@ padding-bottom:20px;
        text-transform: uppercase;
 display: inline-flex;
     /* flex: 1 1 130px; */
+    letter-spacing:1.2px;
     align-items: center;
     justify-content: center;
     gap: 9px;

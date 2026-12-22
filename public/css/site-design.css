@@ -38,6 +38,22 @@ border-radius: 0px;
     text-decoration: none;
 
 }
+
+footer.border-top.mt-5.pt-5.bg-light .btn-success{
+color: #fff;
+    background-color: #25D366;
+    border-color: #25D366;
+    text-transform: uppercase;
+    /* display: block; */
+border-radius: 0px;
+    padding: 12px 34px;
+    margin-top: auto;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    text-decoration: none;
+}
 .page-item.active .page-link {
     color: #fff;
     background-color: #e89145;
