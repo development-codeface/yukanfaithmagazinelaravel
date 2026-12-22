@@ -231,7 +231,7 @@
                                                                     <form method="POST" action="{{ route('user.founders.prepaid.start', $magazineEnrollment) }}">
                                                                         @csrf
                                                                         <input type="hidden" name="consented_amount" value="{{ $prepaidFoundersChange->amount_minor }}">
-                                                                        <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($prepaidFoundersChange->amount_minor / 100, 2) }} now for one year starting {{ $prepaidFoundersChange->starts_at->format('d M Y') }}, and to annual renewal until I cancel.</label>
+                                                                        <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> <p> I agree to pay USD {{ number_format($prepaidFoundersChange->amount_minor / 100, 2) }} now for one year starting {{ $prepaidFoundersChange->starts_at->format('d M Y') }}, and to annual renewal until I cancel.</p></label>
                                                                         <button class="btn btn-dark" type="submit">Continue annual checkout</button>
                                                                     </form>
                                                                 @else
@@ -259,7 +259,7 @@
                                                                     @csrf
                                                                     <input type="hidden" name="interval" value="{{ $interval }}">
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic renewal on {{ $foundersTrialRenewal->format('d M Y') }}, then every {{ $interval }} until I cancel.</label>
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required><p> I agree to pay USD {{ number_format($amount / 100, 2) }} now and to automatic renewal on {{ $foundersTrialRenewal->format('d M Y') }}, then every {{ $interval }} until I cancel. </p></label>
                                                                     <button class="btn btn-dark" type="submit">Upgrade</button>
                                                                 </form>
                                                             @elseif($interval === 'month' && $canScheduleFoundersChange)
@@ -269,7 +269,7 @@
                                                                     <input type="hidden" name="enrollment_id" value="{{ $magazineEnrollment->id }}">
                                                                     <input type="hidden" name="interval" value="month">
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="consent" value="1" required> I agree to be charged USD {{ number_format($amount / 100, 2) }} when Founders Circle starts on {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, then every month until I cancel.</label>
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="consent" value="1" required><p> I agree to be charged USD {{ number_format($amount / 100, 2) }} when Founders Circle starts on {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, then every month until I cancel.</p><label>
                                                                     <button class="btn btn-dark" type="submit">Schedule Founders Circle</button>
                                                                 </form>
                                                             @elseif($interval === 'year' && $canScheduleFoundersChange && \Illuminate\Support\Facades\Schema::hasTable('prepaid_founders_changes') && $magazineEnrollment->period_ends_at->gt(now()->addMinutes(35)))
@@ -277,7 +277,7 @@
                                                                 <form method="POST" action="{{ route('user.founders.prepaid.start', $magazineEnrollment) }}">
                                                                     @csrf
                                                                     <input type="hidden" name="consented_amount" value="{{ $amount }}">
-                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required> I agree to pay USD {{ number_format($amount / 100, 2) }} now for one year starting {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, and to annual renewal until I cancel.</label>
+                                                                    <label class="d-block mb-3"><input type="checkbox" name="accept_recurring" value="1" required><p> I agree to pay USD {{ number_format($amount / 100, 2) }} now for one year starting {{ $magazineEnrollment->period_ends_at->format('d M Y') }}, and to annual renewal until I cancel.</p></label>
                                                                     <button class="btn btn-dark" type="submit">Continue to annual payment</button>
                                                                 </form>
                                                             @elseif($magazineInProgress || $subscription)
@@ -294,11 +294,11 @@
                                                                     <input type="hidden" name="annual_amount_minor"
                                                                         value="{{ $foundersSetting->annual_amount_minor }}">
                                                                     <label class="d-block mb-3"><input type="checkbox"
-                                                                            name="accept_recurring" value="1" required> I
+                                                                            name="accept_recurring" value="1" required><p> I
                                                                         agree to be charged USD
                                                                         {{ number_format($amount / 100, 2) }} {{ $trialEligible ? 'after the seven-day trial' : 'now' }}, then every {{ $interval }} from my
                                                                         signup date until I cancel. @if($trialEligible) The trial is included in the
-                                                                        first billing period. @endif</label>
+                                                                        first billing period. @endif</p></label>
                                                                     <button class="btn btn-dark" type="submit">{{ $interval === 'year' ? 'Get annually' : 'Get monthly' }}</button>
                                                                 </form>
                                                             @endif

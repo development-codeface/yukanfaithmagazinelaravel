@@ -24,12 +24,13 @@
     .subscription-alert-content p { margin: 0 0 10px;     font-size: 15px;
     width: 85%;line-height: 1.5; overflow-wrap: anywhere; }
     .subscription-alert-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
-    .subscription-alert-actions button { border-radius: 0px; padding: 10px 18px; font-weight: 600; cursor: pointer; text-transform: uppercase;
-    font-size: 14px;
+    .subscription-alert-actions button { border-radius: 0px; padding: 10px 14px; font-weight: 600; cursor: pointer; text-transform: uppercase;
+    font-size: 13px;
     letter-spacing: .5px;}
     .subscription-alert-primary { background: #213f61; border: 1px solid #213f61; color: #fff; }
     .subscription-alert-secondary { background: #fff; border: 1px solid #8191a0; color: #213f61; }
     .subscription-alert-secondary[hidden] { display: none; }
+.subscription-alert-actions button:hover { background: #e88939; border-color: #e88939; color: #fff; }
 </style>
 <script>
 (() => {

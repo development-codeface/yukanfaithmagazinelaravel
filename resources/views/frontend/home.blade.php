@@ -464,7 +464,7 @@
         }
 
         .past-magazine-card-body .magazine-date-label {
-            margin-bottom: 20px;
+            margin-bottom: 5px;
         }
 
         .past-magazine-card h5 {

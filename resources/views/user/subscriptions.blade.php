@@ -295,7 +295,7 @@
                                                                 </form>
                                                             @endif
                                                         @else
-                                                           
+
                                                             <a class="btn btn-dark" href="{{ route('register') }}">Sign up</a>
                                                         @endauth
                                                     </div>
@@ -2187,12 +2187,15 @@ form#delivery-form .btn:hover {
 
 label.d-block.mb-3 {
     font-size: 14px;
+    display: flex !important;
+    align-items: flex-start;
     color: #3d4f5f;
     margin-left: 0px;
     max-width: 630px;
 }
 label.d-block.mb-3 input {
     margin-right: 8px;
+margin-top: 4px;
 }
     </style>
 @endpush
