@@ -14,7 +14,7 @@ class PlanController extends Controller
 {
     public function index()
     {
-        $allPlans = Plan::latest()->get();
+        $allPlans = Plan::where('status', 1)->latest()->get();
         $allPlans = $allPlans->filter(fn ($plan) => $plan->offering_key !== null);
         $plans = $allPlans->filter(fn ($plan) => $allPlans->where('offering_key', $plan->offering_key)->min('id') === $plan->id);
         $foundersSetting = Schema::hasTable('founders_circle_settings') ? FoundersCircleSetting::find(1) : null;

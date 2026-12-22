@@ -48,6 +48,11 @@ class MagazineIssueController extends Controller
             ->with('success', 'Issue created successfully');
     }
 
+    public function show(MagazineIssue $magazineIssue)
+    {
+        return redirect()->route('admin.magazine-issues.edit', $magazineIssue);
+    }
+
     public function edit(MagazineIssue $magazineIssue)
     {
         $articles = \App\Models\Article::orderBy('title')->get(['id', 'title', 'status']);

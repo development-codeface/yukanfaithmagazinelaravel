@@ -54,7 +54,6 @@
             <table class="table table-bordered table-striped table-hover">
                 <thead>
                     <tr>
-                        <th>ID</th>
                         <th>Name</th>
                         <th>Format</th>
                         <th>Monthly price</th>
@@ -67,7 +66,6 @@
                 <tbody>
                     @foreach ($plans as $plan)
                         <tr>
-                            <td>{{ $plan->id }}</td>
                             <td>{{ $plan->name }}</td>
                             @if($plan->offering_key)
                                 @php $periods = \App\Models\Plan::where('offering_key', $plan->offering_key)->get()->keyBy('duration_type'); @endphp
@@ -121,7 +119,6 @@
                     @endforeach
                     @if($foundersSetting?->is_active)
                         <tr>
-                            <td>&mdash;</td>
                             <td>Founders Circle</td>
                             <td>Digital</td>
                             <td>USD {{ number_format($foundersSetting->monthly_amount_minor / 100, 2) }}</td>
@@ -132,7 +129,7 @@
                     @endif
                     @if($plans->isEmpty() && !($foundersSetting?->is_active ?? false))
                         <tr>
-                            <td colspan="7" class="text-center">
+                            <td colspan="6" class="text-center">
                                 No Plans Found
                             </td>
                         </tr>

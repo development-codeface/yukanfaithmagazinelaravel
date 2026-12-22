@@ -33,11 +33,6 @@
                 </div>
 
                 <div class="col-md-2 mb-2">
-                    <input type="text" name="author_name" class="form-control" value="{{ request('author_name') }}" placeholder="Author name">
-                </div>
-
-
-                <div class="col-md-2 mb-2">
                     <select name="status" class="form-control">
                         <option value="">All Statuses</option>
                         <option value="draft" {{ request('status') === 'draft' ? 'selected' : '' }}>Draft</option>
@@ -62,7 +57,6 @@
                     <th>ID</th>
                     <th>Title</th>
                     <th>Category</th>
-                    <th>Author</th>
                     <th>Status</th>
                     <th>Actions</th>
                 </tr>
@@ -76,7 +70,6 @@
                     <td>
                         {{ $article->categories->pluck('category_name')->join(', ') ?: ($article->category->category_name ?? '-') }}
                     </td>
-                    <td>{{ $article->author_name ?: '-' }}</td>
                     <td>
                         <span class="badge badge-info">{{ $article->status }}</span>
                     </td>
@@ -100,7 +93,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" class="text-center text-muted">
+                    <td colspan="5" class="text-center text-muted">
                         No articles found.
                     </td>
                 </tr>

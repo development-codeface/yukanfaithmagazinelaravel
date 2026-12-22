@@ -15,7 +15,7 @@ class ArticleController extends Controller
 {
     public function index()
     {
-        $query = Article::with(['category', 'categories', 'author']);
+        $query = Article::with(['category', 'categories']);
 
         if (request()->filled('search')) {
             $search = request('search');
@@ -34,12 +34,6 @@ class ArticleController extends Controller
                     });
             });
         }
-
-        if (request()->filled('author_name')) {
-            $query->where('author_name', 'like', '%'.request('author_name').'%');
-        }
-
-
 
         if (request()->filled('status')) {
             $query->where('status', request('status'));

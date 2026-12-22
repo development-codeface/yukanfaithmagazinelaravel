@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Subscription;
 use App\Models\Plan;
+use App\Models\RecurringEnrollment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class SubscriptionController extends Controller
 {
@@ -33,6 +35,7 @@ class SubscriptionController extends Controller
             'date_to' => 'nullable|date_format:Y-m-d'.($request->filled('date_from') ? '|after_or_equal:date_from' : ''),
             'per_page' => 'nullable|integer|in:15,25,50,100',
             'page' => 'nullable|integer|min:1',
+            'recurring_page' => 'nullable|integer|min:1',
         ]);
         $query = Subscription::with(['user', 'plan'])
             ->withSum(['upgrades as upgrade_amount_minor' => fn ($q) => $q->where('status', 'paid')], 'amount_minor');
@@ -68,6 +71,42 @@ class SubscriptionController extends Controller
         $subscriptions = $query->latest('id')->paginate($filters['per_page'] ?? 25)->withQueryString();
         $plans = Plan::orderBy('name')->get(['id', 'name']);
 
-        return view('admin.subscriptions.index', compact('subscriptions', 'plans', 'filters'));
+        $recurringSubscriptions = null;
+        if (Schema::hasTable('recurring_enrollments') && Schema::hasTable('recurring_payments')) {
+            $recurring = RecurringEnrollment::with(['user', 'plan'])->withCount('payments');
+            if ($search = trim($filters['search'] ?? '')) {
+                $recurring->where(function ($q) use ($search) {
+                    $q->whereHas('user', fn ($user) => $user->where(fn ($u) => $u->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%')))
+                        ->orWhere('stripe_subscription_id', 'like', '%'.$search.'%')
+                        ->orWhere('stripe_checkout_session_id', 'like', '%'.$search.'%')
+                        ->orWhereHas('payments', fn ($payment) => $payment->where('stripe_invoice_id', 'like', '%'.$search.'%'));
+                    if (ctype_digit($search)) $q->orWhere('id', $search);
+                });
+            }
+            foreach (['plan_id', 'delivery_type'] as $field) {
+                if (isset($filters[$field]) && $filters[$field] !== '') $recurring->where($field, $filters[$field]);
+            }
+            if (($filters['payment_status'] ?? '') === '1') $recurring->has('payments');
+            if (($filters['payment_status'] ?? '') === '0') $recurring->doesntHave('payments');
+            if (($filters['support'] ?? '') === 'paid') $recurring->where('kind', 'founders')->has('payments');
+            if (($filters['support'] ?? '') === 'none') $recurring->where('kind', '!=', 'founders');
+            if (!empty($filters['review'])) $recurring->whereRaw('1 = 0'); // Delivery review applies to legacy subscriptions only.
+            switch ($filters['status'] ?? '') {
+                case 'active':
+                    $recurring->whereIn('status', ['trialing', 'active', 'past_due', 'prepaid', 'canceled'])
+                        ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
+                        ->where(fn ($q) => $q->where('period_ends_at', '>=', $now)->orWhere(fn ($trial) => $trial->where('status', 'trialing')->where('trial_ends_at', '>=', $now)));
+                    break;
+                case 'expired': $recurring->where('period_ends_at', '<', $now); break;
+                case 'scheduled': $recurring->where('starts_at', '>', $now); break;
+                case 'inactive': $recurring->whereIn('status', ['pending', 'unpaid', 'incomplete', 'canceled']); break;
+            }
+            $recurringDateField = ['created_at' => 'created_at', 'start_date' => 'starts_at', 'end_date' => 'period_ends_at'][$dateField];
+            if (!empty($filters['date_from'])) $recurring->where($recurringDateField, '>=', $filters['date_from'].' 00:00:00');
+            if (!empty($filters['date_to'])) $recurring->where($recurringDateField, '<', \Carbon\Carbon::parse($filters['date_to'])->addDay()->startOfDay());
+            $recurringSubscriptions = $recurring->latest('id')->paginate($filters['per_page'] ?? 25, ['*'], 'recurring_page')->withQueryString();
+        }
+
+        return view('admin.subscriptions.index', compact('subscriptions', 'recurringSubscriptions', 'plans', 'filters'));
     }
 }

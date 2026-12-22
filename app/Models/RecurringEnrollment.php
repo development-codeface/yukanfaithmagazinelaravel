@@ -46,4 +46,9 @@ class RecurringEnrollment extends Model
     {
         return $this->belongsTo(Plan::class);
     }
+
+    public function payments()
+    {
+        return $this->hasMany(RecurringPayment::class, 'recurring_enrollment_id');
+    }
 }

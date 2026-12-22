@@ -1610,6 +1610,23 @@ class MembershipFlowTest extends TestCase
         $controller->index(Request::create('/admin/magazine-purchases', 'GET', ['date_from' => '2026-10-27', 'date_to' => '2026-10-01', 'per_page' => 1000]));
     }
 
+    public function test_admin_subscription_list_includes_recurring_magazine_and_founders_records(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $plan = $this->plan();
+        $magazine = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $plan->id, 'kind' => 'magazine', 'interval' => 'month', 'delivery_type' => 'both', 'amount_minor' => 2417, 'currency' => 'usd', 'status' => 'trialing', 'starts_at' => now(), 'trial_ends_at' => now()->addDays(7)]);
+        $founders = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'kind' => 'founders', 'interval' => 'year', 'amount_minor' => 14900, 'currency' => 'usd', 'status' => 'active', 'starts_at' => now(), 'period_ends_at' => now()->addYear()]);
+        \App\Models\RecurringPayment::create(['recurring_enrollment_id' => $founders->id, 'stripe_invoice_id' => 'in_founders_filter', 'amount_minor' => 14900, 'currency' => 'usd', 'paid_at' => now()]);
+        $controller = new \App\Http\Controllers\Admin\SubscriptionController;
+        $all = $controller->index(Request::create('/admin/subscriptions', 'GET', ['search' => $user->email]))->getData()['recurringSubscriptions'];
+        $this->assertEqualsCanonicalizing([$magazine->id, $founders->id], $all->pluck('id')->all());
+        $filtered = $controller->index(Request::create('/admin/subscriptions', 'GET', ['delivery_type' => 'both']))->getData()['recurringSubscriptions'];
+        $this->assertSame([$magazine->id], $filtered->pluck('id')->all());
+        $paid = $controller->index(Request::create('/admin/subscriptions', 'GET', ['search' => 'in_founders_filter', 'payment_status' => '1']))->getData()['recurringSubscriptions'];
+        $this->assertSame([$founders->id], $paid->pluck('id')->all());
+    }
+
     public function test_admin_subscription_filters_combine_search_package_support_format_and_review(): void
     {
         $user = $this->user(); $plan = $this->plan();
