@@ -413,7 +413,6 @@
             background: #fff;
             cursor: pointer;
         }
-
         .past-magazines-pagination-bullet.is-active {
             background: #da9103;
             border-color: #da9103;
@@ -432,7 +431,7 @@
         .past-magazine-card {
             display: flex;
             flex-direction: column;
-            height: max-content;
+            height: stretch;
             overflow: hidden;
             border: 1px solid #e6ded4;
             /* border-radius: 0px; */
@@ -485,12 +484,10 @@
             margin-top: auto;
             padding-top: 22px;
         }
-
         .past-magazine-card .magazine-actions {
             margin-top: auto;
             padding-top: 0px;
         }
-
         .magazine-action {
             text-transform: uppercase;
             display: inline-flex;

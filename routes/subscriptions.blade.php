@@ -675,7 +675,9 @@ font-weight: 600 !important;
             flex-wrap: wrap;
             gap: 8px;
         }
-
+.current-plan-bottom .current-plan-actions{
+    margin-right:0px;
+}
         .current-plan-bottom .btn {
            color: #213f61;
     max-width: fit-content;
