@@ -447,6 +447,7 @@
 
         .past-magazine-card img {
             width: 100%;
+            max-height: 460px;
             /* aspect-ratio: 3 / 4; */
             object-fit: cover;
             display: block;

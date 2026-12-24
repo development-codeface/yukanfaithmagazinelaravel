@@ -219,4 +219,25 @@ button.btn.btn-light.founter-circle:hover{
 background-color: #213f61;
 color: #ffffff;
 }
+
+.current-plan-card .btn{
+    background-color: #213f61;
+    color: #ffffff;
+    max-width: fit-content;
+    padding: 12px 16px;
+    border-radius: 0px;
+    text-transform: uppercase;
+    font-size: 13px;
+    border: 1px solid #213f61;
+    font-weight: 600;
+    letter-spacing: 1px;    
+
+}
+.current-plan-card .btn:hover{
+    background-color: #e88939;
+    border-color: #e88939;
+    color: #ffffff;
+    
+
+}
 </style>
