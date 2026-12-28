@@ -178,6 +178,10 @@ color: #627184;
                 padding: 40px 0 60px;
             }
 
+.history-heading{
+        align-items: flex-start;
+flex-direction:column;
+}
             .history-card-header {
                 padding: 20px;
             }

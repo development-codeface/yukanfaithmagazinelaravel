@@ -291,7 +291,7 @@ padding-bottom:20px;
 .copy-right-container .btn {
        text-transform: uppercase;
 display: inline-flex;
-    /* flex: 1 1 130px; */
+    flex: auto;
     letter-spacing:1.2px;
     align-items: center;
     justify-content: center;
@@ -335,7 +335,12 @@ margin-bottom: 0px;
 flex-wrap: wrap;
                 /* gap: 10px; */
             }
-
+.copy-right-container .mb-3{
+flex-direction:column;
+gap:10px;
+display:flex;
+align-items:center;
+}
             .header-action {
                 min-width: 0;
                 order: 2;
@@ -363,7 +368,11 @@ flex-wrap: wrap;
                 height: 60vh;
             } */
         }
-
+@media (max-width: 448px) {
+.site-brand img {
+            height: 44px;
+}
+}
 section.past-magazines-section .container{
     max-width: 1440px;
 }

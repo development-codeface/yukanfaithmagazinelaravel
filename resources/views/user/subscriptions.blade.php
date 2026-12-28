@@ -670,7 +670,7 @@ text-transform: uppercase;
     color: #d6e0eb;
     letter-spacing: .2px;
             font-size: 14px;
-            width: 415px;
+            max-width: 415px;
 
         }
 
@@ -908,6 +908,18 @@ border-color: #e89145;
             .subscription-dashboard-grid {
                 grid-template-columns: 1fr;
             }
+.current-plan-top{
+        gap: 16px;
+        margin-bottom: 15px;
+        align-items: flex-start;
+        flex-direction: column;
+}
+.current-plan-bottom{
+  gap: 16px;
+        margin-bottom: 15px;
+        align-items: flex-start;
+        flex-direction: column;
+}
         }
 
         @media(max-width:480px) {
@@ -1467,9 +1479,9 @@ font-weight: 600;
                 gap: 16px;
             }
 
-            .subscription-cover {
+            /* .subscription-cover {
                 height: 225px;
-            }
+            } */
 
             .subscription-benefits {
                 margin-top: 0;
@@ -1482,10 +1494,10 @@ font-weight: 600;
                 grid-template-columns: 1fr;
             }
 
-            .subscription-cover {
+            /* .subscription-cover {
                 max-width: 200px;
                 height: 250px;
-            }
+            } */
         }
 
         .plan-selector h3 {
@@ -1661,6 +1673,7 @@ font-weight: 600;
 
             .selector-choice-price {
                 margin-left: 27px;
+width:100%;
             }
 
             .selector-details {
@@ -2187,7 +2200,6 @@ form#delivery-form .btn:hover {
             .pricing-page {
                 padding: 28px 0 48px;
             }
-
             .package-grid,
             .magazine-grid,
             .selected-magazine {

@@ -274,3 +274,6 @@ margin-bottom: 0px;
 padding-top: 20px;
  border-top: 1px solid #213e60;
 } */
+.card-img, .card-img-top{
+    height: auto !important;
+}
