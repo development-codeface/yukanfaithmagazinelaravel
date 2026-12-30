@@ -20,7 +20,7 @@ class ScheduledFoundersUpgradeController extends Controller
             if (!in_array($exception->getStatusCode(), [502, 503], true)) throw $exception;
             return redirect()->route('user.subscriptions')->with('error', 'Your plan change is being processed. Please check its status before trying again.');
         }
-        return redirect()->route('user.subscriptions')->with('success', 'Founders Circle is scheduled for '.$change->starts_at->format('d M Y').'. Your first Founders Circle payment is due then.');
+        return redirect()->route('user.subscriptions')->with('success', 'Founders Circle is scheduled for '.$change->starts_at->format('d M Y').'. Your first Founders Circle payment is due then.')->with('subscription_action', 'upgraded');
     }
 
     public function cancel(Request $request, ScheduledMembershipChange $change, ScheduledFoundersUpgradeService $service)
@@ -31,6 +31,6 @@ class ScheduledFoundersUpgradeController extends Controller
             if (!in_array($exception->getStatusCode(), [502, 503], true)) throw $exception;
             return redirect()->route('user.subscriptions')->with('error', 'Your cancellation is pending while we contact the payment provider. Please check its status later.');
         }
-        return redirect()->route('user.subscriptions')->with('success', 'The scheduled Founders Circle change was canceled. Your current plan remains available until its paid period ends; its renewal is canceled.');
+        return redirect()->route('user.subscriptions')->with('success', 'The scheduled Founders Circle change was canceled. Your current plan remains available until its paid period ends; its renewal is canceled.')->with('subscription_action', 'canceled');
     }
 }

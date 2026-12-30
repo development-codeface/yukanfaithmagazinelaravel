@@ -139,9 +139,9 @@ background: #e89145;
                 @endif
                 <!-- <h1>{{ $article->title }}</h1> -->
 
-                @if($article->summary)
+                <!-- @if($article->summary)
                     <p class="class="article-editor-content"">{{ $article->summary }}</p>
-                @endif
+                @endif -->
 
                 @foreach($article->blocks as $block)
                     @php $data = $block->block_data; @endphp

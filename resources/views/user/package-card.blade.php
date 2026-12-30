@@ -26,7 +26,6 @@
             @if($current)
                 <button class="btn btn-dark" type="button" disabled>Current Plan</button>
             @elseif($canUpgradeTrial)
-                <p>Pay the full new plan price now. Your trial ends and your upgraded plan becomes active after payment.</p>
                 <form method="POST" action="{{ route('user.recurring-upgrade.trial', $upgradeSource) }}" @if($needsTrialDeliveryAddress) onsubmit="return openDeliveryDialog(this)" @endif>
                     @csrf
                     <input type="hidden" name="plan_id" value="{{ $plan->id }}">

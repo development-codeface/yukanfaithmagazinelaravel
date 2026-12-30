@@ -34,6 +34,7 @@ Route::middleware('api')->group(function () {
 
     Route::middleware('api.token')->prefix('user')->group(function () {
         Route::get('/library', [\App\Http\Controllers\ReadingHistoryController::class, 'index'])->name('api.user.library');
+        Route::post('/articles/{article}/reading-progress', [\App\Http\Controllers\ReadingHistoryController::class, 'updateArticle'])->middleware('throttle:30,1')->name('api.user.article.reading-progress');
         Route::get('/subscription/upgrades', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'options']);
         Route::get('/subscriptions/{subscription}/upgrade', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'show']);
         Route::post('/subscriptions/{subscription}/upgrade/payment-intent', [\App\Http\Controllers\SubscriptionUpgradeController::class, 'start']);
@@ -58,6 +59,25 @@ Route::middleware('api')->group(function () {
         Route::post('/subscription/payment-intent/{plan}', [\App\Http\Controllers\MagazineRecurringController::class, 'start'])->name('api.user.subscription.payment-intent');
         Route::post('/subscription/recurring/confirm', [\App\Http\Controllers\MagazineRecurringController::class, 'success'])->name('api.user.subscription.recurring.confirm');
         Route::post('/subscription/recurring/{enrollment}/cancel', [\App\Http\Controllers\MagazineRecurringController::class, 'cancel'])->name('api.user.subscription.recurring.cancel');
+        Route::post('/founders-circle/checkout', [\App\Http\Controllers\FoundersCircleController::class, 'start'])->name('api.user.founders.checkout');
+        Route::post('/founders-circle/confirm', [\App\Http\Controllers\FoundersCircleController::class, 'success'])->name('api.user.founders.confirm');
+        Route::post('/founders-circle/{enrollment}/cancel', [\App\Http\Controllers\FoundersCircleController::class, 'cancel'])->name('api.user.founders.cancel');
+        Route::post('/membership/{enrollment}/trial-upgrade/magazine', [\App\Http\Controllers\RecurringTrialUpgradeController::class, 'store']);
+        Route::post('/membership/{enrollment}/trial-upgrade/founders', [\App\Http\Controllers\FoundersTrialChangeController::class, 'store']);
+        Route::post('/membership/trial-upgrades/confirm', [\App\Http\Controllers\PaidTrialUpgradeController::class, 'success']);
+        Route::post('/membership/trial-upgrades/{change}/resume', [\App\Http\Controllers\PaidTrialUpgradeController::class, 'resume']);
+        Route::post('/membership/trial-upgrades/{change}/cancel', [\App\Http\Controllers\PaidTrialUpgradeController::class, 'abandon']);
+        Route::post('/membership/{enrollment}/prepaid/magazine', [\App\Http\Controllers\PrepaidMagazineChangeController::class, 'start']);
+        Route::post('/membership/{enrollment}/prepaid/founders', [\App\Http\Controllers\PrepaidFoundersChangeController::class, 'start']);
+        Route::post('/membership/prepaid/magazine/confirm', [\App\Http\Controllers\PrepaidMagazineChangeController::class, 'success']);
+        Route::post('/membership/prepaid/founders/confirm', [\App\Http\Controllers\PrepaidFoundersChangeController::class, 'success']);
+        Route::post('/membership/prepaid/magazine/{change}/cancel', [\App\Http\Controllers\PrepaidMagazineChangeController::class, 'cancelPending']);
+        Route::post('/membership/prepaid/founders/{change}/cancel', [\App\Http\Controllers\PrepaidFoundersChangeController::class, 'cancelPending']);
+        Route::post('/membership/{enrollment}/annual-upgrade', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'prepare']);
+        Route::get('/membership/annual-upgrade/{upgrade}', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'review']);
+        Route::post('/membership/annual-upgrade/{upgrade}/checkout', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'checkout']);
+        Route::post('/membership/annual-upgrade/{upgrade}/cancel', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'cancelPending']);
+        Route::post('/membership/annual-upgrade/confirm', [\App\Http\Controllers\AnnualMagazineUpgradeController::class, 'success']);
         Route::post('/subscription/confirm-payment', [UserController::class, 'confirmSubscriptionPayment'])->name('api.user.subscription.confirm-payment');
         Route::post('/payment-methods/setup-intent', [UserController::class, 'createPaymentMethodSetupIntent'])->name('api.user.payment-methods.setup-intent');
         Route::get('/payment-methods', [UserController::class, 'paymentMethods'])->name('api.user.payment-methods.index');
@@ -126,7 +146,7 @@ Route::middleware('api')->group(function () {
     });
 
     // Article API Routes
-    Route::prefix('articles')->group(function () {
+    Route::middleware('api.token:optional')->prefix('articles')->group(function () {
         Route::get('/', [ArticleController::class, 'index'])->name('api.articles.index');
         Route::get('/latest', [ArticleController::class, 'latest'])->name('api.articles.latest');
         Route::get('/featured', [ArticleController::class, 'featured'])->name('api.articles.featured');

@@ -45,7 +45,7 @@ class MagazineRecurringController extends Controller
         if ($converted && \Illuminate\Support\Facades\Schema::hasTable('founders_trial_changes')
             && \App\Models\FoundersTrialChange::where('recurring_enrollment_id', $converted->id)->where('status', 'completed')->exists()) {
             if ($request->is('api/*')) return response()->json(['subscription' => $converted, 'message' => 'Your trial was changed to Founders Circle.']);
-            return redirect()->route('user.subscriptions')->with('success', 'Your trial was changed to Founders Circle.');
+            return redirect()->route('user.subscriptions')->with('subscription_notice', 'upgraded');
         }
         $enrollment = $service->confirm($session);
         $message = ($session['mode'] ?? '') === 'subscription' ? 'Payment complete. Your subscription is active.' : 'Payment setup complete. Your seven-day trial has started.';
@@ -53,7 +53,7 @@ class MagazineRecurringController extends Controller
         if (($session['mode'] ?? '') === 'setup' && $enrollment->status === 'trialing') {
             return redirect()->route('user.subscriptions')->with('subscription_notice', 'trial_started');
         }
-        return redirect()->route('user.subscriptions')->with('success', $message);
+        return redirect()->route('user.subscriptions')->with('subscription_notice', 'activated');
     }
 
     public function cancel(Request $request, RecurringEnrollment $enrollment, MagazineRecurringService $service)
@@ -68,7 +68,7 @@ class MagazineRecurringController extends Controller
             $service->cancel($enrollment);
         }
         if ($request->is('api/*')) return response()->json(['message' => 'Your subscription renewal has been canceled.']);
-        if ($pendingCheckout) return redirect()->route('user.subscriptions')->with('success', 'Your pending checkout has been canceled.');
+        if ($pendingCheckout) return redirect()->route('user.subscriptions')->with('subscription_notice', 'checkout_canceled');
         return redirect()->route('user.subscriptions')->with('subscription_notice', 'canceled');
     }
 }

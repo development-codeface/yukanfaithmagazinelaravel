@@ -12,13 +12,16 @@ class PaidTrialUpgradeController extends Controller
     public function resume(Request $request, PaidTrialUpgrade $change, PaidTrialUpgradeService $service)
     {
         abort_unless((int) $change->user_id === (int) $request->user()->id, 403);
-        return redirect()->away($service->checkout($change)['url']);
+        $session = $service->checkout($change);
+        if ($request->is('api/*')) return response()->json(['change_id' => $change->id, 'checkout_url' => $session['url'], 'session_id' => $session['id']]);
+        return redirect()->away($session['url']);
     }
 
     public function abandon(Request $request, PaidTrialUpgrade $change, PaidTrialUpgradeService $service)
     {
         $service->abandon($request->user(), $change);
-        return redirect()->route('user.subscriptions')->with('success', 'The upgrade checkout was canceled and your original trial continues.');
+        if ($request->is('api/*')) return response()->json(['message' => 'The upgrade checkout was canceled and your original trial continues.']);
+        return redirect()->route('user.subscriptions')->with('success', 'The upgrade checkout was canceled and your original trial continues.')->with('subscription_action', 'canceled');
     }
 
     public function canceled()
@@ -33,6 +36,7 @@ class PaidTrialUpgradeController extends Controller
         abort_unless((int) $change->user_id === (int) $request->user()->id, 403);
         $session = $stripe->stripe('GET', 'checkout/sessions/'.$data['session_id']);
         $service->confirm($session);
+        if ($request->is('api/*')) return response()->json(['message' => 'Your upgrade payment was processed.', 'status' => $change->fresh()->status]);
         return redirect()->route('user.subscriptions')->with('subscription_notice', 'upgraded');
     }
 }

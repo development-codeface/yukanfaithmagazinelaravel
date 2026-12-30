@@ -111,6 +111,7 @@ class ArticleController extends Controller
     {
         $articles = Article::where('status', 'published')
             ->where('is_featured', true)
+            ->where('title', 'not like', '[TEST] %')
             ->with($this->articleRelations())
             ->latest('published_at')
             ->get();

@@ -85,7 +85,7 @@ class PaymentHistoryController extends Controller
         if (Schema::hasTable('recurring_payments')) {
             $founders = DB::table('recurring_payments as rp')->join('recurring_enrollments as re', 're.id', '=', 'rp.recurring_enrollment_id')
                 ->where('re.user_id', $userId)->where('re.kind', 'founders')
-                ->selectRaw("rp.id as source_id, 'founders_circle' as type, 'Founders Circle' as description, rp.amount_minor / 100.0 as amount, rp.currency, rp.stripe_invoice_id as transaction_id, rp.paid_at as recorded_at, 0 as support_amount");
+                ->selectRaw("rp.id as source_id, 'founders_circle' as type, CASE re.interval WHEN 'month' THEN 'Monthly' WHEN 'year' THEN 'Annual' ELSE 'Founders Circle' END as description, rp.amount_minor / 100.0 as amount, rp.currency, rp.stripe_invoice_id as transaction_id, rp.paid_at as recorded_at, 0 as support_amount");
             $combined->unionAll($founders);
             $recurringSubscriptions = DB::table('recurring_payments as rp')
                 ->join('recurring_enrollments as re', 're.id', '=', 'rp.recurring_enrollment_id')

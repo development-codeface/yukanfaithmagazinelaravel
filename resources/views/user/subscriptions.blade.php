@@ -242,7 +242,6 @@
                                                                 @php
                                                                     $foundersTrialRenewal = \App\Support\RecurringBillingSchedule::forStart(\Carbon\CarbonImmutable::instance($upgradeSource->starts_at), $interval)['first_renewal'];
                                                                 @endphp
-                                                                <p>Pay the full Founders Circle price now. Your trial ends and Founders Circle becomes active after payment.</p>
                                                                 <form method="POST" action="{{ route('user.founders.trial-change', $upgradeSource) }}">
                                                                     @csrf
                                                                     <input type="hidden" name="interval" value="{{ $interval }}">
@@ -272,10 +271,6 @@
                                                                     <button class="btn btn-dark" type="submit">Upgrade</button>
                                                                 </form>
                                                             @elseif ($foundersCurrent)
-                                                                <p>Your agreed price:
-                                                                    {{ strtoupper($foundersEnrollment->currency) }}
-                                                                    {{ number_format($foundersEnrollment->amount_minor / 100, 2) }}
-                                                                    / {{ $foundersEnrollment->interval }}.</p>
                                                                 @if ($foundersEnrollment->cancel_requested)
                                                                     <p>Your renewal is canceled. You can choose another plan
                                                                         when your current access ends.</p>

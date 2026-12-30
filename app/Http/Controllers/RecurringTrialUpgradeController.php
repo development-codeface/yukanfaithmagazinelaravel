@@ -23,9 +23,12 @@ class RecurringTrialUpgradeController extends Controller
         try {
             $interval = $plan->duration_type === 'months' && (int) $plan->duration === 1 ? 'month' : 'year';
             $change = $service->start($request->user(), $enrollment, 'magazine', $interval, (int) $data['expected_amount_minor'], $plan, $data['delivery_type'], $address);
-            return redirect()->away($service->checkout($change)['url']);
+            $session = $service->checkout($change);
+            if ($request->is('api/*')) return response()->json(['change_id' => $change->id, 'checkout_url' => $session['url'], 'session_id' => $session['id']]);
+            return redirect()->away($session['url']);
         } catch (HttpExceptionInterface $exception) {
             if (!in_array($exception->getStatusCode(), [502, 503], true)) throw $exception;
+            if ($request->is('api/*')) return response()->json(['message' => 'The plan change could not be confirmed. Please try again.'], $exception->getStatusCode());
             return back()->withInput()->with('error', 'The plan change could not be confirmed. Please try again.');
         }
     }

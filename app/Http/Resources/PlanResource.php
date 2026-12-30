@@ -16,6 +16,7 @@ class PlanResource extends JsonResource
     {
         $durationValue = $this->duration ?? $this->duration_days;
         $durationType = $this->duration_type ?? 'days';
+        $supportsRecurring = !$this->resource->isTrial() && (int) $this->duration === 1 && in_array($durationType, ['months', 'years'], true);
         $currentFormats = $this->resource->getAttribute('current_formats');
         $isCurrent = fn ($type) => $currentFormats !== null
             ? in_array($type, $currentFormats, true)
@@ -46,7 +47,11 @@ class PlanResource extends JsonResource
             ])->values(),
             'is_trial' => $this->resource->isTrial(),
             'purchasable' => !$this->resource->isTrial() || (bool) $this->trial_conversion_plan_id,
-            'trial_days' => $this->resource->isTrial() ? $this->resource->trialDays() : null,
+            'trial_days' => $this->resource->isTrial() ? $this->resource->trialDays() : ($supportsRecurring ? 7 : null),
+            'trial_eligible' => $supportsRecurring && $request->user() && \Illuminate\Support\Facades\Schema::hasTable('recurring_enrollments')
+                ? !app(\App\Services\ReturningSubscriberCheckout::class)->hasUsedTrial($request->user()) : null,
+            'auto_renew' => $supportsRecurring,
+            'checkout_endpoint' => $supportsRecurring ? url('/api/user/subscribe/'.$this->id) : null,
             'currency' => strtoupper(config('services.stripe.currency', 'usd')),
             'trial_conversion_plan_id' => $this->trial_conversion_plan_id,
             'trial_conversion' => $this->resource->isTrial() && $this->resource->trialConversionPlan ? [

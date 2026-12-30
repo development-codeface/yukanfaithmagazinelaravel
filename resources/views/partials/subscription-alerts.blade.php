@@ -11,7 +11,9 @@
 <noscript>
     @if(session('subscription_notice') === 'trial_started')<div class="alert alert-success" role="status"><strong>You’re All Set! <br>Free Trial Activated</strong><p>Your payment method has been successfully added, and your 7-day free trial has begun. Enjoy unlimited access to our magazines.</p><a href="{{ route('home') }}">Start reading</a></div>@endif
     @if(session('subscription_notice') === 'upgraded')<div class="alert alert-success" role="status">Your subscription has been successfully updated. You can review your updated plan details in your account.</div>@endif
+    @if(session('subscription_notice') === 'activated')<div class="alert alert-success" role="status">Your subscription is active. <a href="{{ route('home') }}">Start reading</a></div>@endif
     @if(session('subscription_notice') === 'canceled')<div class="alert alert-success" role="status">Your automatic renewal has been canceled. Thank you for being part of the YuKanFaith family. We hope to welcome you back soon.</div>@endif
+    @if(session('subscription_notice') === 'checkout_canceled')<div class="alert alert-success" role="status">Your pending checkout has been canceled. <a href="{{ route('user.subscriptions') }}">Back to Subscription</a></div>@endif
     @if(session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="alert alert-danger" role="alert">{{ session('error') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
@@ -43,14 +45,17 @@
     const flashSuccess = @json(session('success'));
     const flashError = @json(session('error'));
     const subscriptionNotice = @json(session('subscription_notice'));
+    const subscriptionAction = @json(session('subscription_action'));
     const readingUrl = @json(route('home'));
+    const subscriptionUrl = @json(route('user.subscriptions'));
     const validationErrors = @json($errors->all());
     let onConfirm = null;
 
     function showPopup(heading, messages, confirmation, callback, confirmLabel = null, cancelLabel = null) {
         if (typeof dialog.showModal !== 'function') {
             const text = messages.join('\n');
-            if (confirmation ? window.confirm(text) : (window.alert(text), false)) callback?.();
+            if (confirmation) { if (window.confirm(text)) callback?.(); }
+            else { window.alert(text); callback?.(); }
             return;
         }
         title.textContent = heading;
@@ -91,13 +96,22 @@
     }, true);
 
     const messages = [flashError, ...validationErrors, flashSuccess].filter(Boolean);
-    if (messages.length) showPopup(flashError || validationErrors.length ? 'Please check' : 'Success', messages, false);
+    if (messages.length) {
+        const action = !flashError && !validationErrors.length ? subscriptionAction : null;
+        showPopup(flashError || validationErrors.length ? 'Please check' : 'Success', messages, false,
+            action === 'upgraded' ? () => { window.location.href = readingUrl; } : (action === 'canceled' ? () => { window.location.href = subscriptionUrl; } : null),
+            action === 'upgraded' ? 'START READING' : (action === 'canceled' ? 'BACK TO SUBSCRIPTION' : null));
+    }
     else if (subscriptionNotice === 'trial_started') showPopup('You’re All Set ! Free Trial Activated',
         ['Your payment method has been successfully added, and your 7-day free trial has begun. Enjoy unlimited access to our magazines.'],
         false, () => { window.location.href = readingUrl; }, 'START READING');
     else if (subscriptionNotice === 'upgraded') showPopup('You’re All Set! Subscription Updated',
-        ['Your subscription has been successfully updated. You can review your updated plan details in your account.'], false);
+        ['Your subscription has been successfully updated. You can review your updated plan details in your account.'], false, () => { window.location.href = readingUrl; }, 'START READING');
+    else if (subscriptionNotice === 'activated') showPopup('You’re All Set! Subscription Active',
+        ['Your subscription is active. Enjoy access to our magazines.'], false, () => { window.location.href = readingUrl; }, 'START READING');
     else if (subscriptionNotice === 'canceled') showPopup('We’ll Miss You!',
-        ['Your automatic renewal has been canceled. Thank you for being part of the YuKanFaith family. We hope to welcome you back soon.'], false);
+        ['Your automatic renewal has been canceled. Thank you for being part of the YuKanFaith family. We hope to welcome you back soon.'], false, () => { window.location.href = subscriptionUrl; }, 'BACK TO SUBSCRIPTION');
+    else if (subscriptionNotice === 'checkout_canceled') showPopup('Checkout canceled',
+        ['Your pending checkout has been canceled.'], false, () => { window.location.href = subscriptionUrl; }, 'BACK TO SUBSCRIPTION');
 })();
 </script>
