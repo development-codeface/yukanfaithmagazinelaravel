@@ -43,9 +43,12 @@ class UserDashboardController extends Controller
                 ->orderByRaw('CASE WHEN starts_at IS NOT NULL AND starts_at > ? THEN 1 ELSE 0 END', [now()])
                 ->latest()->first()
             : null;
-        $changeSource = $magazineEnrollment ?: $foundersEnrollment;
-        $scheduledFoundersChange = $magazineEnrollment && \Illuminate\Support\Facades\Schema::hasTable('scheduled_membership_changes')
-            ? \App\Models\ScheduledMembershipChange::with('target')->where('source_enrollment_id', $magazineEnrollment->id)
+        // A future prepaid enrollment must not replace the plan providing access today.
+        $activeMagazine = $request->user() && $magazineEnrollment && $request->user()->activeMagazineEnrollments()->whereKey($magazineEnrollment->id)->exists();
+        $activeFounders = $request->user() && $foundersEnrollment && $request->user()->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists();
+        $changeSource = $activeMagazine ? $magazineEnrollment : ($activeFounders ? $foundersEnrollment : ($magazineEnrollment ?: $foundersEnrollment));
+        $scheduledFoundersChange = $changeSource && \Illuminate\Support\Facades\Schema::hasTable('scheduled_membership_changes')
+            ? \App\Models\ScheduledMembershipChange::with('target')->where('source_enrollment_id', $changeSource->id)
                 ->whereIn('status', ['pending', 'scheduled', 'canceling'])->latest()->first()
             : null;
         $prepaidFoundersChange = $changeSource && \Illuminate\Support\Facades\Schema::hasTable('prepaid_founders_changes')
@@ -124,7 +127,7 @@ class UserDashboardController extends Controller
         }
         $selectedMagazineCanRead = $selectedMagazine && $request->user()?->canReadMagazine($selectedMagazine);
 
-        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory', 'foundersEnrollment', 'magazineEnrollment', 'foundersSetting', 'savedCards', 'savedCardsUnavailable', 'trialEligible', 'scheduledFoundersChange', 'prepaidFoundersChange', 'prepaidFoundersTarget', 'canScheduleFoundersChange', 'prepaidMagazineChange', 'prepaidMagazineTarget', 'canPrepayAnnualMagazine', 'annualMagazineUpgradePlan', 'annualPrintUpgradePlans', 'annualMagazineUpgrade', 'paidTrialUpgrade'));
+        return view('user.subscriptions', compact('subscription', 'plans', 'selectedMagazine', 'magazines', 'selectedType', 'selectedMagazineCanRead', 'purchaseView', 'packageStartsByType', 'trialEnrollment', 'trialAnnualPaid', 'upgradeOptions', 'purchasedMagazines', 'readingHistory', 'foundersEnrollment', 'magazineEnrollment', 'changeSource', 'foundersSetting', 'savedCards', 'savedCardsUnavailable', 'trialEligible', 'scheduledFoundersChange', 'prepaidFoundersChange', 'prepaidFoundersTarget', 'canScheduleFoundersChange', 'prepaidMagazineChange', 'prepaidMagazineTarget', 'canPrepayAnnualMagazine', 'annualMagazineUpgradePlan', 'annualPrintUpgradePlans', 'annualMagazineUpgrade', 'paidTrialUpgrade'));
     }
 
     public function subscribe(Request $request, Plan $plan)
