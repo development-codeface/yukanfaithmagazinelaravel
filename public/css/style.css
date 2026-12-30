@@ -31606,7 +31606,7 @@ table.dataTable thead .sorting::after, table.dataTable thead .sorting_asc::after
  @media (max-width: 767.98px) {
 
 .cn1z { display :none;}
-.header-right { display :none;}
+/* .header-right { display :none;} */
 .header-fixed .app-header {
 	position: fixed;
 	z-index: 1020;

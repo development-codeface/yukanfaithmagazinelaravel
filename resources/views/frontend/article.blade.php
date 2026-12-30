@@ -210,6 +210,13 @@ letter-spacing: .5px;
 p.magazine-date-label{
 margin-bottom: 20px;
 }
+@media (max-width:405px){
+.subscription-popup a.btn.btn-dark{
+margin-bottom:10px;
+}
+}
+
+
                 </style>
                 <script>
                     document.addEventListener('DOMContentLoaded', function () {

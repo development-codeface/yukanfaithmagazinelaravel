@@ -330,6 +330,9 @@ margin-bottom: 0px;
 }
 
 @media (max-width: 768px) {
+  .category-menu {
+gap: 10px 10px !important;
+}
             .site-header-main {
                 /* flex-direction: column; */
 flex-wrap: wrap;

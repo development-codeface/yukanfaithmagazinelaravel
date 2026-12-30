@@ -207,3 +207,81 @@ h1.fw-bold.mb-4 {
 .mb-4.footer-menu a:hover{
 color: #4f1b17 !important;
 }
+
+@media (max-width:991px) {
+main .container-fluid{
+padding: 0px !important;
+}
+.card{
+padding: 0px !important;
+}
+}
+
+
+
+/* Admin layout responsive behavior */
+body.app { min-width: 320px; }
+body.app .main { min-width: 0; }
+body.app .main > .container-fluid { width: 100%; max-width: 100%; padding-left: 24px; padding-right: 24px; }
+body.app .card { min-width: 0; }
+body.app .card-body { min-width: 0; }
+body.app .table-responsive { -webkit-overflow-scrolling: touch; }
+body.app table.dataTable { width: 100% !important; }
+body.app .dataTables_wrapper { max-width: 100%; }
+body.app .dataTables_wrapper .dataTables_scroll { overflow: hidden; }
+body.app .dataTables_wrapper .dataTables_scrollBody { -webkit-overflow-scrolling: touch; }
+body.app .form-row, body.app .row { min-width: 0; }
+body.app input, body.app select, body.app textarea { max-width: 100%; }
+body.app .btn-group { flex-wrap: wrap; }
+
+@media (max-width: 991.98px) {
+    body.app .main > .container-fluid { padding: 18px 16px 24px !important; }
+    body.app .app-header { padding-left: 12px; padding-right: 12px; }
+    body.app .sidebar { z-index: 1050; }
+    body.app .sidebar .sidebar-nav { overflow-y: auto; }
+    body.app .card { margin-bottom: 16px;
+        margin-left: 0px;
+    }
+    body.app .card-body { padding: 16px; }
+    body.app .table-responsive { display: block; width: 100%; overflow-x: auto; }
+
+
+.card-body .col-md-3 {
+max-width: 100% !important;
+}
+}
+@media (max-width: 575.98px) {
+    body.app .main > .container-fluid { padding: 14px 12px 20px !important; }
+    body.app .app-header { min-height: 80px; }
+    body.app .navbar-brand { width: auto; min-width: 0; margin-left: 8px; }
+    body.app .navbar-brand-full img { max-width: 120px; height: auto; }
+    body.app .header-right { margin-left: auto; }
+    body.app .admin-notifications { margin-right: 4px; }
+    body.app .card-body { padding: 12px; }
+    body.app h1, body.app h2 { overflow-wrap: anywhere; }
+    body.app .dataTables_wrapper .dataTables_length,
+    body.app .dataTables_wrapper .dataTables_filter { float: none; width: 100%; text-align: left; margin: 0 0 10px; }
+    body.app .dataTables_wrapper .dataTables_filter label,
+    body.app .dataTables_wrapper .dataTables_filter input { width: 100%; margin-left: 0; }
+    body.app .dt-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+    body.app .dt-buttons .btn { margin: 0; }
+    body.app .dataTables_wrapper .dataTables_info,
+    body.app .dataTables_wrapper .dataTables_paginate { float: none; text-align: left; }
+    body.app .dataTables_wrapper .dataTables_paginate { margin-top: 8px; overflow-x: auto; }
+    body.app .form-group .btn, body.app form .btn[type=submit] { max-width: 100%; }
+}
+
+@media (max-width: 991px) {
+    html:not([dir="rtl"]) .sidebar {
+        margin-left: -250px;
+    }
+}
+
+@media (max-width: 501px) {
+.card-header:first-child {
+   gap: 10px !important;
+        display: flex;
+        align-items: flex-start;
+        flex-direction: column;
+}
+}

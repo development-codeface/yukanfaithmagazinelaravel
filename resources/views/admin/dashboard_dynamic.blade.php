@@ -370,19 +370,27 @@ color:white;
             margin-left: -10px;
             margin-right: -10px;
         }
+.card{
+padding:0px !important;
+}
+ .magazine-dashboard > .row > [class*="col-"] {
+width:50%;
+ }
     }
 
     @media (min-width: 992px) {
         body.sidebar-fixed .magazine-dashboard {
             margin-left: 20px;
-            width: calc(100% - 280px);
+            width: 100%;
         }
+
+
     }
 
     @media (min-width: 992px) and (max-width: 1366px) {
         body.sidebar-fixed .magazine-dashboard {
-            margin-left: 270px;
-            width: calc(100% - 270px);
+            /* margin-left: 270px; */
+            width: 100%;
         }
 
         .dashboard-hero {
@@ -395,6 +403,12 @@ color:white;
             min-height: auto;
         }
     }
+@media (max-width: 500px) {
+.dashboard-stat-card{
+flex-direction: column-reverse;
+        align-items: flex-start;
+}
+}
 </style>
 
 <script>

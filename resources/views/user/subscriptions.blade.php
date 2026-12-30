@@ -1807,7 +1807,11 @@ width:100%;
             line-height: 1.5;
             color: inherit;
         }
-
+@media (max-width:450px){
+.selector-choice-name small{
+margin-top:10px;
+}
+}
         .plan-rich-description ul li, .plan-rich-description ol li {
             position: relative;
 font-size: 15px;
