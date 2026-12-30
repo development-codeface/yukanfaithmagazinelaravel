@@ -2,7 +2,7 @@
 @section('title', 'Subscriptions & Magazines')
 @section('content')
     @php
-        $upgradeSource = $magazineEnrollment ?: $foundersEnrollment;
+        $upgradeSource = $changeSource;
         $trialUpgradeAvailable = $upgradeSource && !$paidTrialUpgrade && !$subscription
             && $upgradeSource->status === 'trialing' && !$upgradeSource->cancel_requested
             && $upgradeSource->stripe_schedule_id && $upgradeSource->stripe_subscription_id && $upgradeSource->starts_at
@@ -271,12 +271,9 @@
                                                                     <button class="btn btn-dark" type="submit">Upgrade</button>
                                                                 </form>
                                                             @elseif ($foundersCurrent)
-                                                                @if ($foundersEnrollment->cancel_requested)
-                                                                    <p>Your renewal is canceled. You can choose another plan
-                                                                        when your current access ends.</p>
-                                                                @elseif($foundersEnrollment->interval === $interval)
+                                                                @if (!$foundersEnrollment->cancel_requested && $foundersEnrollment->interval === $interval)
                                                                     <button class="btn btn-dark" type="button" disabled>Current
-                                                                    package</button>@else<p>Cancel your current Founders
+                                                                    package</button>@elseif(!$foundersEnrollment->cancel_requested)<p>Cancel your current Founders
                                                                         Circle subscription before choosing another period.</p>
                                                                 @endif
                                                             @elseif($magazineInProgress || $subscription)
@@ -1635,7 +1632,7 @@ font-weight: 600;
 .selector-details p {
     padding: 10px;
     max-width: fit-content;
-    border: 1px solid #213f618c;
+    /* border: 1px solid #213f618c; */
 }
         .selector-details .btn {
                border-radius: 0px;

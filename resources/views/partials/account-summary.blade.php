@@ -14,13 +14,13 @@
 <div class="subscription-dashboard-grid">
     <article class="current-plan-card">
         <div class="current-plan-top"><span>Current plan</span>
-            @if(isset($magazineEnrollment) && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled', 'prepaid']))
+            @if(isset($magazineEnrollment) && $changeSource?->id === $magazineEnrollment->id && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled', 'prepaid']))
                 <span class="plan-status">{{ auth()->user()->activeMagazineEnrollments()->whereKey($magazineEnrollment->id)->exists() ? ($magazineEnrollment->status === 'trialing' ? 'Free Trial Active' : 'Active') : 'Inactive' }}</span>
             @elseif($subscription || ($foundersEnrollment && auth()->user()->activeFoundersEnrollments()->whereKey($foundersEnrollment->id)->exists()))
                 <span class="plan-status">{{ $foundersEnrollment?->status === 'trialing' ? 'Free Trial Active' : 'Active' }}</span>
             @else <span class="plan-status plan-status--inactive">Inactive</span> @endif
         </div>
-        @if(isset($magazineEnrollment) && ($magazineEnrollment->stripe_subscription_id || $magazineEnrollment->status === 'prepaid') && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled', 'prepaid']))
+        @if(isset($magazineEnrollment) && $changeSource?->id === $magazineEnrollment->id && ($magazineEnrollment->stripe_subscription_id || $magazineEnrollment->status === 'prepaid') && in_array($magazineEnrollment->status, ['trialing', 'active', 'past_due', 'canceled', 'prepaid']))
           <div class="current-plan-main">
                 <div>
                     <h2>{{ $magazineEnrollment->plan?->name ?? 'Magazine subscription' }}</h2>
