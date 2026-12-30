@@ -2028,6 +2028,64 @@ class MembershipFlowTest extends TestCase
         $this->getJson('/api/user/subscription/status')->assertUnauthorized();
     }
 
+    public function test_trial_upgrade_api_returns_stripe_checkout(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        (require database_path('migrations/2026_12_17_000001_create_recurring_trial_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_17_000004_create_founders_trial_changes_table.php'))->up();
+        (require database_path('migrations/2026_12_18_000002_create_paid_trial_upgrades_table.php'))->up();
+        (require database_path('migrations/2026_12_19_000004_add_stripe_token_to_paid_trial_upgrades.php'))->up();
+        $user = $this->user();
+        $current = $this->plan();
+        $target = Plan::create(['name' => 'Annual Print', 'duration' => 1, 'duration_type' => 'years', 'price' => 145, 'both_price' => 145, 'status' => 1]);
+        $start = now()->subDay(); $trialEnd = $start->copy()->addDays(7);
+        $enrollment = \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $current->id, 'kind' => 'magazine', 'interval' => 'month', 'delivery_type' => 'digital', 'amount_minor' => 499, 'currency' => 'usd', 'status' => 'trialing', 'stripe_subscription_id' => 'sub_upgrade', 'stripe_schedule_id' => 'sub_sched_upgrade', 'starts_at' => $start, 'trial_ends_at' => $trialEnd]);
+        $token = 'trial-upgrade-api-token';
+        \App\Models\ApiToken::create(['user_id' => $user->id, 'token' => hash('sha256', $token)]);
+        $this->fakePaidTrialCheckout($start, $trialEnd);
+        $address = array_merge($this->address(), ['city' => 'New York', 'state' => 'NY', 'postal_code' => '10001', 'country' => 'US']);
+        $this->withToken($token)->postJson('/api/user/membership/'.$enrollment->id.'/trial-upgrade/magazine', ['plan_id' => $target->id, 'delivery_type' => 'both', 'delivery_address' => $address, 'expected_amount_minor' => 14500, 'accept_recurring_billing' => 1])
+            ->assertOk()->assertJsonPath('checkout_url', 'https://checkout.stripe.test/session')->assertJsonStructure(['change_id', 'session_id']);
+    }
+
+    public function test_founders_api_checkout_checks_consent_and_uses_admin_prices(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $token = 'founders-api-checkout-token';
+        \App\Models\ApiToken::create(['user_id' => $user->id, 'token' => hash('sha256', $token)]);
+        \Illuminate\Support\Facades\Http::fake(fn ($request) => str_ends_with($request->url(), '/customers')
+            ? \Illuminate\Support\Facades\Http::response(['id' => 'cus_api_founders'])
+            : \Illuminate\Support\Facades\Http::response(['id' => 'cs_test_founders_api', 'url' => 'https://checkout.stripe.com/test', 'mode' => 'setup']));
+        $body = ['interval' => 'month', 'monthly_amount_minor' => 1500, 'annual_amount_minor' => 14900];
+        $this->withToken($token)->postJson('/api/user/founders-circle/checkout', $body)->assertUnprocessable();
+        $this->postJson('/api/user/founders-circle/checkout', $body + ['accept_recurring' => 1])
+            ->assertOk()->assertJsonPath('session_id', 'cs_test_founders_api')->assertJsonPath('checkout_url', 'https://checkout.stripe.com/test');
+        $this->assertSame(1500, \App\Models\RecurringEnrollment::firstOrFail()->amount_minor);
+    }
+
+    public function test_plans_api_exposes_active_founders_pricing_and_recurring_current_plans(): void
+    {
+        (require database_path('migrations/2026_12_14_000002_create_recurring_enrollments_table.php'))->up();
+        $user = $this->user();
+        $plan = $this->plan();
+        \App\Models\RecurringEnrollment::create(['user_id' => $user->id, 'plan_id' => $plan->id, 'kind' => 'magazine', 'interval' => 'month', 'delivery_type' => 'digital', 'amount_minor' => 499, 'currency' => 'usd', 'status' => 'trialing', 'starts_at' => now(), 'trial_ends_at' => now()->addDays(7), 'period_ends_at' => now()->addDays(7), 'stripe_subscription_id' => 'sub_current_api']);
+        $token = 'current-api-plan-token';
+        \App\Models\ApiToken::create(['user_id' => $user->id, 'token' => hash('sha256', $token)]);
+        $response = $this->withToken($token)->getJson('/api/plans')->assertOk()
+            ->assertJsonPath('founders_circle.name', 'Founders Circle')
+            ->assertJsonPath('founders_circle.monthly_price', '15.00')
+            ->assertJsonPath('founders_circle.annual_price', '149.00')
+            ->assertJsonPath('founders_circle.includes_digital', true);
+        $planData = collect($response->json('data'))->firstWhere('id', $plan->id);
+        $this->assertTrue($planData['is_current']);
+        $this->assertTrue($planData['auto_renew']);
+        $this->assertSame(7, $planData['trial_days']);
+        $this->assertFalse($planData['trial_eligible']);
+        \App\Models\FoundersCircleSetting::findOrFail(1)->update(['is_active' => false]);
+        $this->getJson('/api/plans')->assertOk()->assertJsonPath('founders_circle', null);
+    }
+
     public function test_plans_identify_current_package_using_token_and_optional_matching_user_id(): void
     {
         $user = $this->user();

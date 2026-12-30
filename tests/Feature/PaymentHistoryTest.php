@@ -12,11 +12,11 @@ class PaymentHistoryTest extends TestCase
 {
     public function test_founders_receipt_and_payment_history_are_limited_to_the_owner(): void
     {
-        Schema::create('recurring_enrollments', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('user_id'); $t->unsignedBigInteger('plan_id')->nullable(); $t->string('kind'); });
+        Schema::create('recurring_enrollments', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('user_id'); $t->unsignedBigInteger('plan_id')->nullable(); $t->string('kind'); $t->string('interval'); });
         Schema::create('recurring_payments', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('recurring_enrollment_id'); $t->string('stripe_invoice_id'); $t->unsignedBigInteger('amount_minor'); $t->string('currency'); $t->dateTime('paid_at'); });
-        DB::table('recurring_enrollments')->insert([['id' => 1, 'user_id' => 7, 'kind' => 'founders'], ['id' => 2, 'user_id' => 8, 'kind' => 'founders']]);
-        DB::table('recurring_payments')->insert([['id' => 1, 'recurring_enrollment_id' => 1, 'stripe_invoice_id' => 'in_own', 'amount_minor' => 1500, 'currency' => 'usd', 'paid_at' => '2026-12-21 00:00:00'], ['id' => 2, 'recurring_enrollment_id' => 2, 'stripe_invoice_id' => 'in_other', 'amount_minor' => 14900, 'currency' => 'usd', 'paid_at' => '2026-12-21 00:00:00']]);
-        $this->actingAs($this->reader())->get('/user/payment-history')->assertOk()->assertSee('Founders Circle')->assertSee('USD 15.00')->assertDontSee('in_other');
+        DB::table('recurring_enrollments')->insert([['id' => 1, 'user_id' => 7, 'kind' => 'founders', 'interval' => 'month'], ['id' => 2, 'user_id' => 8, 'kind' => 'founders', 'interval' => 'year'], ['id' => 3, 'user_id' => 7, 'kind' => 'founders', 'interval' => 'year']]);
+        DB::table('recurring_payments')->insert([['id' => 1, 'recurring_enrollment_id' => 1, 'stripe_invoice_id' => 'in_own', 'amount_minor' => 1500, 'currency' => 'usd', 'paid_at' => '2026-12-21 00:00:00'], ['id' => 2, 'recurring_enrollment_id' => 2, 'stripe_invoice_id' => 'in_other', 'amount_minor' => 14900, 'currency' => 'usd', 'paid_at' => '2026-12-21 00:00:00'], ['id' => 3, 'recurring_enrollment_id' => 3, 'stripe_invoice_id' => 'in_annual', 'amount_minor' => 14900, 'currency' => 'usd', 'paid_at' => '2026-12-21 00:00:00']]);
+        $this->actingAs($this->reader())->get('/user/payment-history')->assertOk()->assertSee('Founders Circle')->assertSee('Monthly')->assertSee('Annual')->assertSee('USD 15.00')->assertDontSee('in_other');
         $response = $this->get('/user/payment-history/founders_circle/1/receipt')->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $response->getContent());
         $this->get('/user/payment-history/founders_circle/2/receipt')->assertNotFound();

@@ -12,6 +12,8 @@ class FoundersTrialChangeController extends Controller
     {
         $data = $request->validate(['interval' => 'required|in:month,year', 'consented_amount' => 'required|integer|min:1', 'accept_recurring' => 'required|accepted']);
         $change = $service->start($request->user(), $enrollment, 'founders', $data['interval'], (int) $data['consented_amount']);
-        return redirect()->away($service->checkout($change)['url']);
+        $session = $service->checkout($change);
+        if ($request->is('api/*')) return response()->json(['change_id' => $change->id, 'checkout_url' => $session['url'], 'session_id' => $session['id']]);
+        return redirect()->away($session['url']);
     }
 }
