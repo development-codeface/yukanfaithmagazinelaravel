@@ -6,6 +6,8 @@
 <style>
     .reader-shell {
         user-select: none;
+        min-width: 0;
+        max-width: 100%;
     }
 
     .reader-shell img {
@@ -80,6 +82,26 @@ background: #e89145;
         font-size: 17px;
         line-height: 1.9;
         margin-bottom: 28px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .reader-content,
+    .reader-content > *,
+    .reader-block * {
+        max-width: 100%;
+    }
+
+    .reader-block img,
+    .reader-block video,
+    .reader-block iframe {
+        height: auto;
+    }
+
+    .reader-block table {
+        display: block;
+        width: 100%;
+        overflow-x: auto;
     }
 
     .reader-block img,

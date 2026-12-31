@@ -1462,7 +1462,8 @@ font-weight: 600;
 
         @media(max-width:767px) {
             .subscription-layout {
-                grid-template-columns: 1fr;
+                        display: flex;
+        flex-direction: column-reverse;
             }
 
             .subscription-aside {

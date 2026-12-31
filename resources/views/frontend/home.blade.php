@@ -292,8 +292,14 @@
                 prevEl: '.past-magazines-prev',
             },
             breakpoints: {
-                768: {
+                0: {
+                    slidesPerView: 1,
+                },
+                576: {
                     slidesPerView: 2,
+                },
+                768: {
+                    slidesPerView: 3,
                 },
                 1200: {
                     slidesPerView: 4,
@@ -428,10 +434,16 @@
             height: auto;
         }
 
+        .past-magazines-slider .swiper-slide {
+            display: flex;
+            /* height: 460px; */
+        }
+
         .past-magazine-card {
             display: flex;
             flex-direction: column;
-            height: stretch;
+            height: 100%;
+            width: 100%;
             overflow: hidden;
             border: 1px solid #e6ded4;
             /* border-radius: 0px; */
@@ -447,8 +459,10 @@
 
         .past-magazine-card img {
             width: 100%;
-            /* max-height: 460px; */
-            /* aspect-ratio: 3 / 4; */
+            /* height: 260px;
+            flex: 0 0 260px; */
+            max-height: 460px;
+            aspect-ratio: 3 / 4;
             object-fit: cover;
             display: block;
         }
@@ -729,7 +743,7 @@
 
         .event-card img {
             width: 100%;
-            /* aspect-ratio: 16 / 9; */
+            aspect-ratio: 16 / 9;
             object-fit: cover;
             display: block;
         }
@@ -793,11 +807,11 @@
             /* min-height: 106px; */
             margin: 0 0 9px;
             color: #153a67;
-            font-size: 22px;
+            font-size: 20px;
             letter-spacing: -.2px;
             font-weight: 500;
             line-height: 1.35;
-            /* text-transform: uppercase; */
+            text-transform: uppercase;
         }
 
         .event-card p:not(.event-date) {

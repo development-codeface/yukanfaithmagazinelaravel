@@ -4,7 +4,7 @@
 
 @section('content')
 
-<div class="container my-5">
+<div class="container my-5 article-page">
 
     <div class="row g-5">
 
@@ -252,5 +252,38 @@ margin-bottom:10px;
     </div>
 
 </div>
+
+<style>
+    .article-page,
+    .article-page .row,
+    .article-page [class*="col-"] {
+        min-width: 0;
+    }
+
+    .article-page {
+        width: 100%;
+        overflow-x: clip;
+    }
+
+    .article-page .article-editor-content,
+    .article-page .article-editor-content * {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+    .article-page .article-editor-content img,
+    .article-page .article-editor-content video,
+    .article-page .article-editor-content iframe {
+        max-width: 100%;
+        height: auto;
+    }
+
+    .article-page .article-editor-content table {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+</style>
 
 @endsection

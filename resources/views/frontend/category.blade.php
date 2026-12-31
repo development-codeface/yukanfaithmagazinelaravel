@@ -229,6 +229,7 @@ letter-spacing: -.2px;
     }
 .card-img, .card-img-top{
     height:auto !important;
+aspect-ratio: 3 / 4;
 border-radius: 0px !important;
 }
     .category-content-wrap .card .card-body {
